@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "name": "ziran/react",
+  "description": "React-style function components and hooks for ZX views.",
+  "entries": {
+    "index": {
+      "source": "index.ts",
+      "kind": "library"
+    }
+  },
+  "dependencies": {
+    "ziran/ui": "eccaa0763599e775d473a6cc96423f9f023967f8"
+  }
+}

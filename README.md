@@ -1,0 +1,43 @@
+# React-style components for ZX
+
+Use familiar function components and hooks in a Ziran view. The C99 implementation
+compiles into a portable ZX module. It uses the shared `ziran/ui` node builder and
+runs on the normal UI host. Applications do not load React or React DOM.
+
+```tsx
+import { createRoot, useState } from "ziran/react";
+
+function App() {
+  const [votes, setVotes] = useState(0);
+  return <button onClick={() => setVotes(votes + 1)}>Votes: {votes}</button>;
+}
+
+const render = createRoot(App);
+export default <main>{render()}</main>;
+```
+
+`createRoot` is a ZX adapter. Create the binding once outside the view. The UI
+host evaluates it on refresh. Setters update state synchronously and the next
+render sees the new values. For multiple changes in one handler, pass updater
+functions such as `setVotes((n: number) => n + 1)`.
+
+Use `component` around a nested stateful function and declare it outside the
+parent. Each wrapped instance keeps its own hook slots. Render it during the
+parent's render, with a stable `key` when siblings can change order. Keys are
+scoped to that wrapped parent. Unkeyed instances use their call position.
+Removing an instance drops its state. Always call hooks in the same order.
+See the [two-counter example](https://git.waozi.xyz/ziran/ziran/src/branch/master/examples/react/main.tsx)
+for keyed children and Material UI.
+
+## API scope
+
+- `useState` supports lazy initialization and functional updates. `useReducer`
+  accepts an optional initializer. `useRef`, `useId`, `useMemo` and `useCallback`
+  keep values across renders. Memoization takes a dependency array.
+- `createRef`, `createElement`, `cloneElement`, `isValidElement` and `Fragment`
+  operate on ZX values. Use an intrinsic tag and one child or an array of children
+  for `createElement`. Element validation checks the ZX node structure.
+- This subset has no effects, concurrent scheduler, DOM mounting, server rendering
+  or synthetic event system. Use ZX event props. Hook payloads are dynamically
+  typed. The [coverage report](https://ziran-lang.org/coverage#react) records the
+  specific behaviors compared with upstream React.
