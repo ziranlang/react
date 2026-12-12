@@ -12,7 +12,18 @@ import {
   react_element,
   react_clone,
   react_valid,
-  react_fragment
+  react_fragment,
+  react_pure,
+  react_children,
+  react_effect,
+  react_layout,
+  react_insert,
+  react_effect_event,
+  react_imperative,
+  react_store,
+  react_debug,
+  react_cache,
+  react_cache_signal
 } from "./react.c";
 
 type Dispatch = (action: any) => void;
@@ -44,3 +55,45 @@ export const cloneElement = react_clone as (
 ) => Element;
 export const isValidElement = react_valid as (node: unknown) => boolean;
 export const Fragment = react_fragment as (props: { children?: unknown }) => Element;
+
+type Effect = (setup: () => void | (() => void), deps?: readonly unknown[]) => void;
+export const memo = react_pure as (
+  render: Component,
+  compare?: (previous: any, next: any) => boolean
+) => Component;
+export const useEffect = react_effect as Effect;
+export const useLayoutEffect = react_layout as Effect;
+export const useInsertionEffect = react_insert as Effect;
+export const useEffectEvent = react_effect_event as (handler: any) => any;
+export const useImperativeHandle = react_imperative as (
+  ref: any,
+  create: () => any,
+  deps?: readonly unknown[]
+) => void;
+export const useSyncExternalStore = react_store as (
+  subscribe: (update: () => void) => () => void,
+  snapshot: () => any
+) => any;
+export const useDebugValue = react_debug as (
+  value: any,
+  format?: (value: any) => unknown
+) => void;
+export const cache = react_cache as (fn: any) => any;
+export const cacheSignal = react_cache_signal as () => null;
+export const StrictMode = react_fragment as (props: { children?: unknown }) => Element;
+export const Profiler = react_fragment as (props: {
+  id: string;
+  onRender: (...args: any[]) => void;
+  children?: unknown;
+}) => Element;
+
+export const Children = react_children() as {
+  count: (children: unknown) => number;
+  only: (child: unknown) => Element;
+  toArray: (children: unknown) => any[];
+  forEach: (children: unknown, fn: (child: any, index: number) => void) => void;
+  map: (
+    children: unknown,
+    fn: (child: any, index: number) => any
+  ) => any[] | null | undefined;
+};

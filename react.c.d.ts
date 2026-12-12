@@ -35,3 +35,25 @@ export function react_clone(
 export function react_valid(node: unknown): boolean;
 
 export function react_fragment(props: unknown): unknown;
+
+export function react_pure(render: unknown, compare?: unknown): unknown;
+
+export function react_effect(setup: unknown, deps?: unknown): void;
+
+export function react_layout(setup: unknown, deps?: unknown): void;
+
+export function react_insert(setup: unknown, deps?: unknown): void;
+
+export function react_effect_event(handler: unknown): unknown;
+
+export function react_imperative(ref: unknown, create: unknown, deps?: unknown): void;
+
+export function react_store(subscribe: unknown, snapshot: unknown): unknown;
+
+export function react_debug(value: unknown, format?: unknown): void;
+
+export function react_cache(fn: unknown): unknown;
+
+export function react_cache_signal(): unknown;
+
+export function react_children(): unknown;

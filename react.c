@@ -5,6 +5,19 @@
 static zx_value active;
 static unsigned next_id;
 
+#include "effects.h"
+
+static int same_value(zx_value a, zx_value b) {
+  if (zxv_is_number(a) && zxv_is_number(b)) {
+    double x = zxv_as_number(a), y = zxv_as_number(b);
+    if (x == 0 && y == 0) {
+      return 1.0 / x == 1.0 / y;
+    }
+    return x == y || (x != x && y != y);
+  }
+  return zxv_equal(a, b);
+}
+
 static zx_value instance(zx_value render) {
   zx_value frame = zxv_object();
   u_set(frame, "render", render);
@@ -13,26 +26,62 @@ static zx_value instance(zx_value render) {
   return frame;
 }
 
+/* An intrinsic TSX child is a lazy binding. Resolve children in the owning
+ * render before memoizing its result, leaving event callbacks in props intact. */
+static zx_value snapshot_children(zx_value child) {
+  child = u_eval(child);
+  if (zxv_is_array(child)) {
+    zx_value result = zxv_array();
+    for (size_t i = 0; i < u_length(child); i++) {
+      u_push(result, snapshot_children(u_at(child, i)));
+    }
+    return result;
+  }
+  if (u_is_object(child) && zxv_is_array(u_get(child, "children"))) {
+    zx_value result = zxv_object(), keys = zxv_keys(child);
+    for (size_t i = 0; i < u_length(keys); i++) {
+      zx_value key = u_at(keys, i), value = zxv_get(child, key);
+      zxv_set(result, key, u_is(key, "children") ? snapshot_children(value) : value);
+    }
+    return result;
+  }
+  return child;
+}
+
 static zx_value draw(zx_value frame, zx_value props, int root) {
   zx_value parent = root ? zxv_undefined() : active;
   active = frame;
+  u_set(frame, "dirty", zxv_boolean(0));
   u_number(frame, "cursor", 0);
   u_number(frame, "ordinal", 0);
   u_set(frame, "next", zxv_object());
   zx_value render = u_get(frame, "render");
   zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
+  if (!root && zxv_truth(u_get(u_get(frame, "type"), "memo"))) {
+    view = snapshot_children(view);
+  }
   active = parent;
   if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
   }
   u_set(frame, "mounted", zxv_boolean(1));
-  u_set(frame, "children", u_get(frame, "next"));
+  finish_children(frame);
   return view;
 }
 
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
-  return draw(frame, zxv_undefined(), 1);
+  for (unsigned pass = 0; pass < 25; pass++) {
+    zx_value view = draw(frame, zxv_undefined(), 1);
+    commit(frame, "insertion");
+    commit(frame, "layout");
+    commit(frame, "passive");
+    if (!zxv_truth(u_get(frame, "dirty"))) {
+      return view;
+    }
+  }
+  zxv_throw(zxv_string("Too many updates during ZX commit"));
+  return zxv_undefined();
 }
 
 zx_value react_root(zx_value render) {
@@ -45,9 +94,44 @@ static void require_render(void) {
   }
 }
 
+static int same_props(zx_value previous, zx_value next, zx_value compare) {
+  if (u_is_function(compare)) {
+    return zxv_truth(zxv_call2(compare, previous, next));
+  }
+  zx_value keys = zxv_keys(previous);
+  if (u_length(keys) != u_length(zxv_keys(next))) {
+    return 0;
+  }
+  for (size_t i = 0; i < u_length(keys); i++) {
+    zx_value key = u_at(keys, i), a = zxv_get(previous, key), b = zxv_get(next, key);
+    /* A childless TSX invocation carries an empty ZX child list. */
+    if (u_is(key, "children") && zxv_is_array(a) && !u_length(a) && zxv_is_array(b) &&
+        !u_length(b)) {
+      continue;
+    }
+    if (!same_value(a, b)) {
+      return 0;
+    }
+    if (u_is_undefined(a)) {
+      zx_value names = zxv_keys(next);
+      int found = 0;
+      for (size_t j = 0; j < u_length(names); j++) {
+        if (zxv_equal(key, u_at(names, j))) {
+          found = 1;
+        }
+      }
+      if (!found) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
 /* Positional children retain their slots. Keyed siblings can change order.
  * Only children visited this pass survive to the next one. */
-static zx_value child(zx_value render, zx_value args) {
+static zx_value child(zx_value descriptor, zx_value args) {
+  zx_value render = u_get(descriptor, "render");
   require_render();
   zx_value props = u_at(args, 0);
   zx_value next = u_get(active, "next"), previous = u_get(active, "children");
@@ -62,15 +146,37 @@ static zx_value child(zx_value render, zx_value args) {
     zxv_throw(zxv_string("Duplicate component key"));
   }
   zx_value frame = zxv_get(previous, identity);
-  if (u_is_undefined(frame) || !zxv_equal(u_get(frame, "render"), render)) {
+  if (u_is_undefined(frame) || !zxv_equal(u_get(frame, "type"), descriptor)) {
     frame = instance(render);
+    u_set(frame, "type", descriptor);
+    u_set(frame, "parent", active);
   }
   zxv_set(next, identity, frame);
-  return draw(frame, props, 0);
+  if (!zxv_truth(u_get(descriptor, "memo"))) {
+    return draw(frame, props, 0);
+  }
+  if (zxv_truth(u_get(frame, "mounted")) && !zxv_truth(u_get(frame, "dirty")) &&
+      same_props(u_get(frame, "props"), props, u_get(descriptor, "compare"))) {
+    return u_get(frame, "view");
+  }
+  zx_value view = draw(frame, props, 0);
+  u_set(frame, "props", props);
+  u_set(frame, "view", view);
+  return view;
 }
 
 zx_value react_component(zx_value render) {
-  return zxv_bind(child, render);
+  zx_value descriptor = zxv_object();
+  u_set(descriptor, "render", render);
+  return zxv_bind(child, descriptor);
+}
+
+zx_value react_pure(zx_value render, zx_value compare) {
+  zx_value descriptor = zxv_object();
+  u_set(descriptor, "render", render);
+  u_set(descriptor, "memo", zxv_boolean(1));
+  u_set(descriptor, "compare", compare);
+  return zxv_bind(child, descriptor);
 }
 
 static zx_value hook(const char *kind) {
@@ -90,6 +196,7 @@ static zx_value hook(const char *kind) {
   }
   zx_value slot = zxv_object();
   u_set(slot, "kind", zxv_string(kind));
+  u_set(slot, "owner", active);
   u_push(hooks, slot);
   return slot;
 }
@@ -102,7 +209,10 @@ static zx_value dispatch(zx_value slot, zx_value args) {
   } else {
     value = u_is_function(action) ? zxv_call1(action, value) : action;
   }
-  u_set(slot, "value", value);
+  if (!same_value(u_get(slot, "value"), value)) {
+    u_set(slot, "value", value);
+    dirty(u_get(slot, "owner"));
+  }
   return zxv_undefined();
 }
 
@@ -159,17 +269,6 @@ zx_value react_id(void) {
   return u_get(slot, "id");
 }
 
-static int same_value(zx_value a, zx_value b) {
-  if (zxv_is_number(a) && zxv_is_number(b)) {
-    double x = zxv_as_number(a), y = zxv_as_number(b);
-    if (x == 0 && y == 0) {
-      return 1.0 / x == 1.0 / y;
-    }
-    return x == y || (x != x && y != y);
-  }
-  return zxv_equal(a, b);
-}
-
 static int same_deps(zx_value a, zx_value b) {
   if (!zxv_is_array(a) || !zxv_is_array(b) || u_length(a) != u_length(b)) {
     return 0;
@@ -198,4 +297,5 @@ zx_value react_callback(zx_value fn, zx_value deps) {
   return memo(hook("callback"), fn, deps, 0);
 }
 
+#include "hooks.h"
 #include "elements.h"

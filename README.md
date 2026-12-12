@@ -37,7 +37,18 @@ for keyed children and Material UI.
 - `createRef`, `createElement`, `cloneElement`, `isValidElement` and `Fragment`
   operate on ZX values. Use an intrinsic tag and one child or an array of children
   for `createElement`. Element validation checks the ZX node structure.
-- This subset has no effects, concurrent scheduler, DOM mounting, server rendering
-  or synthetic event system. Use ZX event props. Hook payloads are dynamically
+- `memo` caches a component's rendered children by shallow prop equality or a
+  supplied comparator. State changes in that subtree invalidate the cache.
+  `Children` traverses nested arrays, empty slots and ZX elements. It does not
+  generate React reconciliation keys or consume iterators.
+- `useInsertionEffect`, `useLayoutEffect` and `useEffect` run in that order
+  during the synchronous ZX refresh, before the host paints. Dependency changes
+  run the prior cleanup. Removing a wrapped child cleans up its subscriptions.
+  `useImperativeHandle`, `useEffectEvent` and `useSyncExternalStore` use the same
+  component lifetime. Store notifications are observed on the next host refresh.
+- `StrictMode`, `Profiler`, `cache`, `cacheSignal` and `useDebugValue` follow
+  production client behavior. There is no development instrumentation, server
+  rendering, concurrent scheduler, DOM mounting or synthetic event system.
+  Use ZX event props. Hook payloads are dynamically
   typed. The [coverage report](https://ziran-lang.org/coverage#react) records the
   specific behaviors compared with upstream React.
