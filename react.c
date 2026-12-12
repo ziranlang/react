@@ -69,9 +69,11 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
 }
 
 static void schedule_frame(zx_value root, zx_value view);
+static void wake_settled(zx_value root);
 
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
+  wake_settled(frame);
   for (unsigned pass = 0; pass < 25; pass++) {
     zx_value view = draw(frame, zxv_undefined(), 1);
     commit(frame, "insertion");
@@ -313,3 +315,4 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 #include "boundaries.h"
 #include "context.h"
 #include "classes.h"
+#include "suspense.h"

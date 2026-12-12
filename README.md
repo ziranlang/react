@@ -46,6 +46,14 @@ for keyed children and Material UI.
   attaches object and callback refs to DOM elements after layout settles and
   clears them on replacement or removal.
 
+- `Suspense` catches pending ZX promises from `use` and `lazy`. It displays
+  its `fallback` while waiting and retries on host refresh after settlement.
+  Rejections and other thrown values propagate. `lazy` shares one loader
+  result across all mounted instances. A suspended subtree remounts on retry.
+- `useTransition` tracks outstanding actions. `useOptimistic` replays pending
+  updates over the current base state and drops them when their action settles.
+  ZX schedules async function bodies as tasks. State updates in a synchronous
+  transition are processed on a frame.
 - `Activity` retains component state and disconnects effects while hidden.
   Revealing it runs the effect setups again. `useDeferredValue` and
   `startTransition` queue work on the next visible ZX frame. The root needs a

@@ -1,6 +1,11 @@
 import type { Element } from "ziran";
 import {
   react_root,
+  react_optimistic,
+  react_transition,
+  react_suspense,
+  react_lazy,
+  react_use,
   react_base_class,
   react_activity,
   react_view_transition,
@@ -115,7 +120,7 @@ interface Context {
 
 export const createContext = react_context as (initial: any) => Context;
 export const useContext = react_read_context as (context: Context) => any;
-export const use = react_read_context as (context: Context) => any;
+export const use = react_use as (resource: Context | Promise<any>) => any;
 export const forwardRef = react_forward as (
   render: (props: any, ref: any) => Element
 ) => Component;
@@ -143,3 +148,19 @@ interface ClassAdapter {
 
 export const Component = react_base_class(false) as ClassAdapter;
 export const PureComponent = react_base_class(true) as ClassAdapter;
+
+export const Suspense = react_suspense() as (props: {
+  fallback?: unknown;
+  children: (() => Element)[];
+}) => Element;
+export const lazy = react_lazy as (
+  loader: () => Promise<{ default: Component }>
+) => Component;
+export const useTransition = react_transition as () => [
+  boolean,
+  (action: () => void) => void
+];
+export const useOptimistic = react_optimistic as (
+  initial: any,
+  reducer?: (state: any, action: any) => any
+) => State;

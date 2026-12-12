@@ -77,3 +77,13 @@ export function react_start_transition(action: unknown): void;
 export function react_add_transition_type(name: unknown): void;
 
 export function react_base_class(pure: boolean): unknown;
+
+export function react_optimistic(initial: unknown, reducer?: unknown): unknown;
+
+export function react_transition(): unknown;
+
+export function react_suspense(): unknown;
+
+export function react_lazy(loader: unknown): unknown;
+
+export function react_use(resource: unknown): unknown;

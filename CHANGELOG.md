@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add promise-aware `use`, `Suspense`, shared lazy component loaders, pending
+  transitions, and optimistic updates with rollback on settlement.
+
 - Support class components with keyed instances, partial and functional state
   updates, lifecycle methods and shallow equality for pure components.
 

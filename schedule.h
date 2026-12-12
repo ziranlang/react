@@ -39,14 +39,7 @@ void react_add_transition_type(zx_value name) {
   }
 }
 
-void react_start_transition(zx_value action) {
-  zx_value previous = transition;
-  if (!zxv_is_array(previous)) {
-    transition = zxv_array();
-  }
-  zxv_call0(action);
-  transition = previous;
-}
+#include "pending.h"
 
 static zx_value dispatch(zx_value slot, zx_value args) {
   if (zxv_is_array(transition)) {
@@ -85,7 +78,7 @@ static zx_value advance(zx_value binding, zx_value args) {
     }
     if (u_is(u_get(slot, "kind"), "deferred")) {
       u_set(slot, "value", u_get(slot, "target"));
-    } else {
+    } else if (!u_is(u_get(slot, "kind"), "transition")) {
       apply_action(slot, u_children(u_get(entry, "action")));
     }
     dirty(owner);
