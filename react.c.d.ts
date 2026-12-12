@@ -75,3 +75,5 @@ export function react_deferred(value: unknown, initial?: unknown): unknown;
 export function react_start_transition(action: unknown): void;
 
 export function react_add_transition_type(name: unknown): void;
+
+export function react_base_class(pure: boolean): unknown;

@@ -31,6 +31,14 @@ for keyed children and Material UI.
 
 ## API scope
 
+- A ZX class extending `Component` or `PureComponent` can define public fields
+  and methods, including `render`. The host supplies `this.props` before field
+  initialization. `setState` queues partial objects or functional updates and
+  calls optional completion callbacks after render. Mount, update and unmount
+  callbacks follow the keyed component lifetime. Pure components compare
+  props and state shallowly. Derived constructors and prototype APIs are
+  outside the supported class syntax.
+
 - `createContext` provides a default and scoped `Provider` and `Consumer`
   components. Read the nearest provider in a render with `useContext` or
   `use(context)`. A provider change invalidates memoized consumers.

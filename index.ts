@@ -1,6 +1,7 @@
 import type { Element } from "ziran";
 import {
   react_root,
+  react_base_class,
   react_activity,
   react_view_transition,
   react_action_state,
@@ -135,3 +136,10 @@ export const useActionState = react_action_state as (
   action: (previous: any, payload: any) => any,
   initial: any
 ) => [any, Dispatch, boolean];
+
+interface ClassAdapter {
+  extend: (initialize: (instance: any) => void) => Component;
+}
+
+export const Component = react_base_class(false) as ClassAdapter;
+export const PureComponent = react_base_class(true) as ClassAdapter;

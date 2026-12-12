@@ -312,3 +312,4 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 #include "hooks.h"
 #include "boundaries.h"
 #include "context.h"
+#include "classes.h"

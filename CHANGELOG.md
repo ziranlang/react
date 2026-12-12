@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Support class components with keyed instances, partial and functional state
+  updates, lifecycle methods and shallow equality for pure components.
+
 - Keep hidden activity state, reconnect effects on reveal, queue transition
   actions and deferred values on ZX frames, and name views for web transitions.
 
