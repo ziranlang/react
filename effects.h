@@ -41,7 +41,35 @@ static void finish_children(zx_value frame) {
   u_set(frame, "children", next);
 }
 
+/* A hidden activity disconnects effects but retains its component frames. Clear
+ * dependencies so effect setup runs again when the subtree becomes visible. */
+static void disconnect_effects(zx_value frame) {
+  zx_value hooks = u_get(frame, "hooks");
+  for (size_t i = 0; i < u_length(hooks); i++) {
+    zx_value slot = u_at(hooks, i);
+    if (u_is_function(u_get(slot, "setup"))) {
+      cleanup(slot);
+      u_set(slot, "deps", zxv_undefined());
+      u_set(slot, "subscribe", zxv_undefined());
+    }
+  }
+  u_set(frame, "insertion", zxv_undefined());
+  u_set(frame, "layout", zxv_undefined());
+  u_set(frame, "passive", zxv_undefined());
+  u_set(frame, "dirty", zxv_boolean(1));
+  zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    disconnect_effects(zxv_get(children, u_at(keys, i)));
+  }
+}
+
 static void commit(zx_value frame, const char *phase) {
+  if (zxv_truth(u_get(frame, "hidden"))) {
+    if (!strcmp(phase, "insertion")) {
+      disconnect_effects(frame);
+    }
+    return;
+  }
   zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
   for (size_t i = 0; i < u_length(keys); i++) {
     commit(zxv_get(children, u_at(keys, i)), phase);

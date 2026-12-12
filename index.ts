@@ -1,6 +1,12 @@
 import type { Element } from "ziran";
 import {
   react_root,
+  react_activity,
+  react_view_transition,
+  react_action_state,
+  react_deferred,
+  react_start_transition,
+  react_add_transition_type,
   react_context,
   react_read_context,
   react_forward,
@@ -112,3 +118,20 @@ export const use = react_read_context as (context: Context) => any;
 export const forwardRef = react_forward as (
   render: (props: any, ref: any) => Element
 ) => Component;
+
+export const Activity = react_activity() as (props: {
+  mode?: "hidden" | "visible";
+  children: (() => Element)[];
+}) => Element;
+export const ViewTransition = react_view_transition() as (props: {
+  name?: string;
+  onUpdate?: (view: any, types: string[]) => void;
+  children: (() => Element)[];
+}) => Element;
+export const startTransition = react_start_transition as (action: () => void) => void;
+export const addTransitionType = react_add_transition_type as (name: string) => void;
+export const useDeferredValue = react_deferred as (value: any, initial?: any) => any;
+export const useActionState = react_action_state as (
+  action: (previous: any, payload: any) => any,
+  initial: any
+) => [any, Dispatch, boolean];

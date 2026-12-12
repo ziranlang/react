@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep hidden activity state, reconnect effects on reveal, queue transition
+  actions and deferred values on ZX frames, and name views for web transitions.
+
 - Add scoped providers, context hooks and forwarded element refs.
 
 - Commit insertion, layout and passive effects in ZX, with cleanup, imperative

@@ -38,6 +38,16 @@ for keyed children and Material UI.
   attaches object and callback refs to DOM elements after layout settles and
   clears them on replacement or removal.
 
+- `Activity` retains component state and disconnects effects while hidden.
+  Revealing it runs the effect setups again. `useDeferredValue` and
+  `startTransition` queue work on the next visible ZX frame. The root needs a
+  rendered host element for the frame callback. `useActionState` processes
+  synchronous actions in order. Promise-based actions are still unsupported.
+- The web host uses the browser View Transition API for `ViewTransition` with
+  one host child. `addTransitionType` deduplicates names within a transition.
+  An `onUpdate` callback receives a name and the ordered types when the
+  element's markup changes. CSS-only changes and enter/exit animations are
+  outside this implementation.
 - `useState` supports lazy initialization and functional updates. `useReducer`
   accepts an optional initializer. `useRef`, `useId`, `useMemo` and `useCallback`
   keep values across renders. Memoization takes a dependency array.

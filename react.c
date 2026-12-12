@@ -68,6 +68,8 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   return view;
 }
 
+static void schedule_frame(zx_value root, zx_value view);
+
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
   for (unsigned pass = 0; pass < 25; pass++) {
@@ -76,6 +78,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
     commit(frame, "layout");
     commit(frame, "passive");
     if (!zxv_truth(u_get(frame, "dirty"))) {
+      schedule_frame(frame, view);
       return view;
     }
   }
@@ -200,7 +203,7 @@ static zx_value hook(const char *kind) {
   return slot;
 }
 
-static zx_value dispatch(zx_value slot, zx_value args) {
+static zx_value apply_action(zx_value slot, zx_value args) {
   zx_value action = u_at(args, 0), value = u_get(slot, "value");
   zx_value reducer = u_get(slot, "reducer");
   if (u_is_function(reducer)) {
@@ -214,6 +217,9 @@ static zx_value dispatch(zx_value slot, zx_value args) {
   }
   return zxv_undefined();
 }
+
+#include "elements.h"
+#include "schedule.h"
 
 static zx_value state(zx_value slot, zx_value initial, zx_value init,
                       zx_value reducer) {
@@ -232,6 +238,13 @@ static zx_value state(zx_value slot, zx_value initial, zx_value init,
   u_push(pair, u_get(slot, "value"));
   u_push(pair, u_get(slot, "dispatch"));
   return pair;
+}
+
+zx_value react_action_state(zx_value action, zx_value initial) {
+  zx_value slot = hook("action");
+  zx_value result = state(slot, initial, zxv_undefined(), action);
+  u_push(result, zxv_boolean(u_num(slot, "pending") > 0));
+  return result;
 }
 
 zx_value react_state(zx_value initial) {
@@ -297,5 +310,5 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 }
 
 #include "hooks.h"
-#include "elements.h"
+#include "boundaries.h"
 #include "context.h"

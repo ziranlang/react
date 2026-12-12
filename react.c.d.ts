@@ -63,3 +63,15 @@ export function react_context(initial: unknown): unknown;
 export function react_read_context(context: unknown): unknown;
 
 export function react_forward(render: unknown): unknown;
+
+export function react_activity(): unknown;
+
+export function react_view_transition(): unknown;
+
+export function react_action_state(action: unknown, initial: unknown): unknown;
+
+export function react_deferred(value: unknown, initial?: unknown): unknown;
+
+export function react_start_transition(action: unknown): void;
+
+export function react_add_transition_type(name: unknown): void;
