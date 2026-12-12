@@ -31,6 +31,13 @@ for keyed children and Material UI.
 
 ## API scope
 
+- `createContext` provides a default and scoped `Provider` and `Consumer`
+  components. Read the nearest provider in a render with `useContext` or
+  `use(context)`. A provider change invalidates memoized consumers.
+- `forwardRef` passes a ref separately from the remaining props. The web host
+  attaches object and callback refs to DOM elements after layout settles and
+  clears them on replacement or removal.
+
 - `useState` supports lazy initialization and functional updates. `useReducer`
   accepts an optional initializer. `useRef`, `useId`, `useMemo` and `useCallback`
   keep values across renders. Memoization takes a dependency array.
@@ -48,7 +55,7 @@ for keyed children and Material UI.
   component lifetime. Store notifications are observed on the next host refresh.
 - `StrictMode`, `Profiler`, `cache`, `cacheSignal` and `useDebugValue` follow
   production client behavior. There is no development instrumentation, server
-  rendering, concurrent scheduler, DOM mounting or synthetic event system.
+  rendering, concurrent scheduler or synthetic event system.
   Use ZX event props. Hook payloads are dynamically
   typed. The [coverage report](https://ziran-lang.org/coverage#react) records the
   specific behaviors compared with upstream React.

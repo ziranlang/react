@@ -57,3 +57,9 @@ export function react_cache(fn: unknown): unknown;
 export function react_cache_signal(): unknown;
 
 export function react_children(): unknown;
+
+export function react_context(initial: unknown): unknown;
+
+export function react_read_context(context: unknown): unknown;
+
+export function react_forward(render: unknown): unknown;

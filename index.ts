@@ -1,6 +1,9 @@
 import type { Element } from "ziran";
 import {
   react_root,
+  react_context,
+  react_read_context,
+  react_forward,
   react_component,
   react_state,
   react_reducer,
@@ -97,3 +100,15 @@ export const Children = react_children() as {
     fn: (child: any, index: number) => any
   ) => any[] | null | undefined;
 };
+
+interface Context {
+  Provider: (props: { value: any; children: (() => Element)[] }) => Element;
+  Consumer: (props: { children: (value: any) => Element }) => Element;
+}
+
+export const createContext = react_context as (initial: any) => Context;
+export const useContext = react_read_context as (context: Context) => any;
+export const use = react_read_context as (context: Context) => any;
+export const forwardRef = react_forward as (
+  render: (props: any, ref: any) => Element
+) => Component;

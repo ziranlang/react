@@ -55,11 +55,10 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   u_number(frame, "cursor", 0);
   u_number(frame, "ordinal", 0);
   u_set(frame, "next", zxv_object());
+  u_set(frame, "contexts", zxv_undefined());
   zx_value render = u_get(frame, "render");
   zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
-  if (!root && zxv_truth(u_get(u_get(frame, "type"), "memo"))) {
-    view = snapshot_children(view);
-  }
+  view = snapshot_children(view);
   active = parent;
   if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
@@ -299,3 +298,4 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 
 #include "hooks.h"
 #include "elements.h"
+#include "context.h"
