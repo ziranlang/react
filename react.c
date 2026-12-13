@@ -26,10 +26,56 @@ static zx_value instance(zx_value render) {
   return frame;
 }
 
+static zx_value mount_child(zx_value type, zx_value render, zx_value key);
+static zx_value draw(zx_value frame, zx_value props, int root);
+static int valid_element(zx_value node);
+static zx_value copy_props(zx_value props, zx_value source, zx_value key);
+static void finish_children(zx_value frame);
+static zx_value snapshot_children(zx_value child);
+
+static zx_value element_key(zx_value node) {
+  zx_value key = u_get(node, "key");
+  return u_is_undefined(key) || u_is_null(key) ? u_get(u_get(node, "props"), "key")
+                                               : key;
+}
+
+/* Children of a keyed group belong to its own frame, so a new key remounts them. */
+static zx_value snapshot_group(zx_value node) {
+  zx_value parent = active;
+  zx_value frame =
+      mount_child(zxv_string("#fragment"), zxv_undefined(), element_key(node));
+  u_set(frame, "next", zxv_object());
+  u_number(frame, "ordinal", 0);
+  active = frame;
+  zx_value view = snapshot_children(u_get(node, "children"));
+  active = parent;
+  finish_children(frame);
+  return view;
+}
+
+/* An element created with a component type renders as that component. */
+static zx_value snapshot_component(zx_value node) {
+  zx_value type = u_get(node, "tag"), key = element_key(node);
+  zx_value props = zxv_object(), children = u_get(node, "children");
+  copy_props(props, u_get(node, "props"), key);
+  if (u_length(children) && u_is_undefined(u_get(props, "children"))) {
+    u_set(props, "children", u_length(children) == 1 ? u_at(children, 0) : children);
+  }
+  return draw(mount_child(type, type, key), props, 0);
+}
+
+#include "form_events.h"
+
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
   child = u_eval(child);
+  if (valid_element(child) && u_is(u_get(child, "tag"), "#fragment")) {
+    return snapshot_group(child);
+  }
+  if (valid_element(child) && u_is_function(u_get(child, "tag"))) {
+    return snapshot_component(child);
+  }
   if (zxv_is_array(child)) {
     zx_value result = zxv_array();
     for (size_t i = 0; i < u_length(child); i++) {
@@ -41,7 +87,10 @@ static zx_value snapshot_children(zx_value child) {
     zx_value result = zxv_object(), keys = zxv_keys(child);
     for (size_t i = 0; i < u_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
-      zxv_set(result, key, u_is(key, "children") ? snapshot_children(value) : value);
+      zxv_set(result, key,
+              u_is(key, "children") ? snapshot_children(value)
+              : u_is(key, "props")  ? form_props(u_get(child, "tag"), value)
+                                    : value);
     }
     return result;
   }

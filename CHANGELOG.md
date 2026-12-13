@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Render keyed fragments as one remountable group, render elements created
+  with a component type, and keep `isValidElement` true for `<Fragment />`.
+  In ZX views, text `onChange` follows each edit and `onSubmit` receives an
+  event with `target`, `preventDefault` and `stopPropagation`.
+
 - Run passive effect cleanup for removed components after the new layout and
   before new subscriptions in both DOM roots and ZX views.
 

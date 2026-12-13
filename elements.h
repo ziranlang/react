@@ -61,8 +61,11 @@ zx_value react_clone(zx_value node, zx_value overrides, zx_value children) {
                  overrides, children);
 }
 
+/* A fragment is a keyed group. Renderers mount its children under one frame so
+ * a new key remounts the whole group. */
 zx_value react_fragment(zx_value props) {
-  return u_get(props, "children");
+  return element(zxv_string("#fragment"), zxv_undefined(), zxv_null(), props,
+                 zxv_undefined());
 }
 
 /* A null child inside a list occupies an index. An absent list does not. */

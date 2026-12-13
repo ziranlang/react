@@ -54,6 +54,7 @@ export type FormEvent<T = any> = {
   stopPropagation: () => void;
   defaultPrevented: boolean;
 };
+export type JSXFormEvent = FormEvent;
 export type KeyboardEvent<T = any> = FormEvent<T> & {
   key: string;
   code: string;
@@ -101,7 +102,10 @@ export const cloneElement = react_clone as (
   children?: unknown
 ) => Element;
 export const isValidElement = react_valid as (node: unknown) => boolean;
-export const Fragment = react_fragment as (props: { children?: unknown }) => Element;
+export const Fragment = react_fragment as (props: {
+  key?: string | number | null;
+  children: (() => Element)[];
+}) => Element;
 
 type Effect = (setup: () => void | (() => void), deps?: readonly unknown[]) => void;
 export const memo = react_pure as (
