@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Convert style objects on intrinsic elements in ZX views to CSS text, with
+  the same property names and pixel units as DOM roots.
+
 - Render keyed fragments as one remountable group, render elements created
   with a component type, and keep `isValidElement` true for `<Fragment />`.
   In ZX views, text `onChange` follows each edit and `onSubmit` receives an

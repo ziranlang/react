@@ -64,7 +64,8 @@ static zx_value snapshot_component(zx_value node) {
   return draw(mount_child(type, type, key), props, 0);
 }
 
-#include "form_events.h"
+#include "styles.h"
+#include "view_props.h"
 
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
@@ -89,7 +90,7 @@ static zx_value snapshot_children(zx_value child) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
       zxv_set(result, key,
               u_is(key, "children") ? snapshot_children(value)
-              : u_is(key, "props")  ? form_props(u_get(child, "tag"), value)
+              : u_is(key, "props")  ? view_props(u_get(child, "tag"), value)
                                     : value);
     }
     return result;

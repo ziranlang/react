@@ -1,4 +1,5 @@
-/* Adapt ZX form callbacks to React event handlers in TSX views. */
+/* Adapt intrinsic React props for ZX views: style objects become CSS text and
+ * form callbacks receive React events. */
 static zx_value ignore_event(zx_value event, zx_value args) {
   (void)args;
   (void)event;
@@ -35,6 +36,16 @@ static zx_value both_handlers(zx_value handlers, zx_value args) {
   return zxv_call(u_at(handlers, 1), args);
 }
 
+static zx_value style_value(zx_value style) {
+  style = u_eval(style);
+  return u_is_object(style) ? style_text(style) : style;
+}
+
+static zx_value style_binding(zx_value style, zx_value args) {
+  (void)args;
+  return style_value(style);
+}
+
 static int text_control(zx_value tag, zx_value props) {
   if (u_is(tag, "textarea")) {
     return 1;
@@ -53,10 +64,12 @@ static zx_value form_handler(zx_value handler, zx_value props, const char *type)
 }
 
 /* React's text onChange follows every edit, so it listens to ZX input. */
-static zx_value form_props(zx_value tag, zx_value props) {
+static zx_value view_props(zx_value tag, zx_value props) {
   zx_value submit = u_get(props, "onSubmit"), change = u_get(props, "onChange");
+  zx_value style = u_get(props, "style");
   int text = u_is_function(change) && text_control(tag, props);
-  if (!(u_is(tag, "form") && u_is_function(submit)) && !text) {
+  int styled = u_is_object(style) || u_is_function(style);
+  if (!(u_is(tag, "form") && u_is_function(submit)) && !text && !styled) {
     return props;
   }
   zx_value result = zxv_object(), keys = zxv_keys(props);
@@ -65,6 +78,10 @@ static zx_value form_props(zx_value tag, zx_value props) {
     if (!text || !u_is(key, "onChange")) {
       zxv_set(result, key, zxv_get(props, key));
     }
+  }
+  if (styled) {
+    u_set(result, "style",
+          u_is_function(style) ? zxv_bind(style_binding, style) : style_text(style));
   }
   if (u_is(tag, "form") && u_is_function(submit)) {
     u_set(result, "onSubmit", form_handler(submit, props, "submit"));
