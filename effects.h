@@ -6,7 +6,7 @@ static void dirty(zx_value frame) {
     u_set(frame, "dirty", zxv_boolean(1));
     zx_value parent = u_get(frame, "parent");
     if (!u_is_object(parent) && zxv_equal(u_get(frame, "dom"), frame)) {
-      dom_schedule(frame);
+      zxv_call0(u_get(frame, "schedule"));
     }
     frame = parent;
   }
@@ -29,8 +29,9 @@ static void dispose(zx_value frame) {
   for (size_t i = 0; i < u_length(keys); i++) {
     dispose(zxv_get(children, u_at(keys, i)));
   }
-  if (u_is_object(u_get(frame, "dom"))) {
-    dom_release(frame);
+  zx_value dom = u_get(frame, "dom");
+  if (u_is_object(dom)) {
+    zxv_call1(u_get(dom, "release"), frame);
     u_set(frame, "dom", zxv_undefined());
   }
   u_set(frame, "parent", zxv_undefined());

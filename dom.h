@@ -24,6 +24,8 @@ zx_value react_portal(zx_value children, zx_value container, zx_value key) {
   return portal;
 }
 
+static void dom_children(zx_value content);
+
 static void dom_child(zx_value node) {
   if (missing(node) || u_is(zxv_typeof(node), "boolean")) {
     u_number(active, "ordinal", u_num(active, "ordinal") + 1);
@@ -91,6 +93,12 @@ static void dom_children(zx_value content) {
   }
 }
 
+static zx_value dom_render_children(zx_value root, zx_value args) {
+  (void)root;
+  dom_children(u_at(args, 0));
+  return zxv_undefined();
+}
+
 #include "dom_events.h"
 #include "dom_props.h"
 
@@ -108,8 +116,9 @@ static void detach_ref(zx_value frame) {
   u_set(frame, "detach", zxv_undefined());
 }
 
-static void dom_release(zx_value frame) {
-  zx_value node = u_get(frame, "node");
+static zx_value dom_release(zx_value root, zx_value args) {
+  (void)root;
+  zx_value frame = u_at(args, 0), node = u_get(frame, "node");
   if (!missing(node)) {
     detach_ref(frame);
     zxv_method0(node, "remove");
@@ -123,6 +132,7 @@ static void dom_release(zx_value frame) {
   u_set(frame, "next", zxv_undefined());
   u_set(frame, "order", zxv_undefined());
   u_set(frame, "node", zxv_undefined());
+  return zxv_undefined();
 }
 
 static void attach_refs(zx_value refs) {
@@ -259,7 +269,8 @@ static zx_value dom_flush(zx_value root, zx_value args) {
   return zxv_undefined();
 }
 
-static void dom_schedule(zx_value root) {
+static zx_value dom_schedule(zx_value root, zx_value args) {
+  (void)args;
   if (!zxv_truth(u_get(root, "busy")) && !zxv_truth(u_get(root, "closed")) &&
       !zxv_truth(u_get(root, "queued"))) {
     u_set(root, "queued", zxv_boolean(1));
@@ -267,6 +278,7 @@ static void dom_schedule(zx_value root) {
     zxv_method1(u_get(document, "defaultView"), "queueMicrotask",
                 zxv_bind(dom_flush, root));
   }
+  return zxv_undefined();
 }
 
 static zx_value dom_render(zx_value root, zx_value args) {
@@ -292,7 +304,12 @@ static zx_value dom_unmount(zx_value root, zx_value args) {
 zx_value react_dom_root(zx_value container) {
   require_container(container);
   zx_value root = instance(zxv_undefined()), api = zxv_object();
+  /* Keep the DOM renderer reachable only through the client entry point.
+     ZX view bindings share the hook lifecycle without linking DOM services. */
   u_set(root, "dom", root);
+  u_set(root, "schedule", zxv_bind(dom_schedule, root));
+  u_set(root, "release", zxv_bind(dom_release, root));
+  u_set(root, "renderChildren", zxv_bind(dom_render_children, root));
   u_set(root, "container", container);
   u_set(root, "render", zxv_bind(dom_content, root));
   u_set(api, "render", zxv_bind(dom_render, root));

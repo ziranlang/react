@@ -5,10 +5,6 @@
 static zx_value active;
 static unsigned next_id;
 
-static void dom_schedule(zx_value root);
-static void dom_release(zx_value frame);
-static void dom_children(zx_value content);
-
 #include "effects.h"
 
 static int same_value(zx_value a, zx_value b) {
@@ -65,8 +61,9 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   u_set(frame, "contexts", zxv_undefined());
   zx_value render = u_get(frame, "render");
   zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
-  if (u_is_object(u_get(frame, "dom"))) {
-    dom_children(view);
+  zx_value dom = u_get(frame, "dom");
+  if (u_is_object(dom)) {
+    zxv_call1(u_get(dom, "renderChildren"), view);
     view = zxv_undefined();
   } else {
     view = snapshot_children(view);

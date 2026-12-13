@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep DOM event handling, reconciliation and cleanup out of applications
+  that use only ZX view bindings. DOM roots still share the hook lifecycle.
+
 - Add DOM client roots and portals, keyed ordinary JSX, ref and effect cleanup,
   event propagation, lazy retries and typed hook and event declarations. Keep
   the existing `createRoot(App)` view binding.
