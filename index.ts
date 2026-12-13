@@ -69,9 +69,11 @@ type Component = (props: any) => Element;
 
 export const createRoot = react_root as (render: () => Element) => () => Element;
 export const component = react_component as (render: Component) => Component;
-export const useState = react_state as <T = any>(
-  initial?: T | (() => T)
-) => [T, (action: T | ((previous: T) => T)) => void];
+type StateResult<T> = [T, (action: T | ((previous: T) => T)) => void];
+export const useState = react_state as {
+  <T = any>(initial: T | (() => T)): StateResult<T>;
+  <T = undefined>(): StateResult<T | undefined>;
+};
 export const useReducer = react_reducer as (
   reducer: (state: any, action: any) => any,
   initial: any,
