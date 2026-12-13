@@ -240,6 +240,7 @@ static zx_value dom_commit(zx_value root, zx_value args) {
     u_set(root, "refs", zxv_undefined());
     u_set(root, "portals", zxv_undefined());
     commit(root, "layout");
+    flush_removed_effects(root);
     commit(root, "passive");
     if (!zxv_truth(u_get(root, "dirty"))) {
       return zxv_undefined();
@@ -295,6 +296,7 @@ static zx_value dom_unmount(zx_value root, zx_value args) {
   if (!zxv_truth(u_get(root, "closed"))) {
     u_set(root, "closed", zxv_boolean(1));
     dispose(root);
+    flush_removed_effects(root);
     u_set(root, "waiting", zxv_undefined());
     u_set(root, "content", zxv_undefined());
   }

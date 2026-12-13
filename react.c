@@ -87,6 +87,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
     zx_value view = draw(frame, zxv_undefined(), 1);
     commit(frame, "insertion");
     commit(frame, "layout");
+    flush_removed_effects(frame);
     commit(frame, "passive");
     if (!zxv_truth(u_get(frame, "dirty"))) {
       schedule_frame(frame, view);

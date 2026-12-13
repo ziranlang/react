@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Run passive effect cleanup for removed components after the new layout and
+  before new subscriptions in both DOM roots and ZX views.
+
 - Keep DOM event handling, reconciliation and cleanup out of applications
   that use only ZX view bindings. DOM roots still share the hook lifecycle.
 

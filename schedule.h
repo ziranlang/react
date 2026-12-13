@@ -2,13 +2,6 @@
  * own ordered queue on the next rendered frame, after urgent work can paint. */
 static zx_value transition;
 
-static zx_value root_frame(zx_value frame) {
-  while (u_is_object(u_get(frame, "parent"))) {
-    frame = u_get(frame, "parent");
-  }
-  return frame;
-}
-
 static void queue_update(zx_value slot, zx_value action, zx_value types) {
   zx_value owner = u_get(slot, "owner"), root = root_frame(owner);
   zx_value work = u_get(root, "work");

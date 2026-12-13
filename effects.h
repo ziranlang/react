@@ -20,10 +20,50 @@ static void cleanup(zx_value slot) {
   }
 }
 
+static zx_value root_frame(zx_value frame) {
+  while (u_is_object(u_get(frame, "parent"))) {
+    frame = u_get(frame, "parent");
+  }
+  return frame;
+}
+
+/* Removed components lose their refs and layout effects immediately. Run
+ * passive cleanup after the new layout, before subscribing the replacements.
+ * Keep the callbacks on the owning root so nested roots commit independently. */
+static void detach_effect(zx_value frame, zx_value slot) {
+  zx_value stop = u_get(slot, "cleanup");
+  if (!u_is_function(stop)) {
+    return;
+  }
+  u_set(slot, "cleanup", zxv_undefined());
+  zx_value kind = u_get(slot, "kind");
+  if (!u_is(kind, "passive") && !u_is(kind, "store")) {
+    zxv_call0(stop);
+    return;
+  }
+  zx_value root = root_frame(frame), pending = u_get(root, "removedEffects");
+  if (u_is_undefined(pending)) {
+    pending = zxv_array();
+    u_set(root, "removedEffects", pending);
+  }
+  u_push(pending, stop);
+}
+
+static void flush_removed_effects(zx_value root) {
+  zx_value pending = u_get(root, "removedEffects");
+  if (u_is_undefined(pending)) {
+    return;
+  }
+  u_set(root, "removedEffects", zxv_undefined());
+  for (size_t i = 0; i < u_length(pending); i++) {
+    zxv_call0(u_at(pending, i));
+  }
+}
+
 static void dispose(zx_value frame) {
   zx_value hooks = u_get(frame, "hooks");
   for (size_t i = 0; i < u_length(hooks); i++) {
-    cleanup(u_at(hooks, i));
+    detach_effect(frame, u_at(hooks, i));
   }
   zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
   for (size_t i = 0; i < u_length(keys); i++) {
@@ -57,7 +97,7 @@ static void disconnect_effects(zx_value frame) {
   for (size_t i = 0; i < u_length(hooks); i++) {
     zx_value slot = u_at(hooks, i);
     if (u_is_function(u_get(slot, "setup"))) {
-      cleanup(slot);
+      detach_effect(frame, slot);
       u_set(slot, "deps", zxv_undefined());
       u_set(slot, "subscribe", zxv_undefined());
     }
