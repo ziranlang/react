@@ -41,25 +41,55 @@ import {
   react_cache_signal
 } from "./react.c";
 
+export type JSXNamespace = "React";
+export type ReactNode =
+  Element | string | number | boolean | null | undefined | readonly ReactNode[];
+export type CSSProperties = { [name: string]: string | number | undefined };
+export type FormEvent<T = any> = {
+  currentTarget: T;
+  target: any;
+  nativeEvent: any;
+  type: string;
+  preventDefault: () => void;
+  stopPropagation: () => void;
+  defaultPrevented: boolean;
+};
+export type KeyboardEvent<T = any> = FormEvent<T> & {
+  key: string;
+  code: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+};
+
 type Dispatch = (action: any) => void;
 type State = [any, Dispatch];
 type Component = (props: any) => Element;
 
 export const createRoot = react_root as (render: () => Element) => () => Element;
 export const component = react_component as (render: Component) => Component;
-export const useState = react_state as (initial: any) => State;
+export const useState = react_state as <T = any>(
+  initial?: T | (() => T)
+) => [T, (action: T | ((previous: T) => T)) => void];
 export const useReducer = react_reducer as (
   reducer: (state: any, action: any) => any,
   initial: any,
   init?: (value: any) => any
 ) => State;
-export const useMemo = react_memo as (compute: () => any, deps: unknown[]) => any;
-export const useCallback = react_callback as (callback: any, deps: unknown[]) => any;
-export const useRef = react_ref as (initial: any) => { current: any };
+export const useMemo = react_memo as <T = any>(
+  compute: () => T,
+  deps: readonly unknown[]
+) => T;
+export const useCallback = react_callback as <T = any>(
+  callback: T,
+  deps: readonly unknown[]
+) => T;
+export const useRef = react_ref as <T = any>(initial: T | null) => { current: T };
 export const useId = react_id as () => string;
 export const createRef = react_create_ref as () => { current: any };
 export const createElement = react_element as (
-  tag: string,
+  tag: string | Component,
   props: any,
   children?: unknown
 ) => Element;

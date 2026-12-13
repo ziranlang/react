@@ -38,7 +38,8 @@ zx_value react_element(zx_value tag, zx_value props, zx_value children) {
 }
 
 static int valid_element(zx_value node) {
-  return u_is_object(node) && zxv_is_string(u_get(node, "tag")) &&
+  return u_is_object(node) &&
+         (zxv_is_string(u_get(node, "tag")) || u_is_function(u_get(node, "tag"))) &&
          u_is_object(u_get(node, "props")) && zxv_is_array(u_get(node, "children"));
 }
 

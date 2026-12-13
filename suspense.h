@@ -30,6 +30,9 @@ static zx_value suspense(zx_value context, zx_value args) {
   }
   watch_promise(boundary, reason);
   u_set(boundary, "next", zxv_object());
+  if (u_is_object(u_get(boundary, "dom"))) {
+    u_set(boundary, "order", zxv_array());
+  }
   return u_get(props, "fallback");
 }
 

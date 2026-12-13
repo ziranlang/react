@@ -1,0 +1,301 @@
+/* A DOM root reuses the hook frames of the ZX adapter. Host elements, arrays
+ * and portals also have frames so keys are local to each sibling list. Build
+ * the tree before mutating the document: a suspended branch has no DOM work. */
+static int missing(zx_value value) {
+  return u_is_undefined(value) || u_is_null(value);
+}
+
+static void require_container(zx_value container) {
+  if (u_is_object(container)) {
+    double kind = u_num(container, "nodeType");
+    if (kind == 1 || kind == 11) {
+      return;
+    }
+  }
+  zxv_throw(zxv_string("Expected an element or document fragment container"));
+}
+
+zx_value react_portal(zx_value children, zx_value container, zx_value key) {
+  require_container(container);
+  zx_value portal = zxv_object();
+  u_set(portal, "container", container);
+  u_set(portal, "key", key);
+  u_set(portal, "children", children);
+  return portal;
+}
+
+static void dom_child(zx_value node) {
+  if (missing(node) || u_is(zxv_typeof(node), "boolean")) {
+    u_number(active, "ordinal", u_num(active, "ordinal") + 1);
+    return;
+  }
+  if (zxv_is_string(node) || zxv_is_number(node)) {
+    zx_value frame = mount_child(zxv_string("#text"), zxv_undefined(), zxv_null());
+    u_set(frame, "text", zxv_to_string(node));
+    return;
+  }
+  zx_value key = zxv_null(), type = zxv_string("#fragment"), props = zxv_undefined();
+  zx_value children = node;
+  if (!zxv_is_array(node)) {
+    if (!u_is_object(node)) {
+      zxv_throw(zxv_string("Invalid DOM child"));
+    }
+    key = u_get(node, "key");
+    children = u_get(node, "children");
+    type = u_get(node, "container");
+    if (u_is_undefined(type)) {
+      type = u_get(node, "tag");
+      props = u_get(node, "props");
+      if (!valid_element(node)) {
+        zxv_throw(zxv_string("Invalid DOM element"));
+      }
+      if (missing(key)) {
+        key = u_get(props, "key");
+      }
+      if (u_is_function(type)) {
+        zx_value input = zxv_object();
+        copy_props(input, props, key);
+        if (u_length(children) && u_is_undefined(u_get(node, "type"))) {
+          u_set(input, "children",
+                u_length(children) == 1 ? u_at(children, 0) : children);
+        }
+        draw(mount_child(type, type, key), input, 0);
+        return;
+      }
+      if (!u_length(children) && !u_is_undefined(u_get(props, "children"))) {
+        children = u_get(props, "children");
+      }
+    }
+  }
+  zx_value parent = active, frame = mount_child(type, zxv_undefined(), key);
+  if (u_is_object(type)) {
+    u_set(frame, "container", type);
+  }
+  u_set(frame, "props", props);
+  u_set(frame, "next", zxv_object());
+  u_set(frame, "order", zxv_array());
+  u_number(frame, "ordinal", 0);
+  active = frame;
+  dom_children(children);
+  active = parent;
+  finish_children(frame);
+}
+
+static void dom_children(zx_value content) {
+  if (zxv_is_array(content)) {
+    for (size_t i = 0; i < u_length(content); i++) {
+      dom_child(u_at(content, i));
+    }
+  } else {
+    dom_child(content);
+  }
+}
+
+#include "dom_events.h"
+#include "dom_props.h"
+
+static void detach_ref(zx_value frame) {
+  zx_value ref = u_get(frame, "attached"), stop = u_get(frame, "detach");
+  if (u_is_function(stop)) {
+    zxv_call0(stop);
+  } else if (u_is_function(ref)) {
+    zxv_call1(ref, zxv_null());
+  } else if (u_is_object(ref) &&
+             zxv_equal(u_get(ref, "current"), u_get(frame, "node"))) {
+    u_set(ref, "current", zxv_null());
+  }
+  u_set(frame, "attached", zxv_undefined());
+  u_set(frame, "detach", zxv_undefined());
+}
+
+static void dom_release(zx_value frame) {
+  zx_value node = u_get(frame, "node");
+  if (!missing(node)) {
+    detach_ref(frame);
+    zxv_method0(node, "remove");
+  }
+  if (!missing(u_get(frame, "container"))) {
+    dom_unlisten(frame);
+    u_set(frame, "container", zxv_undefined());
+    u_set(frame, "listener", zxv_undefined());
+  }
+  u_set(frame, "children", zxv_undefined());
+  u_set(frame, "next", zxv_undefined());
+  u_set(frame, "order", zxv_undefined());
+  u_set(frame, "node", zxv_undefined());
+}
+
+static void attach_refs(zx_value refs) {
+  for (size_t i = 0; i < u_length(refs); i++) {
+    zx_value frame = u_at(refs, i), node = u_get(frame, "node");
+    zx_value ref = u_get(u_get(frame, "props"), "ref");
+    u_set(frame, "attached", ref);
+    if (u_is_function(ref)) {
+      u_set(frame, "detach", zxv_call1(ref, node));
+    } else {
+      u_set(ref, "current", node);
+    }
+  }
+}
+
+/* Insert only new or moved nodes. Carry the next physical sibling across
+ * fragments and components. A portal owns only the nodes it inserted. */
+static zx_value place_children(zx_value frame, zx_value parent, zx_value before,
+                               int svg) {
+  zx_value order = u_get(frame, "order"), root = u_get(frame, "dom");
+  for (size_t i = u_length(order); i > 0; i--) {
+    zx_value child = u_at(order, i - 1), type = u_get(child, "type");
+    zx_value target = u_get(child, "container");
+    if (!missing(target)) {
+      zx_value portals = u_get(root, "portals"), anchor = zxv_null();
+      for (size_t j = u_length(portals); j > 0; j--) {
+        zx_value sibling = u_at(portals, j - 1);
+        if (zxv_equal(u_get(sibling, "container"), target)) {
+          anchor = u_get(sibling, "first");
+          break;
+        }
+      }
+      u_set(child, "first", place_children(child, target, anchor, 0));
+      u_push(portals, child);
+      continue;
+    }
+    if (!zxv_is_string(type) || u_is(type, "#fragment")) {
+      before = place_children(child, parent, before, svg);
+      continue;
+    }
+    zx_value node = u_get(child, "node"), document = u_get(parent, "ownerDocument");
+    int text = u_is(type, "#text"), vector = svg || u_is(type, "svg");
+    if (missing(node)) {
+      if (text) {
+        node = zxv_method1(document, "createTextNode", u_get(child, "text"));
+      } else if (vector) {
+        node = zxv_method2(document, "createElementNS",
+                           zxv_string("http://www.w3.org/2000/svg"), type);
+      } else {
+        node = zxv_method1(document, "createElement", type);
+      }
+      u_set(child, "node", node);
+    }
+    if (text) {
+      if (!zxv_equal(u_get(node, "textContent"), u_get(child, "text"))) {
+        u_set(node, "textContent", u_get(child, "text"));
+      }
+    } else {
+      dom_attributes(child);
+      place_children(child, node, zxv_null(), vector && !u_is(type, "foreignObject"));
+      dom_control(child);
+      zx_value ref = u_get(u_get(child, "props"), "ref");
+      if (!zxv_equal(ref, u_get(child, "attached"))) {
+        detach_ref(child);
+        if (!missing(ref)) {
+          u_push(u_get(root, "refs"), child);
+        }
+      }
+    }
+    if (!zxv_equal(u_get(node, "parentNode"), parent) ||
+        !zxv_equal(u_get(node, "nextSibling"), before)) {
+      zxv_method2(parent, "insertBefore", node, before);
+    }
+    before = node;
+  }
+  return before;
+}
+
+static zx_value dom_content(zx_value root, zx_value args) {
+  (void)args;
+  return u_get(root, "content");
+}
+
+static zx_value dom_commit(zx_value root, zx_value args) {
+  (void)args;
+  wake_settled(root);
+  for (unsigned pass = 0; pass < 25; pass++) {
+    draw(root, zxv_undefined(), 1);
+    commit(root, "insertion");
+    zx_value container = u_get(root, "container");
+    if (!zxv_truth(u_get(root, "started"))) {
+      u_set(container, "textContent", zxv_string(""));
+      u_set(root, "started", zxv_boolean(1));
+    }
+    u_set(root, "refs", zxv_array());
+    u_set(root, "portals", zxv_array());
+    u_set(root, "events", zxv_object());
+    place_children(root, container, zxv_null(), 0);
+    dom_listen(root);
+    zx_value portals = u_get(root, "portals");
+    for (size_t i = 0; i < u_length(portals); i++) {
+      dom_listen(u_at(portals, i));
+    }
+    attach_refs(u_get(root, "refs"));
+    u_set(root, "refs", zxv_undefined());
+    u_set(root, "portals", zxv_undefined());
+    commit(root, "layout");
+    commit(root, "passive");
+    if (!zxv_truth(u_get(root, "dirty"))) {
+      return zxv_undefined();
+    }
+  }
+  zxv_throw(zxv_string("Too many updates during DOM commit"));
+  return zxv_undefined();
+}
+
+static void render_dom(zx_value root) {
+  zx_value parent = active;
+  u_set(root, "busy", zxv_boolean(1));
+  zx_value result = zxv_protect(zxv_bind(dom_commit, root));
+  u_set(root, "busy", zxv_boolean(0));
+  active = parent;
+  if (!zxv_truth(u_at(result, 0))) {
+    zxv_throw(u_at(result, 1));
+  }
+}
+
+static zx_value dom_flush(zx_value root, zx_value args) {
+  (void)args;
+  u_set(root, "queued", zxv_boolean(0));
+  if (!zxv_truth(u_get(root, "closed")) && zxv_truth(u_get(root, "dirty"))) {
+    render_dom(root);
+  }
+  return zxv_undefined();
+}
+
+static void dom_schedule(zx_value root) {
+  if (!zxv_truth(u_get(root, "busy")) && !zxv_truth(u_get(root, "closed")) &&
+      !zxv_truth(u_get(root, "queued"))) {
+    u_set(root, "queued", zxv_boolean(1));
+    zx_value document = u_get(u_get(root, "container"), "ownerDocument");
+    zxv_method1(u_get(document, "defaultView"), "queueMicrotask",
+                zxv_bind(dom_flush, root));
+  }
+}
+
+static zx_value dom_render(zx_value root, zx_value args) {
+  if (zxv_truth(u_get(root, "closed"))) {
+    zxv_throw(zxv_string("Cannot update an unmounted root"));
+  }
+  u_set(root, "content", u_at(args, 0));
+  render_dom(root);
+  return zxv_undefined();
+}
+
+static zx_value dom_unmount(zx_value root, zx_value args) {
+  (void)args;
+  if (!zxv_truth(u_get(root, "closed"))) {
+    u_set(root, "closed", zxv_boolean(1));
+    dispose(root);
+    u_set(root, "waiting", zxv_undefined());
+    u_set(root, "content", zxv_undefined());
+  }
+  return zxv_undefined();
+}
+
+zx_value react_dom_root(zx_value container) {
+  require_container(container);
+  zx_value root = instance(zxv_undefined()), api = zxv_object();
+  u_set(root, "dom", root);
+  u_set(root, "container", container);
+  u_set(root, "render", zxv_bind(dom_content, root));
+  u_set(api, "render", zxv_bind(dom_render, root));
+  u_set(api, "unmount", zxv_bind(dom_unmount, root));
+  return api;
+}

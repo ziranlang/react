@@ -1,8 +1,50 @@
 # React-style components for ZX
 
-Use familiar function components and hooks in a Ziran view. The C99 implementation
-compiles into a portable ZX module. It uses the shared `ziran/ui` node builder and
-runs on the normal UI host. Applications do not load React or React DOM.
+The C99 renderer compiles to portable ZX. Its three entry points share hook
+state and work with the browser and native ZX DOM providers.
+
+## DOM roots
+
+Use these exact project import mappings for applications written against React.
+
+```toml
+[imports]
+react = "ziran/react"
+"react-dom/client" = "ziran/react/client"
+"react-dom" = "ziran/react/dom"
+```
+
+```tsx
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+import { createPortal } from "react-dom";
+
+function App() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount(n => n + 1)}>{count}</button>;
+}
+
+const root = createRoot(document.getElementById("root")!);
+root.render(<App />);
+```
+
+The document must contain the target element. `root.render` updates it, and
+`root.unmount()` removes managed nodes and listeners, clears refs and runs
+cleanups. Call `createPortal(children, target, key?)` during render to place
+children in another element or a shadow root. Events bubble through the
+component tree. Place a `<style>` inside a shadow portal to scope its rules.
+
+Ordinary JSX retains component identity by parent, type and key or position.
+The DOM client attaches refs before layout effects, runs passive effects after
+layout and batches subsequent state updates in a microtask. Pending lazy loads
+retry on settlement. Form, keyboard, pointer and drag handlers receive event
+objects with native targets, `currentTarget`, `preventDefault` and
+`stopPropagation`. The main entry exports `ReactNode`, `CSSProperties`,
+`FormEvent` and `KeyboardEvent` for typed consumers.
+
+## ZX view bindings
+
+Use the view adapter with the `ziran/ui` host for declarative ZX applications.
 
 ```tsx
 import { createRoot, useState } from "ziran/react";
@@ -29,7 +71,7 @@ Removing an instance drops its state. Always call hooks in the same order.
 See the [two-counter example](https://git.waozi.xyz/ziran/ziran/src/branch/master/examples/react/main.tsx)
 for keyed children and Material UI.
 
-## API scope
+## ZX view API scope
 
 - A ZX class extending `Component` or `PureComponent` can define public fields
   and methods, including `render`. The host supplies `this.props` before field
@@ -68,8 +110,8 @@ for keyed children and Material UI.
   accepts an optional initializer. `useRef`, `useId`, `useMemo` and `useCallback`
   keep values across renders. Memoization takes a dependency array.
 - `createRef`, `createElement`, `cloneElement`, `isValidElement` and `Fragment`
-  operate on ZX values. Use an intrinsic tag and one child or an array of children
-  for `createElement`. Element validation checks the ZX node structure.
+  operate on ZX values. `createElement` accepts an intrinsic tag or a function component
+  and one child or an array of children. Element validation checks the ZX node structure.
 - `memo` caches a component's rendered children by shallow prop equality or a
   supplied comparator. State changes in that subtree invalidate the cache.
   `Children` traverses nested arrays, empty slots and ZX elements. It does not
@@ -81,7 +123,5 @@ for keyed children and Material UI.
   component lifetime. Store notifications are observed on the next host refresh.
 - `StrictMode`, `Profiler`, `cache`, `cacheSignal` and `useDebugValue` follow
   production client behavior. There is no development instrumentation, server
-  rendering, concurrent scheduler or synthetic event system.
-  Use ZX event props. Hook payloads are dynamically
-  typed. The [coverage report](https://ziran-lang.org/coverage#react) records the
+  rendering or concurrent scheduler. Use ZX event props for view bindings. The [coverage report](https://ziran-lang.org/coverage#react) records the
   specific behaviors compared with upstream React.

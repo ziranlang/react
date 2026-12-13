@@ -5,6 +5,14 @@ static int pending_info(zx_value info) {
   return zxv_is_array(info) && u_is(u_at(info, 0), "pending");
 }
 
+static zx_value retry_suspended(zx_value owner, zx_value args) {
+  (void)args;
+  if (zxv_truth(u_get(owner, "mounted"))) {
+    dirty(owner);
+  }
+  return zxv_undefined();
+}
+
 static void watch_promise(zx_value owner, zx_value promise) {
   zx_value root = root_frame(owner), waiting = u_get(root, "waiting");
   if (!zxv_is_array(waiting)) {
@@ -22,6 +30,10 @@ static void watch_promise(zx_value owner, zx_value promise) {
   u_set(item, "owner", owner);
   u_set(item, "promise", promise);
   u_push(waiting, item);
+  if (u_is_object(u_get(root, "dom"))) {
+    zx_value retry = zxv_bind(retry_suspended, owner);
+    zxv_method2(promise, "then", retry, retry);
+  }
 }
 
 static void wake_settled(zx_value root) {

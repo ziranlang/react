@@ -1,3 +1,11 @@
+export function react_dom_root(container: unknown): unknown;
+
+export function react_portal(
+  children: unknown,
+  container: unknown,
+  key?: unknown
+): unknown;
+
 export function react_root(render: unknown): unknown;
 
 export function react_component(render: unknown): unknown;

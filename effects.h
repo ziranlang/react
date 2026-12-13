@@ -4,7 +4,11 @@
 static void dirty(zx_value frame) {
   while (u_is_object(frame)) {
     u_set(frame, "dirty", zxv_boolean(1));
-    frame = u_get(frame, "parent");
+    zx_value parent = u_get(frame, "parent");
+    if (!u_is_object(parent) && zxv_equal(u_get(frame, "dom"), frame)) {
+      dom_schedule(frame);
+    }
+    frame = parent;
   }
 }
 
@@ -24,6 +28,10 @@ static void dispose(zx_value frame) {
   zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
   for (size_t i = 0; i < u_length(keys); i++) {
     dispose(zxv_get(children, u_at(keys, i)));
+  }
+  if (u_is_object(u_get(frame, "dom"))) {
+    dom_release(frame);
+    u_set(frame, "dom", zxv_undefined());
   }
   u_set(frame, "parent", zxv_undefined());
   u_set(frame, "mounted", zxv_boolean(0));

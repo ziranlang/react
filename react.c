@@ -5,6 +5,10 @@
 static zx_value active;
 static unsigned next_id;
 
+static void dom_schedule(zx_value root);
+static void dom_release(zx_value frame);
+static void dom_children(zx_value content);
+
 #include "effects.h"
 
 static int same_value(zx_value a, zx_value b) {
@@ -55,10 +59,18 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   u_number(frame, "cursor", 0);
   u_number(frame, "ordinal", 0);
   u_set(frame, "next", zxv_object());
+  if (u_is_object(u_get(frame, "dom"))) {
+    u_set(frame, "order", zxv_array());
+  }
   u_set(frame, "contexts", zxv_undefined());
   zx_value render = u_get(frame, "render");
   zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
-  view = snapshot_children(view);
+  if (u_is_object(u_get(frame, "dom"))) {
+    dom_children(view);
+    view = zxv_undefined();
+  } else {
+    view = snapshot_children(view);
+  }
   active = parent;
   if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
@@ -134,12 +146,8 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
 
 /* Positional children retain their slots. Keyed siblings can change order.
  * Only children visited this pass survive to the next one. */
-static zx_value child(zx_value descriptor, zx_value args) {
-  zx_value render = u_get(descriptor, "render");
-  require_render();
-  zx_value props = u_at(args, 0);
+static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zx_value next = u_get(active, "next"), previous = u_get(active, "children");
-  zx_value key = u_get(props, "key");
   double ordinal = u_num(active, "ordinal");
   u_number(active, "ordinal", ordinal + 1);
   /* Distinct prefixes keep an explicit key such as "0" separate from slot 0. */
@@ -150,12 +158,25 @@ static zx_value child(zx_value descriptor, zx_value args) {
     zxv_throw(zxv_string("Duplicate component key"));
   }
   zx_value frame = zxv_get(previous, identity);
-  if (u_is_undefined(frame) || !zxv_equal(u_get(frame, "type"), descriptor)) {
+  if (u_is_undefined(frame) || !zxv_equal(u_get(frame, "type"), type)) {
     frame = instance(render);
-    u_set(frame, "type", descriptor);
+    u_set(frame, "type", type);
     u_set(frame, "parent", active);
   }
   zxv_set(next, identity, frame);
+  zx_value dom = u_get(active, "dom");
+  if (u_is_object(dom)) {
+    u_set(frame, "dom", dom);
+    u_push(u_get(active, "order"), frame);
+  }
+  return frame;
+}
+
+static zx_value child(zx_value descriptor, zx_value args) {
+  require_render();
+  zx_value props = u_at(args, 0);
+  zx_value frame =
+      mount_child(descriptor, u_get(descriptor, "render"), u_get(props, "key"));
   if (!zxv_truth(u_get(descriptor, "memo"))) {
     return draw(frame, props, 0);
   }
@@ -316,3 +337,5 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 #include "context.h"
 #include "classes.h"
 #include "suspense.h"
+
+#include "dom.h"

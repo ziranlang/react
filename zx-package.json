@@ -6,9 +6,17 @@
     "index": {
       "source": "index.ts",
       "kind": "library"
+    },
+    "dom": {
+      "source": "dom.ts",
+      "kind": "library"
+    },
+    "client": {
+      "source": "client.ts",
+      "kind": "library"
     }
   },
   "dependencies": {
-    "ziran/ui": "eccaa0763599e775d473a6cc96423f9f023967f8"
+    "ziran/ui": "059c45cce8c224f8e637dcd3572c3843fe6e837f"
   }
 }

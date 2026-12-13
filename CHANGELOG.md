@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add DOM client roots and portals, keyed ordinary JSX, ref and effect cleanup,
+  event propagation, lazy retries and typed hook and event declarations. Keep
+  the existing `createRoot(App)` view binding.
+
 - Add promise-aware `use`, `Suspense`, shared lazy component loaders, pending
   transitions, and optimistic updates with rollback on settlement.
 
