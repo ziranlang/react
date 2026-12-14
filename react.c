@@ -70,12 +70,14 @@ static zx_value snapshot_component(zx_value node) {
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
-  child = u_eval(child);
-  if (valid_element(child) && u_is(u_get(child, "tag"), "#fragment")) {
-    return snapshot_group(child);
-  }
-  if (valid_element(child) && u_is_function(u_get(child, "tag"))) {
-    return snapshot_component(child);
+  if (u_is_function(child)) {
+    child = zxv_call0(child);
+    /* A TSX binding can return an already resolved memo component. Its
+     * children must stay owned by that component, including hook slots. */
+    if (u_is_object(child) && zxv_equal(child, u_get(active, "memoView"))) {
+      u_set(active, "memoView", zxv_undefined());
+      return child;
+    }
   }
   if (zxv_is_array(child)) {
     zx_value result = zxv_array();
@@ -85,6 +87,13 @@ static zx_value snapshot_children(zx_value child) {
     return result;
   }
   if (u_is_object(child) && zxv_is_array(u_get(child, "children"))) {
+    zx_value tag = u_get(child, "tag");
+    if (u_is(tag, "#fragment") && valid_element(child)) {
+      return snapshot_group(child);
+    }
+    if (u_is_function(tag) && valid_element(child)) {
+      return snapshot_component(child);
+    }
     zx_value result = zxv_object(), keys = zxv_keys(child);
     for (size_t i = 0; i < u_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
@@ -115,9 +124,11 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   if (u_is_object(dom)) {
     zxv_call1(u_get(dom, "renderChildren"), view);
     view = zxv_undefined();
-  } else {
+  } else if ((!root || !zxv_truth(u_get(frame, "resolvedRoot"))) &&
+             (!u_is_object(view) || !zxv_equal(view, u_get(frame, "memoView")))) {
     view = snapshot_children(view);
   }
+  u_set(frame, "memoView", zxv_undefined());
   active = parent;
   if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
@@ -150,6 +161,14 @@ static zx_value refresh(zx_value frame, zx_value args) {
 
 zx_value react_root(zx_value render) {
   return zxv_bind(refresh, instance(render));
+}
+
+/* AppRegistry always invokes a wrapped component. Its child frame has already
+ * resolved lazy children and adapted event props before returning to the root. */
+zx_value react_native_root(zx_value render) {
+  zx_value frame = instance(render);
+  u_set(frame, "resolvedRoot", zxv_boolean(1));
+  return zxv_bind(refresh, frame);
 }
 
 static void require_render(void) {
@@ -230,11 +249,13 @@ static zx_value child(zx_value descriptor, zx_value args) {
   }
   if (zxv_truth(u_get(frame, "mounted")) && !zxv_truth(u_get(frame, "dirty")) &&
       same_props(u_get(frame, "props"), props, u_get(descriptor, "compare"))) {
+    u_set(active, "memoView", u_get(frame, "view"));
     return u_get(frame, "view");
   }
   zx_value view = draw(frame, props, 0);
   u_set(frame, "props", props);
   u_set(frame, "view", view);
+  u_set(active, "memoView", view);
   return view;
 }
 

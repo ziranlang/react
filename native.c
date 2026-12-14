@@ -93,13 +93,21 @@ static zx_value attributes(zx_value props, int box) {
   if (!u_is_undefined(u_get(props, "accessibilityRole"))) {
     u_set(out, "role", u_get(props, "accessibilityRole"));
   }
+  zx_value input_style = u_read(props, "style");
+  if (u_is_undefined(input_style) && u_is_undefined(u_get(props, "color"))) {
+    if (box) {
+      u_set(out, "style",
+            zxv_string("display:flex;flex-direction:column;flex-shrink:0;"));
+    }
+    return out;
+  }
   zx_value style = zxv_object();
   if (box) {
     u_set(style, "display", zxv_string("flex"));
     u_set(style, "flexDirection", zxv_string("column"));
     u_number(style, "flexShrink", 0);
   }
-  merge(style, u_read(props, "style"));
+  merge(style, input_style);
   edges(style, "paddingHorizontal", "paddingLeft", "paddingRight");
   edges(style, "paddingVertical", "paddingTop", "paddingBottom");
   edges(style, "marginHorizontal", "marginLeft", "marginRight");
@@ -235,7 +243,8 @@ static zx_value scroll(zx_value props, zx_value children) {
     style = zxv_string("");
   }
   u_set(out, "style",
-        u_suffix(style, horizontal ? "overflow-x:auto;" : "overflow-y:auto;"));
+        u_suffix(style, horizontal ? "overflow-x:auto;overflow-y:hidden;"
+                                   : "overflow-y:auto;overflow-x:hidden;"));
   zx_value inner = zxv_object();
   if (horizontal) {
     u_set(inner, "flexDirection", zxv_string("row"));
@@ -280,7 +289,7 @@ static zx_value flat_list(zx_value props) {
 
 static void zx_module_init(void) {
   zxv_types("./native.types.d.ts");
-  make_root = zxv_import("./react.c", "react_root");
+  make_root = zxv_import("./react.c", "react_native_root");
   wrap_component = zxv_import("./react.c", "react_component");
   zxv_export("AppRegistry", app_registry(), "AppRegistryStatic");
   zxv_export("renderApplication", zxv_callback(app_view),

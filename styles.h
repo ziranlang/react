@@ -18,6 +18,24 @@ static int unitless(zx_value key) {
 }
 
 static zx_value css_name(zx_value key) {
+  /* Property names recur on every row. Keep the common ones out of the
+   * per-character conversion path without caching arbitrary user keys. */
+  if (u_is(key, "width") || u_is(key, "height") || u_is(key, "display") ||
+      u_is(key, "padding") || u_is(key, "gap") || u_is(key, "flex")) {
+    return key;
+  }
+  if (u_is(key, "flexDirection")) {
+    return zxv_string("flex-direction");
+  }
+  if (u_is(key, "flexShrink")) {
+    return zxv_string("flex-shrink");
+  }
+  if (u_is(key, "alignItems")) {
+    return zxv_string("align-items");
+  }
+  if (u_is(key, "justifyContent")) {
+    return zxv_string("justify-content");
+  }
   zx_value name = zxv_string("");
   for (size_t i = 0; i < u_length(key); i++) {
     unsigned code = (unsigned)zxv_char_code(key, i);
