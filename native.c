@@ -233,8 +233,16 @@ static zx_value toggle_input(zx_value props) {
   return control(props, 1);
 }
 
+#include "native_assets.h"
+
 static zx_value image(zx_value props) {
   zx_value out = attributes(props, 0), source = u_read(props, "source");
+  if (zxv_is_number(source)) {
+    source = get_asset(source);
+    if (!u_is_object(source)) {
+      zxv_throw(zxv_error(zxv_string("Unregistered image asset")));
+    }
+  }
   zx_value uri = u_is_object(source) ? u_get(source, "uri") : zxv_undefined();
   u_set(out, "src", u_is_undefined(uri) ? source : uri);
   return u_element(zxv_string("img"), out, zxv_array());
@@ -534,10 +542,23 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_events.h"
 #include "native_platform.h"
 #include "native_registry.h"
+#include "native_info.h"
+#include "native_sections.h"
+#include "native_touch.h"
 
 static void zx_module_init(void) {
   zxv_type_source(
       "import type { Element, Resource } from \"ziran\";",
+      "export interface Section<T> { key?: string; title?: string; data: readonly T[]; "
+      "keyExtractor?: (item: T, index: number) => string; renderItem?: (info: { item: "
+      "T; index: number; section: Section<T> }) => Element | null; }",
+      "export interface SectionListProps<T> extends ScrollViewProps { sections: "
+      "readonly Section<T>[]; renderSectionHeader?: (info: { section: Section<T> }) => "
+      "Element | null; renderSectionFooter?: (info: { section: Section<T> }) => "
+      "Element | null; renderItem?: (info: {item: T; index: number; section: "
+      "Section<T>}) => Element | null; keyExtractor?: (item: T, index: number) => "
+      "string; getItemLayout?: (sections: readonly Section<T>[], index: number) => "
+      "ItemLayout; initialNumToRender?: number; ListEmptyComponent?: () => Element; }",
       "export type StyleProp<T> =\n"
       "  | T\n"
       "  | readonly (\n"
@@ -570,6 +591,9 @@ static void zx_module_init(void) {
       "  onPressIn?: (event: GestureResponderEvent) => void;\n"
       "  onPressOut?: (event: GestureResponderEvent) => void;\n"
       "}",
+      "export interface TouchableProps extends PressableProps { activeOpacity?: "
+      "number; underlayColor?: string; onShowUnderlay?: () => void; onHideUnderlay?: "
+      "() => void; }",
       "export interface ButtonProps extends PressableProps {\n"
       "  title: string;\n"
       "  color?: string;\n"
@@ -610,7 +634,7 @@ static void zx_module_init(void) {
       "  onChange?: (event: { nativeEvent: { value: boolean } }) => void;\n"
       "}",
       "export interface ImageProps extends ViewProps {\n"
-      "  source: Resource | { uri: string };\n"
+      "  source: number | Resource | { uri: string };\n"
       "}",
       "export interface ImageBackgroundProps extends ImageProps {\n"
       "  imageStyle?: StyleProp<ImageStyle>;\n"
@@ -721,17 +745,45 @@ static void zx_module_init(void) {
   make_root = zxv_import("./react.c", "react_native_root");
   wrap_component = zxv_import("./react.c", "react_component");
   state_hook = zxv_import("./react.c", "react_state");
+  zx_value make_context = zxv_import("./react.c", "react_context");
+  root_context = zxv_call1(make_context, zxv_number(0));
+  zxv_export(
+      "RootTagContext", root_context,
+      "{ Provider: (props: { value: number; children: (() => Element)[] }) => Element; "
+      "Consumer: (props: { children: (value: number) => Element }) => Element }");
+  zxv_export("ReactNativeVersion", rn_version(),
+             "{ major: number; minor: number; patch: number; prerelease: string | "
+             "null; getVersionString: () => string }");
+  zxv_export("UTFSequence", utf_sequences(), "Record<string, string>");
+  zxv_export("VirtualViewMode",
+             zxv_record("Visible", zxv_number(0), "Prerender", zxv_number(1), "Hidden",
+                        zxv_number(2)),
+             "{ Visible: 0; Prerender: 1; Hidden: 2 }");
+  zxv_export("SectionList", zxv_callback(section_list),
+             "<T>(props: SectionListProps<T>) => Element");
+  zxv_export("VirtualizedSectionList", zxv_callback(virtual_sections),
+             "(props: SectionListProps<any> & { getItem: (data: any, index: number) => "
+             "any; getItemCount: (data: any) => number }) => Element");
   zxv_export("AppRegistry", app_registry(), "AppRegistryStatic");
   zxv_export("renderApplication", zxv_callback(app_view),
              "(rootTag: number) => Element | null");
   zxv_export("View", zxv_callback(view), "(props: ViewProps) => Element");
   zxv_export("Text", zxv_callback(text), "(props: PressableProps) => Element");
+  zxv_export("TouchableOpacity", zxv_callback(touch_opacity),
+             "(props: TouchableProps) => Element");
+  zxv_export("TouchableHighlight", zxv_callback(touch_highlight),
+             "(props: TouchableProps) => Element");
+  zxv_export("TouchableWithoutFeedback", zxv_callback(touch_without_feedback),
+             "(props: PressableProps) => Element");
   zxv_export("Pressable", zxv_callback(pressable),
              "(props: PressableProps) => Element");
   zxv_export("Button", zxv_callback(pressable), "(props: ButtonProps) => Element");
   zxv_export("TextInput", zxv_callback(text_input),
              "(props: TextInputProps) => Element");
   zxv_export("Switch", zxv_callback(toggle_input), "(props: SwitchProps) => Element");
+  zxv_export("AssetRegistry", asset_registry(),
+             "{ registerAsset: (asset: object) => number; getAssetByID: (id: number) "
+             "=> any }");
   zxv_export("Image", zxv_callback(image), "(props: ImageProps) => Element");
   zxv_export("ScrollView", zxv_callback(scroll_view),
              "(props: ScrollViewProps) => Element");
@@ -743,6 +795,11 @@ static void zx_module_init(void) {
              "(props: ImageBackgroundProps) => Element");
   zxv_export("Easing", easing(), "EasingStatic");
   zx_value events = device_events();
+  zxv_export("EventEmitter", zxv_callback(new_emitter),
+             "new () => DeviceEventEmitterStatic");
+  zxv_export("NativeEventEmitter", zxv_bind(new_native_emitter, events),
+             "new (module?: { addListener: (name: string) => void; removeListeners: "
+             "(count: number) => void } | null) => DeviceEventEmitterStatic");
   zxv_export("DeviceEventEmitter", events, "DeviceEventEmitterStatic");
   zxv_export("NativeAppEventEmitter", events, "DeviceEventEmitterStatic");
   zxv_export("StyleSheet", stylesheet(), "StyleSheetStatic");
@@ -754,6 +811,11 @@ static void zx_module_init(void) {
       "PixelRatio", pixel_ratio(),
       "{get: () => number; getFontScale: () => number; getPixelSizeForLayoutSize: "
       "(size: number) => number; roundToNearestPixel: (size: number) => number}");
+  zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
+  u_set(native_modules, "DeviceInfo", device);
+  zxv_export("DeviceInfo", device,
+             "{ getConstants: () => { Dimensions: { window: ScaledSize; screen: "
+             "ScaledSize } } }");
   zxv_export("NativeModules", native_modules, "Record<string, any>");
   zxv_export("TurboModuleRegistry", registry(), "NativeModuleRegistry");
 }

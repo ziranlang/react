@@ -31,8 +31,13 @@ static void zx_module_init(void) {
   zxv_export("createRoot", createRoot, "(container: object) => Root");
   zxv_set(api, zxv_string("createRoot"), createRoot);
 
+  zx_value hydrateRoot = zxv_import("./react.c", "react_hydrate_root");
+  zxv_export("hydrateRoot", hydrateRoot,
+             "(container: object, children: ReactNode) => Root");
+  zxv_set(api, zxv_string("hydrateRoot"), hydrateRoot);
+
   zxv_export("default", api,
              "{"
-             "createRoot: typeof createRoot; "
+             "createRoot: typeof createRoot; hydrateRoot: typeof hydrateRoot; "
              "}");
 }

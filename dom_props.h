@@ -10,6 +10,10 @@ static void set_attribute(zx_value frame, zx_value key, zx_value value) {
     return;
   }
   zx_value node = u_get(frame, "node"), tag = u_get(frame, "type");
+  if (u_is(tag, "form") && u_is(key, "action") && u_is_function(value)) {
+    zxv_method1(node, "removeAttribute", key);
+    return;
+  }
   if ((u_is(key, "value") || u_is(key, "checked")) &&
       (u_is(tag, "select") || u_is(tag, "input") || u_is(tag, "textarea"))) {
     return;
@@ -40,6 +44,9 @@ static void set_attribute(zx_value frame, zx_value key, zx_value value) {
 static void dom_attributes(zx_value frame) {
   zx_value props = u_get(frame, "props"), old = u_get(frame, "previous");
   u_set(frame, "handlers", zxv_undefined());
+  if (u_is(u_get(frame, "type"), "form") && u_is_function(u_get(props, "action"))) {
+    u_set(u_get(u_get(frame, "dom"), "events"), "submit", zxv_boolean(1));
+  }
   if (u_is_object(old)) {
     zx_value previous = zxv_keys(old);
     for (size_t i = 0; i < u_length(previous); i++) {

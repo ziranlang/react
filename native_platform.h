@@ -31,7 +31,12 @@ static zx_value platform(void) {
 
 static zx_value dimensions(zx_value name) {
   zx_value info = system_info();
-  zx_value size = u_is(name, "window") ? zxv_viewport() : info;
+  zx_value size = info;
+  if (u_is(name, "window")) {
+    /* A DOM library may run before a ZX view is mounted. The browser host
+     * supplies its window in logical pixels directly in the metrics. */
+    size = u_is(u_get(info, "os"), "web") ? u_get(info, "window") : zxv_viewport();
+  }
   if (!u_is(name, "window") && !u_is(name, "screen")) {
     zxv_throw(zxv_error(zxv_string("Unknown display")));
   }

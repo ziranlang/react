@@ -28,6 +28,17 @@ registry. Subscription removal during dispatch takes effect on the next emit.
 Native event producers still need host bindings. `Easing` exposes scalar time
 curves, configurable Bézier curves and composition functions.
 
+`SectionList` and `VirtualizedSectionList` share the row window. Their flat
+indices include a header and footer for each section. Item renderers receive
+the section and a section-local index. `TouchableOpacity` and
+`TouchableHighlight` respond to press, release and cancellation.
+`TouchableWithoutFeedback` attaches handlers to its single child.
+`AppRegistry` supplies `RootTagContext` separately for each mounted tree.
+`DeviceInfo.getConstants()` exposes window and screen dimensions.
+`ReactNativeVersion` reports the targeted API version. `AssetRegistry`
+assigns one-based IDs to image assets. Use `EventEmitter` for an isolated bus
+and `NativeEventEmitter` for device events with native subscription callbacks.
+
 The supported props are listed in `native.d.ts`. VirtualizedList uses `getItem`
 and `getItemCount` to read opaque data. Both list components virtualize fixed
 item layouts. Pass `getItemLayout` returning one uniform row `length`. Each list
@@ -66,6 +77,14 @@ function App() {
 const root = createRoot(document.getElementById("root")!);
 root.render(<App />);
 ```
+
+Use `hydrateRoot(container, children)` to attach handlers and refs to matching
+server elements and text nodes. The first commit reconciles child positions.
+Streaming server boundaries are outside this implementation. The browser
+provider supplies the document and native form operations. Resource hints and
+script or style initialization share the document head. A component inside a
+form can read `useFormStatus()` while a function action is pending. Successful
+actions reset the form. `requestFormReset` also resets it explicitly.
 
 The document must contain the target element. `root.render` updates it, and
 `root.unmount()` removes managed nodes and listeners, clears refs and runs

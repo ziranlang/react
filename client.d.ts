@@ -27,5 +27,9 @@ export type JSXEvent = {
 export type Root = { render: (children: ReactNode) => void; unmount: () => void };
 
 export declare const createRoot: (container: object) => Root;
-declare const __default: { createRoot: typeof createRoot };
+export declare const hydrateRoot: (container: object, children: ReactNode) => Root;
+declare const __default: {
+  createRoot: typeof createRoot;
+  hydrateRoot: typeof hydrateRoot;
+};
 export default __default;

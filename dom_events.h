@@ -61,6 +61,7 @@ static zx_value dispatch_dom_event(zx_value binding, zx_value args) {
   if (missing(frame)) {
     return zxv_undefined();
   }
+  zx_value origin = frame;
   zx_value event = zxv_object(), type = u_get(native, "type");
   const char *fields[] = {"target",       "type",
                           "key",          "code",
@@ -94,6 +95,9 @@ static zx_value dispatch_dom_event(zx_value binding, zx_value args) {
     frame = u_get(frame, "parent");
   }
   u_set(event, "currentTarget", zxv_null());
+  if (u_is(type, "submit") && u_is(u_get(origin, "type"), "form")) {
+    submit_form(origin, native);
+  }
   return zxv_undefined();
 }
 

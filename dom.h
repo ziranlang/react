@@ -99,6 +99,8 @@ static zx_value dom_render_children(zx_value root, zx_value args) {
   return zxv_undefined();
 }
 
+#include "dom_resources.h"
+#include "dom_forms.h"
 #include "dom_events.h"
 #include "dom_props.h"
 
@@ -146,6 +148,53 @@ static void attach_refs(zx_value refs) {
       u_set(ref, "current", node);
     }
   }
+}
+
+/* Claim matching server nodes in document order before the regular placement
+ * pass attaches handlers and refs. Components and fragments share the same
+ * sibling cursor. A portal never owns existing nodes in its target. */
+static zx_value claim_children(zx_value frame, zx_value parent, zx_value cursor,
+                               int svg) {
+  zx_value order = u_get(frame, "order");
+  for (size_t i = 0; i < u_length(order); i++) {
+    zx_value child = u_at(order, i), type = u_get(child, "type");
+    if (!missing(u_get(child, "container"))) {
+      continue;
+    }
+    if (!zxv_is_string(type) || u_is(type, "#fragment")) {
+      cursor = claim_children(child, parent, cursor, svg);
+      continue;
+    }
+    while (!missing(cursor) && u_num(cursor, "nodeType") == 8) {
+      zx_value next = u_get(cursor, "nextSibling");
+      zxv_method1(parent, "removeChild", cursor);
+      cursor = next;
+    }
+    if (missing(cursor)) {
+      break;
+    }
+    zx_value next = u_get(cursor, "nextSibling");
+    int text = u_is(type, "#text"), vector = svg || u_is(type, "svg");
+    if (text ? u_num(cursor, "nodeType") == 3
+             : zxv_equal(type, u_get(cursor, "localName")) &&
+                   vector == u_is(u_get(cursor, "namespaceURI"),
+                                  "http://www.w3.org/2000/svg")) {
+      u_set(child, "node", cursor);
+      if (!text) {
+        zx_value rest = claim_children(child, cursor, u_get(cursor, "firstChild"),
+                                       vector && !u_is(type, "foreignObject"));
+        while (!missing(rest)) {
+          zx_value after = u_get(rest, "nextSibling");
+          zxv_method1(cursor, "removeChild", rest);
+          rest = after;
+        }
+      }
+    } else {
+      zxv_method1(parent, "removeChild", cursor);
+    }
+    cursor = next;
+  }
+  return cursor;
 }
 
 /* Insert only new or moved nodes. Carry the next physical sibling across
@@ -224,7 +273,17 @@ static zx_value dom_commit(zx_value root, zx_value args) {
     commit(root, "insertion");
     zx_value container = u_get(root, "container");
     if (!zxv_truth(u_get(root, "started"))) {
-      u_set(container, "textContent", zxv_string(""));
+      if (zxv_truth(u_get(root, "hydrate"))) {
+        zx_value rest =
+            claim_children(root, container, u_get(container, "firstChild"), 0);
+        while (!missing(rest)) {
+          zx_value next = u_get(rest, "nextSibling");
+          zxv_method1(container, "removeChild", rest);
+          rest = next;
+        }
+      } else {
+        u_set(container, "textContent", zxv_string(""));
+      }
       u_set(root, "started", zxv_boolean(1));
     }
     u_set(root, "refs", zxv_array());
@@ -336,7 +395,7 @@ static zx_value dom_unmount(zx_value root, zx_value args) {
   return zxv_undefined();
 }
 
-zx_value react_dom_root(zx_value container) {
+static zx_value dom_root(zx_value container, int hydrate, zx_value content) {
   require_container(container);
   zx_value root = instance(zxv_undefined()), api = zxv_object();
   /* Keep the DOM renderer reachable only through the client entry point.
@@ -349,5 +408,18 @@ zx_value react_dom_root(zx_value container) {
   u_set(root, "render", zxv_bind(dom_content, root));
   u_set(api, "render", zxv_bind(dom_render, root));
   u_set(api, "unmount", zxv_bind(dom_unmount, root));
+  if (hydrate) {
+    u_set(root, "hydrate", zxv_boolean(1));
+    u_set(root, "content", content);
+    render_dom(root);
+  }
   return api;
+}
+
+zx_value react_dom_root(zx_value container) {
+  return dom_root(container, 0, zxv_undefined());
+}
+
+zx_value react_hydrate_root(zx_value container, zx_value content) {
+  return dom_root(container, 1, content);
 }

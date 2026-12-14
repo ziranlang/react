@@ -165,8 +165,10 @@ zx_value react_root(zx_value render) {
 
 /* AppRegistry always invokes a wrapped component. Its child frame has already
  * resolved lazy children and adapted event props before returning to the root. */
-zx_value react_native_root(zx_value render) {
+zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
   zx_value frame = instance(render);
+  u_set(frame, "provider", context);
+  u_set(frame, "provided", tag);
   u_set(frame, "resolvedRoot", zxv_boolean(1));
   return zxv_bind(refresh, frame);
 }

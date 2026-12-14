@@ -1,6 +1,6 @@
 /* The host evaluates a registered root each time its surface is refreshed.
  * Each tag owns an independent React tree, including its effect lifetime. */
-static zx_value applications, mounted_apps, make_root, wrap_component;
+static zx_value applications, mounted_apps, make_root, wrap_component, root_context;
 
 static zx_value registered_keys(void) {
   return zxv_keys(applications);
@@ -45,7 +45,8 @@ static zx_value mount_app(zx_value provider, zx_value args) {
   unmount_app(tag);
   zx_value state = zxv_record("component", zxv_call1(wrap_component, component),
                               "props", u_is_object(props) ? props : zxv_object());
-  u_set(state, "root", zxv_call1(make_root, zxv_bind(render_app, state)));
+  u_set(state, "root",
+        zxv_call3(make_root, zxv_bind(render_app, state), root_context, tag));
   zxv_set(mounted_apps, zxv_to_string(tag), state);
   return zxv_undefined();
 }

@@ -3,6 +3,38 @@ import type { Element } from "ziran";
 
 import type { ReactNode } from "./index";
 
+export interface ResourceOptions {
+  as?: string;
+  crossOrigin?: string;
+  integrity?: string;
+  nonce?: string;
+  fetchPriority?: string;
+  precedence?: string;
+  type?: string;
+  media?: string;
+  referrerPolicy?: string;
+  imageSrcSet?: string;
+  imageSizes?: string;
+}
+
+export interface FormData {
+  get(name: string): string | object | null;
+  getAll(name: string): (string | object)[];
+  has(name: string): boolean;
+  append(name: string, value: string | object): void;
+  set(name: string, value: string | object): void;
+  delete(name: string): void;
+}
+
+export type FormStatus =
+  | { pending: false; data: null; method: null; action: null }
+  | {
+      pending: true;
+      data: FormData;
+      method: string;
+      action: (data: FormData) => unknown;
+    };
+
 export declare const createPortal: (
   children: ReactNode,
   container: object,
@@ -13,7 +45,37 @@ export declare const useFormState: (
   action: (previous: any, payload: any) => any,
   initial: any
 ) => [any, (action: any) => void, boolean];
+export declare const browser: (reason?: unknown) => {
+  $$typeof: symbol;
+  _reason: unknown;
+};
+export declare const preconnect: (
+  href: string,
+  options?: { crossOrigin?: string }
+) => void;
+export declare const prefetchDNS: (href: string) => void;
+export declare const preload: (
+  href: string,
+  options: ResourceOptions & { as: string }
+) => void;
+export declare const preloadModule: (href: string, options?: ResourceOptions) => void;
+export declare const preinit: (
+  href: string,
+  options: ResourceOptions & { as: "script" | "style" }
+) => void;
+export declare const preinitModule: (href: string, options?: ResourceOptions) => void;
+export declare const requestFormReset: (form: object) => void;
+export declare const useFormStatus: () => FormStatus;
 declare const __default: {
+  browser: typeof browser;
+  preconnect: typeof preconnect;
+  prefetchDNS: typeof prefetchDNS;
+  preload: typeof preload;
+  preloadModule: typeof preloadModule;
+  preinit: typeof preinit;
+  preinitModule: typeof preinitModule;
+  requestFormReset: typeof requestFormReset;
+  useFormStatus: typeof useFormStatus;
   useFormState: typeof useFormState;
   flushSync: typeof flushSync;
   createPortal: typeof createPortal;

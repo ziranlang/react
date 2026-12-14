@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Hydrate existing DOM nodes, deduplicate document resources and track form actions and resets.
+- Add section lists, touch feedback, asset registration, event emitters, root context and device information to the native C99 entry.
+
 - Expose React, React DOM and the DOM client directly from C99, preserving named and default imports.
 - Generate all four editor interfaces from the C entries.
 - Skip React effect traversal in subtrees with no work in the current phase.
