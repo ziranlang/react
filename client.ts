@@ -26,3 +26,7 @@ export type JSXEvent = {
 
 export type Root = { render: (children: ReactNode) => void; unmount: () => void };
 export const createRoot = react_dom_root as (container: object) => Root;
+
+export default {
+  createRoot
+};

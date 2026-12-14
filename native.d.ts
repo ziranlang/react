@@ -107,6 +107,44 @@ export interface NativeModuleRegistry {
   getEnforcing: <T>(name: string) => T;
 }
 
+export type ComponentProvider = () => (props: any) => Element | null;
+
+export interface AppParameters {
+  rootTag: number;
+  initialProps?: Record<string, unknown>;
+}
+
+export interface Runnable {
+  run: (parameters: AppParameters) => void;
+  component?: ComponentProvider;
+}
+
+export interface AppConfig {
+  appKey: string;
+  component?: ComponentProvider;
+  run?: (parameters: AppParameters) => void;
+  section?: boolean;
+}
+
+export interface AppRegistryStatic {
+  registerComponent: (
+    key: string,
+    provider: ComponentProvider,
+    section?: boolean
+  ) => string;
+  registerSection: (key: string, provider: ComponentProvider) => string;
+  registerRunnable: (key: string, run: (parameters: AppParameters) => void) => string;
+  registerConfig: (items: AppConfig[]) => void;
+  getAppKeys: () => string[];
+  getRunnable: (key: string) => Runnable | undefined;
+  getSectionKeys: () => string[];
+  getSections: () => Record<string, Runnable>;
+  runApplication: (key: string, parameters: AppParameters) => void;
+  unmountApplicationComponentAtRootTag: (tag: number) => void;
+}
+
+export declare const AppRegistry: AppRegistryStatic;
+export declare const renderApplication: (rootTag: number) => Element | null;
 export declare const View: (props: ViewProps) => Element;
 export declare const Text: (props: PressableProps) => Element;
 export declare const Pressable: (props: PressableProps) => Element;

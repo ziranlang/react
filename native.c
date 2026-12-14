@@ -276,9 +276,15 @@ static zx_value flat_list(zx_value props) {
 }
 
 #include "native_platform.h"
+#include "native_registry.h"
 
 static void zx_module_init(void) {
   zxv_types("./native.types.d.ts");
+  make_root = zxv_import("./react.c", "react_root");
+  wrap_component = zxv_import("./react.c", "react_component");
+  zxv_export("AppRegistry", app_registry(), "AppRegistryStatic");
+  zxv_export("renderApplication", zxv_callback(app_view),
+             "(rootTag: number) => Element | null");
   zxv_export("View", zxv_callback(view), "(props: ViewProps) => Element");
   zxv_export("Text", zxv_callback(text), "(props: PressableProps) => Element");
   zxv_export("Pressable", zxv_callback(pressable),

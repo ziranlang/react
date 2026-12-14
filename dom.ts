@@ -7,3 +7,7 @@ export const createPortal = react_portal as (
   container: object,
   key?: string | number | null
 ) => Element;
+
+export default {
+  createPortal
+};

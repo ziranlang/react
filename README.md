@@ -13,6 +13,13 @@ PixelRatio read the host's display information. An embedding app can supply
 module objects on NativeModules and look them up with TurboModuleRegistry.
 The registry only exposes modules registered in the running app.
 
+Use `AppRegistry.registerComponent("Example", () => App)` to register a
+component. The host calls `AppRegistry.runApplication` with a numeric `rootTag`
+and optional `initialProps`, then calls `renderApplication(rootTag)` when the
+ZX surface refreshes. `unmountApplicationComponentAtRootTag` releases that
+root and runs effect cleanups. Sections, configuration lists and runnables
+are supported. Headless tasks are outside this implementation.
+
 The supported props are listed in `native.d.ts`. FlatList currently renders all
 items. Native view managers, the JavaScript bridge and third-party native
 packages are outside this entry. A supported export does not imply full
@@ -25,6 +32,7 @@ Use these exact project import mappings for applications written against React.
 ```toml
 [imports]
 react = "ziran/react"
+"react-native" = "ziran/react/native"
 "react-dom/client" = "ziran/react/client"
 "react-dom" = "ziran/react/dom"
 ```
