@@ -88,16 +88,41 @@ export interface ImageProps extends ViewProps {
   source: Resource | { uri: string };
 }
 
-export interface FlatListProps<T> extends ScrollViewProps {
-  data: readonly T[];
+export interface ImageBackgroundProps extends ImageProps {
+  imageStyle?: StyleProp<ImageStyle>;
+}
+
+export interface DeviceEventEmitterStatic {
+  addListener: (
+    type: string,
+    listener: (...args: any[]) => void
+  ) => { remove: () => void };
+  emit: (type: string, ...args: any[]) => void;
+  listenerCount: (type: string) => number;
+  removeAllListeners: (type?: string | null) => void;
+}
+
+export interface ListProps<T> extends ScrollViewProps {
   keyExtractor?: (item: T, index: number) => string;
   renderItem: (info: { item: T; index: number }) => Element | null;
   ListEmptyComponent?: () => Element;
-  getItemLayout?: (data: readonly T[], index: number) => ItemLayout;
   initialNumToRender?: number;
 }
 
+export interface FlatListProps<T> extends ListProps<T> {
+  data: readonly T[];
+  getItemLayout?: (data: readonly T[], index: number) => ItemLayout;
+}
+
+export interface VirtualizedListProps<T> extends ListProps<T> {
+  data: any;
+  getItemLayout?: (data: any, index: number) => ItemLayout;
+  getItem: (data: any, index: number) => T;
+  getItemCount: (data: any) => number;
+}
+
 export interface StyleSheetStatic {
+  readonly hairlineWidth: number;
   create: <T extends Record<string, ViewStyle>>(styles: T) => T;
   flatten: (
     styles: ViewStyle | readonly unknown[] | null | false | undefined
@@ -159,4 +184,26 @@ export interface AppRegistryStatic {
   getSections: () => Record<string, Runnable>;
   runApplication: (key: string, parameters: AppParameters) => void;
   unmountApplicationComponentAtRootTag: (tag: number) => void;
+}
+
+export type EasingFunction = (time: number) => number;
+
+export interface EasingStatic {
+  step0: EasingFunction;
+  step1: EasingFunction;
+  linear: EasingFunction;
+  ease: EasingFunction;
+  quad: EasingFunction;
+  cubic: EasingFunction;
+  sin: EasingFunction;
+  circle: EasingFunction;
+  exp: EasingFunction;
+  bounce: EasingFunction;
+  poly: (power: number) => EasingFunction;
+  back: (amount?: number) => EasingFunction;
+  elastic: (bounciness?: number) => EasingFunction;
+  bezier: (x1: number, y1: number, x2: number, y2: number) => EasingFunction;
+  in: (fn: EasingFunction) => EasingFunction;
+  out: (fn: EasingFunction) => EasingFunction;
+  inOut: (fn: EasingFunction) => EasingFunction;
 }

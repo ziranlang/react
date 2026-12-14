@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Skip React effect traversal in subtrees with no work in the current phase.
+- Add VirtualizedList, ImageBackground, Easing, device event subscriptions and
+  density-aware hairlines to the portable React Native entry.
+
 - Virtualize FlatList for fixed item layouts: `getItemLayout` windows the
   rows around the live scroll offset with top and bottom spacers, stable
   keys, `initialNumToRender` and an RN-shaped `onScroll`, while lists

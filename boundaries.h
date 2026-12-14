@@ -23,6 +23,10 @@ static zx_value activity(zx_value context, zx_value args) {
   zx_value props = u_at(args, 0);
   int hidden = u_is(u_get(props, "mode"), "hidden");
   u_set(active, "hidden", zxv_boolean(hidden));
+  if (hidden) {
+    /* Hiding disconnects effects even if no dependencies changed. */
+    mark_effects(active, "insertion");
+  }
   zx_value content = snapshot_children(u_get(props, "children"));
   return hidden ? hide_content(content) : content;
 }

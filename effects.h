@@ -102,6 +102,7 @@ static void disconnect_effects(zx_value frame) {
       u_set(slot, "subscribe", zxv_undefined());
     }
   }
+  u_number(frame, "effectMask", 0);
   u_set(frame, "insertion", zxv_undefined());
   u_set(frame, "layout", zxv_undefined());
   u_set(frame, "passive", zxv_undefined());
@@ -112,7 +113,31 @@ static void disconnect_effects(zx_value frame) {
   }
 }
 
-static void commit(zx_value frame, const char *phase) {
+/* Effects are sparse in a table or long list. Mark only the paths from
+ * scheduling components to their root, preserving child-first commit order.
+ * Removing a subtree still runs detach_effect independently of these bits. */
+static int phase_bit(const char *phase) {
+  return !strcmp(phase, "insertion") ? 1 : !strcmp(phase, "layout") ? 2 : 4;
+}
+
+static void mark_effects(zx_value frame, const char *phase) {
+  int bit = phase_bit(phase);
+  while (u_is_object(frame)) {
+    int mask = (int)u_num(frame, "effectMask");
+    if (mask & bit) {
+      break;
+    }
+    u_number(frame, "effectMask", mask | bit);
+    frame = u_get(frame, "parent");
+  }
+}
+
+static void commit_effects(zx_value frame, const char *phase, int bit) {
+  int mask = (int)u_num(frame, "effectMask");
+  if (!(mask & bit)) {
+    return;
+  }
+  u_number(frame, "effectMask", mask & ~bit);
   if (zxv_truth(u_get(frame, "hidden"))) {
     if (!strcmp(phase, "insertion")) {
       disconnect_effects(frame);
@@ -121,7 +146,7 @@ static void commit(zx_value frame, const char *phase) {
   }
   zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
   for (size_t i = 0; i < u_length(keys); i++) {
-    commit(zxv_get(children, u_at(keys, i)), phase);
+    commit_effects(zxv_get(children, u_at(keys, i)), phase, bit);
   }
   zx_value pending = u_get(frame, phase);
   if (u_is_undefined(pending)) {
@@ -140,11 +165,16 @@ static void commit(zx_value frame, const char *phase) {
   u_set(frame, phase, zxv_undefined());
 }
 
+static void commit(zx_value frame, const char *phase) {
+  commit_effects(frame, phase, phase_bit(phase));
+}
+
 static void enqueue(zx_value slot, const char *phase, zx_value setup) {
   zx_value pending = u_get(active, phase);
   if (u_is_undefined(pending)) {
     pending = zxv_array();
     u_set(active, phase, pending);
+    mark_effects(active, phase);
   }
   u_set(slot, "setup", setup);
   u_push(pending, slot);

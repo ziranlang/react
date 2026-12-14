@@ -7,7 +7,7 @@ state and work with the browser and native ZX DOM providers.
 
 Map `"react-native" = "ziran/react/native"` in `[imports]` alongside `react`.
 The C99 entry renders View, Text, Pressable, Button, TextInput, Switch, Image,
-ScrollView and FlatList through the ZX view host. StyleSheet supports object
+ImageBackground, ScrollView, FlatList and VirtualizedList through the ZX view host. StyleSheet supports density-aware `hairlineWidth`, object
 styles, nested arrays, composition and flattening. Platform, Dimensions and
 PixelRatio read the host's display information. An embedding app can supply
 module objects on NativeModules and look them up with TurboModuleRegistry.
@@ -20,8 +20,14 @@ ZX surface refreshes. `unmountApplicationComponentAtRootTag` releases that
 root and runs effect cleanups. Sections, configuration lists and runnables
 are supported. Headless tasks are outside this implementation.
 
-The supported props are listed in `native.d.ts`. FlatList virtualizes fixed
-item layouts: pass `getItemLayout` returning one uniform row `length` and it
+`DeviceEventEmitter` and `NativeAppEventEmitter` share one in-process listener
+registry. Subscription removal during dispatch takes effect on the next emit.
+Native event producers still need host bindings. `Easing` exposes scalar time
+curves, configurable Bézier curves and composition functions.
+
+The supported props are listed in `native.d.ts`. VirtualizedList uses `getItem`
+and `getItemCount` to read opaque data. Both list components virtualize fixed
+item layouts. Pass `getItemLayout` returning one uniform row `length`. Each list
 renders the rows around the live scroll offset, one viewport of rows beyond
 each edge, with top and bottom spacer views keeping the full scroll size.
 Rows keep stable keys through `keyExtractor`, `key` or `id`, `onScroll`
