@@ -1,3 +1,5 @@
+export function react_flush_sync(callback: unknown): unknown;
+
 export function react_dom_root(container: unknown): unknown;
 
 export function react_portal(

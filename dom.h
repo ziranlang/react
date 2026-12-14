@@ -270,10 +270,43 @@ static zx_value dom_flush(zx_value root, zx_value args) {
   return zxv_undefined();
 }
 
+/* Collect roots touched by this callback, even if an earlier update already
+ * queued their microtask. Never keep roots alive after the callback exits. */
+static zx_value sync_roots;
+
+zx_value react_flush_sync(zx_value callback) {
+  zx_value previous = sync_roots;
+  zx_value roots = zxv_array();
+  sync_roots = roots;
+  zx_value result = zxv_protect(callback);
+  sync_roots = previous;
+  for (size_t i = 0; i < u_length(roots); i++) {
+    zx_value root = u_at(roots, i);
+    if (!zxv_truth(u_get(root, "closed")) && zxv_truth(u_get(root, "dirty"))) {
+      render_dom(root);
+    }
+  }
+  if (!zxv_truth(u_at(result, 0))) {
+    zxv_throw(u_at(result, 1));
+  }
+  return u_at(result, 1);
+}
+
 static zx_value dom_schedule(zx_value root, zx_value args) {
   (void)args;
-  if (!zxv_truth(u_get(root, "busy")) && !zxv_truth(u_get(root, "closed")) &&
-      !zxv_truth(u_get(root, "queued"))) {
+  if (zxv_truth(u_get(root, "busy")) || zxv_truth(u_get(root, "closed"))) {
+    return zxv_undefined();
+  }
+  if (zxv_is_array(sync_roots)) {
+    size_t i = 0;
+    while (i < u_length(sync_roots) && !zxv_equal(root, u_at(sync_roots, i))) {
+      i++;
+    }
+    if (i == u_length(sync_roots)) {
+      u_push(sync_roots, root);
+    }
+  }
+  if (!zxv_truth(u_get(root, "queued"))) {
     u_set(root, "queued", zxv_boolean(1));
     zx_value document = u_get(u_get(root, "container"), "ownerDocument");
     zxv_method1(u_get(document, "defaultView"), "queueMicrotask",
