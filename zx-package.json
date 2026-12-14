@@ -15,10 +15,24 @@
     "client": {
       "source": "client.ts",
       "kind": "library"
+    },
+    "native": {
+      "source": "native.c",
+      "kind": "library"
     }
   },
   "dependencies": {
-    "ziran/ui": "059c45cce8c224f8e637dcd3572c3843fe6e837f"
+    "ziran/ui": "latest"
   },
-  "assets": ["LICENSE"]
+  "assets": [
+    "LICENSE"
+  ],
+  "hosts": {
+    "service": "service.json",
+    "include": [
+      "platform.c",
+      "ReactPlatform.java",
+      "platform.js"
+    ]
+  }
 }

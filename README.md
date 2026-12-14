@@ -1,7 +1,22 @@
 # React-style components for ZX
 
-The C99 renderer compiles to portable ZX. Its three entry points share hook
+The C99 renderer compiles to portable ZX. Its entry points share hook
 state and work with the browser and native ZX DOM providers.
+
+## React Native views
+
+Map `"react-native" = "ziran/react/native"` in `[imports]` alongside `react`.
+The C99 entry renders View, Text, Pressable, Button, TextInput, Switch, Image,
+ScrollView and FlatList through the ZX view host. StyleSheet supports object
+styles, nested arrays, composition and flattening. Platform, Dimensions and
+PixelRatio read the host's display information. An embedding app can supply
+module objects on NativeModules and look them up with TurboModuleRegistry.
+The registry only exposes modules registered in the running app.
+
+The supported props are listed in `native.d.ts`. FlatList currently renders all
+items. Native view managers, the JavaScript bridge and third-party native
+packages are outside this entry. A supported export does not imply full
+React Native behavioral compatibility.
 
 ## DOM roots
 

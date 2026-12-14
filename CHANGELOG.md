@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a C99 React Native entry for views, style objects, input events, display metrics and native module lookup.
+
 - Declare BSD-3-Clause in the package manifest and include the license in the package.
 
 - Convert style objects on intrinsic elements in ZX views to CSS text, with
