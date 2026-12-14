@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Declare BSD-3-Clause in the package manifest and include the license in the package.
+
 - Convert style objects on intrinsic elements in ZX views to CSS text, with
   the same property names and pixel units as DOM roots.
 
