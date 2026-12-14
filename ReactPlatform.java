@@ -24,11 +24,15 @@ import android.os.Trace;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,6 +45,7 @@ import org.json.JSONObject;
 /** Android operations for the C99 React Native entry. Never wait on the UI thread. */
 public final class ReactPlatform {
     private final Context context;
+    private ReactNetworking networking;
     private final HashMap<String, RippleDrawable> ripples = new HashMap<>();
     private final AtomicReference<Activity> window;
     private final AtomicInteger next = new AtomicInteger();
@@ -120,6 +125,32 @@ public final class ReactPlatform {
     private boolean debuggable() {
         return (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)
             != 0;
+    }
+    private TextView logBanner;
+    private void updateLog(Activity current, String text, boolean error) {
+        if (logBanner != null && logBanner.getParent() instanceof ViewGroup) {
+            ((ViewGroup) logBanner.getParent()).removeView(logBanner);
+        }
+        logBanner = null;
+        if (text == null || closed || !debuggable())
+            return;
+        TextView banner = new TextView(current);
+        int inset = Math.round(14 * current.getResources().getDisplayMetrics().density);
+        banner.setPadding(inset, inset, inset, inset);
+        banner.setTextColor(0xffffffff);
+        banner.setBackgroundColor(error ? 0xffa61d33 : 0xff714600);
+        banner.setText(text);
+        banner.setMaxLines(2);
+        banner.setOnClickListener(v
+            -> new AlertDialog.Builder(current)
+                .setTitle(error ? "Error" : "Warning")
+                .setMessage(text)
+                .setPositiveButton(android.R.string.ok, null)
+                .show());
+        current.addContentView(banner,
+            new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        logBanner = banner;
     }
     private void developerMenu(Activity a, int id, JSONArray args)
         throws JSONException {
@@ -342,6 +373,25 @@ public final class ReactPlatform {
                 }
                 throw new IllegalArgumentException("Unknown platform color");
             }
+            case "logBox": {
+                Activity current = activity();
+                String text = args.isNull(0) ? null : args.getString(0);
+                current.runOnUiThread(
+                    () -> updateLog(current, text, args.optBoolean(1)));
+                return null;
+            }
+            case "networkStart":
+                if (networking == null)
+                    networking = new ReactNetworking();
+                return networking.start(args);
+            case "networkPoll":
+                return networking == null ? null : networking.poll(args.getInt(0));
+            case "networkAbort":
+                if (networking != null)
+                    networking.abort(args.getInt(0));
+                return null;
+            case "networkClear":
+                return networking != null && networking.clearCookies();
             case "reload": {
                 if (!debuggable())
                     throw new IllegalStateException("Developer reload unavailable");
@@ -689,12 +739,15 @@ public final class ReactPlatform {
     }
     public void close() {
         closed = true;
+        if (networking != null)
+            networking.close();
         listen(false);
         application.unregisterActivityLifecycleCallbacks(lifecycle);
         Activity current = window.get();
         if (current != null)
             current.runOnUiThread(() -> {
                 View content = current.findViewById(android.R.id.content);
+                updateLog(current, null, false);
                 for (RippleDrawable ripple : ripples.values())
                     content.getOverlay().remove(ripple);
                 ripples.clear();

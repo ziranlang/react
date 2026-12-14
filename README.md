@@ -8,6 +8,10 @@ regenerate the editor interfaces after changing a signature.
 
 ## React Native views
 
+The compiled C99 entry exposes all 84 runtime exports in the React Native
+0.88.1 inventory. `npm run coverage:react-native` checks these names in the
+compiled module. It does not measure prop, method or native behavior coverage.
+
 The Android host uses the current Activity for `Alert`, `PermissionsAndroid`,
 `Linking`, `Share`, `Keyboard`, `AppState`, `ToastAndroid` and resource colors.
 `Appearance`, `useColorScheme`, `AccessibilityInfo`, `I18nManager`, `Clipboard`
@@ -31,6 +35,26 @@ registration order when no dialog is open. `StatusBar` tracks mounted entries.
 top. The caller owns `refreshing`. Debuggable Android apps can register
 `DevSettings.addMenuItem` callbacks and call `DevMenu.show()` or reload.
 
+`DrawerLayoutAndroid` supports edge dragging, lock modes, `openDrawer` and
+`closeDrawer` on a ref, backdrop dismissal and Android Back. `LayoutAnimation`
+interpolates explicit numeric styles on the next committing root. Creation and
+removal can animate opacity or scale. ZX drives these transitions on frames.
+Changes that only affect the computed geometry of flex children are outside
+this implementation.
+
+Android `Networking` uses HTTP and HTTPS connections. Declare
+`android.permission.INTERNET` in the app manifest. The adapter handles text
+and base64 bodies and responses, incremental delivery, cookies and cancellation.
+Blob and multipart bodies are unsupported. Debuggable Android builds display
+explicit `LogBox` submissions in a banner with filtering and repeat counts.
+Automatic interception of console calls and runtime exceptions is unavailable.
+
+`Settings`, `ActionSheetIOS`, `PushNotificationIOS` and `InputAccessoryView`
+use the embedding host's `SettingsManager`, `ActionSheetManager`,
+`PushNotificationManager` and `RCTInputAccessoryView` registrations. The
+portable entry handles data conversion and events. The SDK does not ship a
+native iOS host. `DynamicColorIOS` requires an iOS platform.
+
 Refs on registered host components receive a numeric tag for `findNodeHandle`
 and `UIManager`. Measurement uses logical ZX bounds. The component registry
 and code-generated commands resolve registered host views and their methods.
@@ -48,8 +72,14 @@ Use `AppRegistry.registerComponent("Example", () => App)` to register a
 component. The host calls `AppRegistry.runApplication` with a numeric `rootTag`
 and optional `initialProps`, then calls `renderApplication(rootTag)` when the
 ZX surface refreshes. `unmountApplicationComponentAtRootTag` releases that
-root and runs effect cleanups. Sections, configuration lists and runnables
-are supported. Headless tasks are outside this implementation.
+root and runs effect cleanups. `setSurfaceProps` preserves the mounted tree
+when the tag and root component match. `getRunnable` and `getSections` return
+callable entries. `getRegistry` returns a snapshot.
+
+An embedding host can start and cancel registered headless tasks in a running
+ZX runtime. Successful completion calls `HeadlessJsTaskSupport.notifyTaskFinished`
+when that module is registered. Android service startup and task retries require
+additional host support.
 
 `DeviceEventEmitter` and `NativeAppEventEmitter` share one in-process listener
 registry. Subscription removal during dispatch takes effect on the next emit.

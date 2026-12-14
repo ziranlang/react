@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve the root component across surface prop updates. Expose callable app entries, registry snapshots and host-initiated headless tasks.
+- Add drawer gestures, layout transitions, Android HTTP networking and a debug banner for explicit LogBox messages.
+- Add notification and settings event handling and adapters for registered Apple platform providers.
+
 - Add native view refs, measurement, registry lookups and commands, dialogs, Back handling, progress controls, status bar, keyboard avoidance and Android developer menus.
 - Route captured Android presses through pressability, draw native ripple feedback and preserve scrolling during pull-to-refresh.
 

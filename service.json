@@ -1,6 +1,6 @@
 {
   "prepare": "zx_react_prepare",
   "native": { "sources": ["platform.c"] },
-  "android": { "sources": ["platform.c"], "java": ["ReactPlatform.java"] },
+  "android": { "sources": ["platform.c"], "java": ["ReactPlatform.java", "ReactNetworking.java"] },
   "web": "platform.js"
 }

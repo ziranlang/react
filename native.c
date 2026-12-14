@@ -548,6 +548,7 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_platform.h"
 #include "native_system.h"
 #include "native_colors.h"
+#include "native_logbox.h"
 #include "native_registry.h"
 #include "native_info.h"
 #include "native_sections.h"
@@ -558,9 +559,47 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"
+#include "native_drawer.h"
+#include "native_network.h"
+#include "native_layout.h"
+#include "native_apple.h"
 
 static void zx_module_init(void) {
   zxv_type_source(
+      "export interface PushNotificationIOS "
+      "{getAlert():string|object|undefined;getMessage():string|object|undefined;"
+      "getData():Record<string,unknown>|undefined;getSound():string|undefined;"
+      "getBadgeCount():number|undefined;getCategory():string|undefined;getThreadID():"
+      "string|undefined;getContentAvailable():number|undefined;finish(result:string):"
+      "void;}",
+      "export type "
+      "PushNotificationEventName='notification'|'localNotification'|'register'|'"
+      "registrationError'",
+      "export interface PushNotificationPermissions "
+      "{alert:boolean;badge:boolean;sound:boolean;}",
+      "export interface PushNotificationIOSStatic "
+      "{new(payload:object):PushNotificationIOS;FetchResult:{NewData:string;NoData:"
+      "string;ResultFailed:string};addEventListener(type:PushNotificationEventName,"
+      "handler:(value:any)=>void):void;removeEventListener(type:"
+      "PushNotificationEventName):void;presentLocalNotification(details:object):void;"
+      "scheduleLocalNotification(details:object):void;cancelAllLocalNotifications():"
+      "void;removeAllDeliveredNotifications():void;getDeliveredNotifications(callback:("
+      "items:object[])=>void):void;removeDeliveredNotifications(ids:string[]):void;"
+      "setApplicationIconBadgeNumber(number:number):void;getApplicationIconBadgeNumber("
+      "callback:(count:number)=>void):void;cancelLocalNotifications(userInfo:object):"
+      "void;getScheduledLocalNotifications(callback:(items:object[])=>void):void;"
+      "requestPermissions(permissions?:Partial<PushNotificationPermissions>):Promise<"
+      "PushNotificationPermissions>;abandonPermissions():void;checkPermissions("
+      "callback:(permissions:PushNotificationPermissions)=>void):void;"
+      "getInitialNotification():Promise<PushNotificationIOS|null>;"
+      "getAuthorizationStatus(callback:(status:number)=>void):void;}",
+      "export interface ActionSheetIOSOptions "
+      "{options:string[];cancelButtonIndex?:number;destructiveButtonIndex?:number|"
+      "number[];title?:string;message?:string;anchor?:number;tintColor?:string;"
+      "cancelButtonTintColor?:string;disabledButtonTintColor?:string;"
+      "disabledButtonIndices?:number[];userInterfaceStyle?:'light'|'dark';}",
+      "export interface DynamicColorIOSTuple "
+      "{light:string;dark:string;highContrastLight?:string;highContrastDark?:string;}",
       "export type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown' | "
       "'extension';",
       "export type StatusBarStyle = 'default' | 'dark-content' | 'light-content';",
@@ -732,6 +771,34 @@ static void zx_module_init(void) {
       "export interface GestureResponderEvent {\n"
       "  nativeEvent: { pageX: number; pageY: number; timestamp: number };\n"
       "}",
+      "export type "
+      "LayoutAnimationType='linear'|'easeIn'|'easeOut'|'easeInEaseOut'|'keyboard'|'"
+      "spring'",
+      "export type LayoutAnimationProperty='opacity'|'scaleX'|'scaleY'|'scaleXY'",
+      "export interface LayoutAnimationAnim { type:LayoutAnimationType; "
+      "property?:LayoutAnimationProperty; duration?:number;delay?:number; "
+      "springDamping?:number;initialVelocity?:number;}",
+      "export interface LayoutAnimationConfig { duration:number; "
+      "create?:LayoutAnimationAnim;update?:LayoutAnimationAnim;delete?:"
+      "LayoutAnimationAnim;}",
+      "export interface LayoutAnimationStatic {Types:{[K in "
+      "LayoutAnimationType]:K};Properties:{[K in "
+      "LayoutAnimationProperty]:K};Presets:Record<'linear'|'spring'|'easeInEaseOut',"
+      "LayoutAnimationConfig>;configureNext(config:LayoutAnimationConfig,"
+      "onAnimationDidEnd?:()=>void,onAnimationDidFail?:()=>void):void;create(duration:"
+      "number,type?:LayoutAnimationType,property?:LayoutAnimationProperty):"
+      "LayoutAnimationConfig;linear(onEnd?:()=>void):void;easeInEaseOut(onEnd?:()=>"
+      "void):void;spring(onEnd?:()=>void):void;}",
+      "export interface DrawerLayoutAndroid {openDrawer():void;closeDrawer():void}",
+      "export interface DrawerLayoutAndroidProps extends Omit<ViewProps,'ref'> { "
+      "ref?:{current:DrawerLayoutAndroid|null}|((drawer:DrawerLayoutAndroid|null)=>"
+      "void); drawerWidth?:number; drawerPosition?:'left'|'right'; "
+      "drawerBackgroundColor?:string; "
+      "drawerLockMode?:'unlocked'|'locked-open'|'locked-closed'; "
+      "keyboardDismissMode?:'none'|'on-drag'; renderNavigationView:()=>Element; "
+      "onDrawerSlide?:(event:NativeSyntheticEvent<{offset:number}>)=>void;onDrawerOpen?"
+      ":()=>void;onDrawerClose?:()=>void;onDrawerStateChanged?:(state:'Idle'|'Dragging'"
+      "|'Settling')=>void;}",
       "export interface PressableProps extends ViewProps {\n"
       "  disabled?: boolean;\n"
       "  onPress?: (event: GestureResponderEvent) => void;\n"
@@ -852,14 +919,16 @@ static void zx_module_init(void) {
       "  rootTag: number;\n"
       "  initialProps?: Record<string, unknown>;\n"
       "}",
-      "export interface Runnable {\n"
-      "  run: (parameters: AppParameters) => void;\n"
-      "  component?: ComponentProvider;\n"
+      "export type Runnable = (parameters: AppParameters, displayMode: number) => "
+      "void;",
+      "export type TaskProvider = () => (data: any) => Promise<void>;",
+      "export type Runnables = Record<string, Runnable>;",
+      "export interface Registry { sections: readonly string[]; runnables: Runnables; "
       "}",
       "export interface AppConfig {\n"
       "  appKey: string;\n"
       "  component?: ComponentProvider;\n"
-      "  run?: (parameters: AppParameters) => void;\n"
+      "  run?: Runnable;\n"
       "  section?: boolean;\n"
       "}",
       "export interface AppRegistryStatic {\n"
@@ -869,14 +938,24 @@ static void zx_module_init(void) {
       "    section?: boolean\n"
       "  ) => string;\n"
       "  registerSection: (key: string, provider: ComponentProvider) => string;\n"
-      "  registerRunnable: (key: string, run: (parameters: AppParameters) => void) => "
+      "  registerRunnable: (key: string, run: Runnable) => "
       "string;\n"
       "  registerConfig: (items: AppConfig[]) => void;\n"
       "  getAppKeys: () => string[];\n"
       "  getRunnable: (key: string) => Runnable | undefined;\n"
       "  getSectionKeys: () => string[];\n"
       "  getSections: () => Record<string, Runnable>;\n"
-      "  runApplication: (key: string, parameters: AppParameters) => void;\n"
+      "  getRegistry():Registry;"
+      "  runApplication(key: string, parameters: AppParameters, displayMode?: "
+      "number):void;"
+      "  setSurfaceProps(key:string,parameters: AppParameters, "
+      "displayMode?:number):void;"
+      "  registerHeadlessTask(key:string,provider:TaskProvider):void;"
+      "  "
+      "registerCancellableHeadlessTask(key:string,provider:TaskProvider,cancel:()=>()=>"
+      "void):void;"
+      "  startHeadlessTask(id:number,key:string,data:unknown):void;"
+      "  cancelHeadlessTask(id:number,key:string):void;"
       "  unmountApplicationComponentAtRootTag: (tag: number) => void;\n"
       "}",
       "export type EasingFunction = (time: number) => number;",
@@ -927,6 +1006,7 @@ static void zx_module_init(void) {
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
   zxv_export("Animated", animated(), "AnimatedStatic");
+  zxv_export("LayoutAnimation", layout_animation(), "LayoutAnimationStatic");
   zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)),
              "(initialValue:number,config?:AnimatedConfig) => AnimatedValue");
   zxv_export("useAnimatedValueXY", zxv_bind(anim_hook, zxv_callback(anim_xy)),
@@ -1024,6 +1104,30 @@ static void zx_module_init(void) {
   android_host = zxv_boolean(u_is(u_get(platform_api, "OS"), "android"));
   system_effect = zxv_import("./react.c", "react_effect");
   zxv_export("Platform", platform_api, "PlatformStatic");
+  zxv_export("LogBox", log_box(),
+             "{install():void; uninstall():void;isInstalled():boolean; "
+             "ignoreLogs(patterns:readonly "
+             "(string|RegExp)[]):void;ignoreAllLogs(value?:boolean):void;clearAllLogs()"
+             ":void;addLog(log:{level:string;message:string|{content:string}}):void;"
+             "addConsoleLog(level:'warn'|'error',...args:unknown[]):void;addException("
+             "error:{message:string;isFatal?:boolean}):void;}");
+  apple_events = events;
+  zxv_export("Settings", preference_api(),
+             "{get(key:string):any;set(values:object):void;watchKeys(keys:string|"
+             "string[],callback:()=>void):number;clearWatch(id:number):void}");
+  zxv_export(
+      "ActionSheetIOS", sheet_api(),
+      "{ "
+      "showActionSheetWithOptions(options:ActionSheetIOSOptions,callback:(index:number)"
+      "=>void):void;showShareActionSheetWithOptions(options:{message?:string;url?:"
+      "string;subject?:string;anchor?:number;tintColor?:string;excludedActivityTypes?:"
+      "string[]},failureCallback:(error:any)=>void,successCallback:(success:boolean,"
+      "method?:string|null)=>void):void;dismissActionSheet():void;}");
+  zxv_export("PushNotificationIOS", notification_api(), "PushNotificationIOSStatic");
+  zxv_export("InputAccessoryView", zxv_callback(input_accessory),
+             "(props:ViewProps & {backgroundColor?:string})=>Element|null");
+  zxv_export("DynamicColorIOS", zxv_callback(dynamic_color),
+             "(colors:DynamicColorIOSTuple)=>{dynamic:DynamicColorIOSTuple}");
   developer_items = zxv_object();
   zxv_export("DevSettings",
              zxv_record("reload", zxv_callback(developer_reload), "addMenuItem",
@@ -1055,6 +1159,10 @@ static void zx_module_init(void) {
                         host_method("exitApp")),
              "{ addEventListener(name:'hardwareBackPress', handler:()=> boolean | null "
              "| undefined):NativeEventSubscription; exitApp():void }");
+  drawer_imperative = zxv_import("./react.c", "react_imperative");
+  zxv_export("DrawerLayoutAndroid",
+             zxv_call1(wrap_component, zxv_callback(drawer_view)),
+             "(props:DrawerLayoutAndroidProps)=>Element");
   zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)),
              "(props: ModalProps) => Element | null");
   zxv_export("SafeAreaView", register_view("RCTSafeAreaView", zxv_callback(safe_area)),
@@ -1067,6 +1175,14 @@ static void zx_module_init(void) {
              "(props:ActivityIndicatorProps)=>Element");
   zxv_export("ProgressBarAndroid", register_view("AndroidProgressBar", indicator),
              "(props:ProgressBarAndroidProps)=>Element");
+  zxv_export("Networking", networking(events),
+             "{addListener(event:string,listener:(args:any[])=>void,context?:unknown):"
+             "NativeEventSubscription;sendRequest(method:string,trackingName:string|"
+             "undefined,url:string,headers:Record<string,string>,data:string|{base64:"
+             "string}|{string:string}|null|undefined,responseType:'text'|'base64',"
+             "incrementalUpdates:boolean,timeout:number,callback:(requestId:number)=>"
+             "void,withCredentials:boolean):void;abortRequest(requestId:number):void;"
+             "clearCookies(callback:(cleared:boolean)=>void):void;}");
 #include "native_system_exports.h"
   zxv_export(
       "processColor", zxv_callback(process_color),

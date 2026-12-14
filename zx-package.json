@@ -33,6 +33,7 @@
     "include": [
       "platform.c",
       "ReactPlatform.java",
+      "ReactNetworking.java",
       "platform.js"
     ]
   }

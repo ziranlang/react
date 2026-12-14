@@ -2,6 +2,8 @@
  * Each tag owns an independent React tree, including its effect lifetime. */
 static zx_value applications, mounted_apps, make_root, wrap_component, root_context;
 
+static zx_value section_apps, task_providers;
+
 static zx_value registered_keys(void) {
   return zxv_keys(applications);
 }
@@ -42,9 +44,16 @@ static zx_value mount_app(zx_value provider, zx_value args) {
   if (!u_is_function(component)) {
     zxv_throw(zxv_error(zxv_string("AppRegistry provider must return a component")));
   }
+  zx_value state = zxv_get(mounted_apps, zxv_to_string(tag));
+  props = u_is_object(props) ? props : zxv_object();
+  /* A surface update reuses the root, including hooks and effect cleanups. */
+  if (u_is_object(state) && zxv_equal(u_get(state, "type"), component)) {
+    u_set(state, "props", props);
+    return zxv_undefined();
+  }
   unmount_app(tag);
-  zx_value state = zxv_record("component", zxv_call1(wrap_component, component),
-                              "props", u_is_object(props) ? props : zxv_object());
+  state = zxv_record("type", component, "component",
+                     zxv_call1(wrap_component, component), "props", props);
   u_set(state, "root",
         zxv_call3(make_root, zxv_bind(render_app, state), root_context, tag));
   zxv_set(mounted_apps, zxv_to_string(tag), state);
@@ -52,9 +61,11 @@ static zx_value mount_app(zx_value provider, zx_value args) {
 }
 
 static zx_value register_component(zx_value key, zx_value provider, zx_value section) {
-  zxv_set(applications, key,
-          zxv_record("component", provider, "run", zxv_bind(mount_app, provider),
-                     "section", zxv_boolean(zxv_truth(section))));
+  zx_value run = zxv_bind(mount_app, provider);
+  zxv_set(applications, key, run);
+  if (zxv_truth(section)) {
+    zxv_set(section_apps, key, run);
+  }
   return key;
 }
 
@@ -63,7 +74,7 @@ static zx_value register_section(zx_value key, zx_value provider) {
 }
 
 static zx_value register_runnable(zx_value key, zx_value run) {
-  zxv_set(applications, key, zxv_record("run", run));
+  zxv_set(applications, key, run);
   return key;
 }
 
@@ -84,30 +95,87 @@ static zx_value register_config(zx_value items) {
 }
 
 static zx_value app_sections(void) {
-  zx_value keys = registered_keys(), sections = zxv_object();
-  for (size_t i = 0; i < u_length(keys); i++) {
-    zx_value key = u_at(keys, i), app = registered_app(key);
-    if (zxv_truth(u_get(app, "section"))) {
-      zxv_set(sections, key, app);
-    }
-  }
+  zx_value sections = zxv_object();
+  merge(sections, section_apps);
   return sections;
 }
 
 static zx_value section_keys(void) {
-  return zxv_keys(app_sections());
+  return zxv_keys(section_apps);
 }
 
-static zx_value run_application(zx_value key, zx_value parameters) {
+static zx_value registry_snapshot(void) {
+  zx_value runnables = zxv_object();
+  merge(runnables, applications);
+  return zxv_record("sections", section_keys(), "runnables", runnables);
+}
+
+static zx_value run_application(zx_value key, zx_value parameters, zx_value mode) {
   zx_value app = registered_app(key);
-  if (!u_is_object(app)) {
+  if (!u_is_function(app)) {
     zxv_throw(zxv_error(zxv_concat(zxv_string("Unregistered application: "), key)));
+    return zxv_undefined();
   }
-  return zxv_call1(u_get(app, "run"), parameters);
+  if (!zxv_equal(mode, zxv_number(2)) && !zxv_equal(mode, zxv_number(3))) {
+    mode = zxv_number(1);
+  }
+  return zxv_call2(app, parameters, mode);
+}
+
+static zx_value register_task(zx_value key, zx_value provider, zx_value cancel) {
+  zxv_set(task_providers, key, zxv_record("provider", provider, "cancel", cancel));
+  return zxv_undefined();
+}
+
+static zx_value finish_task(zx_value id, zx_value args) {
+  (void)args;
+  zx_value support = lookup(zxv_string("HeadlessJsTaskSupport"));
+  if (u_is_object(support)) {
+    zxv_method1(support, "notifyTaskFinished", id);
+  }
+  return zxv_undefined();
+}
+
+static zx_value task_failed(zx_value id, zx_value args) {
+  (void)id;
+  zx_value reason = u_at(args, 0);
+  log_show(zxv_string("error"), reason);
+  zxv_throw(reason);
+  return zxv_undefined();
+}
+
+static zx_value start_task(zx_value id, zx_value key, zx_value data) {
+  zx_value entry = zxv_get(task_providers, key);
+  if (!u_is_object(entry)) {
+    log_show(zxv_string("warn"),
+             zxv_concat(zxv_string("No task registered for key "), key));
+    return finish_task(id, zxv_undefined());
+  }
+  zx_value task = zxv_call0(u_get(entry, "provider"));
+  zx_value result = zxv_call1(task, data);
+  zxv_method2(result, "then", zxv_bind(finish_task, id), zxv_bind(task_failed, id));
+  return zxv_undefined();
+}
+
+static zx_value cancel_task(zx_value id, zx_value key) {
+  (void)id;
+  zx_value entry = zxv_get(task_providers, key);
+  if (!u_is_object(entry)) {
+    zxv_throw(zxv_error(
+        zxv_concat(zxv_string("No task canceller registered for key "), key)));
+    return zxv_undefined();
+  }
+  zx_value provider = u_get(entry, "cancel");
+  if (u_is_function(provider)) {
+    zxv_call0(zxv_call0(provider));
+  }
+  return zxv_undefined();
 }
 
 static zx_value app_registry(void) {
   applications = zxv_object();
+  section_apps = zxv_object();
+  task_providers = zxv_object();
   mounted_apps = zxv_object();
   zx_value api = zxv_object();
   u_set(api, "registerComponent", zxv_callback(register_component));
@@ -118,6 +186,12 @@ static zx_value app_registry(void) {
   u_set(api, "getRunnable", zxv_callback(registered_app));
   u_set(api, "getSections", zxv_callback(app_sections));
   u_set(api, "getSectionKeys", zxv_callback(section_keys));
+  u_set(api, "getRegistry", zxv_callback(registry_snapshot));
+  u_set(api, "setSurfaceProps", zxv_callback(run_application));
+  u_set(api, "registerHeadlessTask", zxv_callback(register_task));
+  u_set(api, "registerCancellableHeadlessTask", zxv_callback(register_task));
+  u_set(api, "startHeadlessTask", zxv_callback(start_task));
+  u_set(api, "cancelHeadlessTask", zxv_callback(cancel_task));
   u_set(api, "runApplication", zxv_callback(run_application));
   u_set(api, "unmountApplicationComponentAtRootTag", zxv_callback(unmount_app));
   return api;

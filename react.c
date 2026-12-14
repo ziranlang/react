@@ -141,6 +141,36 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
 static void schedule_frame(zx_value root, zx_value view);
 static void wake_settled(zx_value root);
 
+/* Only the native adapter asks for layout snapshots. A scheduled transition
+ * belongs to the next committing root, including plain createRoot apps. */
+static zx_value layout_queue;
+
+void react_layout_queue(zx_value queue) {
+  layout_queue = queue;
+}
+
+static zx_value committed_layout(zx_value frame, zx_value view) {
+  if (!u_is_object(layout_queue) || u_is_object(u_get(frame, "dom"))) {
+    return view;
+  }
+  zx_value next = u_get(layout_queue, "next"), run = u_get(frame, "layoutRun");
+  if (u_is_object(next)) {
+    u_set(layout_queue, "next", zxv_undefined());
+    u_set(next, "before", u_get(frame, "layoutView"));
+    u_number(next, "start", zxv_now());
+    run = next;
+    u_set(frame, "layoutRun", run);
+  }
+  if (u_is_object(run)) {
+    view = zxv_call2(u_get(layout_queue, "render"), run, view);
+    if (zxv_truth(u_get(run, "finished"))) {
+      u_set(frame, "layoutRun", zxv_undefined());
+    }
+  }
+  u_set(frame, "layoutView", view);
+  return view;
+}
+
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
   wake_settled(frame);
@@ -152,7 +182,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
     commit(frame, "passive");
     if (!zxv_truth(u_get(frame, "dirty"))) {
       schedule_frame(frame, view);
-      return view;
+      return committed_layout(frame, view);
     }
   }
   zxv_throw(zxv_string("Too many updates during ZX commit"));

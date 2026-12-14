@@ -60,6 +60,9 @@ static zx_value modal(zx_value props) {
                  zxv_number(0), "backgroundColor",
                  zxv_truth(u_get(props, "transparent")) ? zxv_string("transparent")
                                                         : zxv_string("white"));
+  /* ZX dialogs otherwise reserve a 16px margin on all edges. */
+  u_set(style, "maxWidth", u_get(screen, "width"));
+  u_set(style, "maxHeight", u_get(screen, "height"));
   u_set(attrs, "style", zxv_concat(u_get(attrs, "style"), style_text(style)));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
