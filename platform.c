@@ -2,20 +2,20 @@
 #ifdef __ANDROID__
 #include "android.h"
 
-static ZxValue metrics(ZxRuntime *r, void *state, ZxValue request) {
+static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   return zx_java_call(r, state, request);
 }
 
 void zx_react_prepare(ZxRuntime *r, void *host) {
-  zx_register_service(r, "react", metrics,
-                      zx_java_service(host, "com/ziran/modules/ReactPlatform"),
+  zx_register_service(r, "react", react_service,
+                      zx_java_window_service(host, "com/ziran/modules/ReactPlatform"),
                       zx_java_dispose);
 }
 #else
 #include <stdio.h>
 #include <sys/utsname.h>
 
-static ZxValue metrics(ZxRuntime *r, void *state, ZxValue request) {
+static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   (void)state;
   (void)request;
   struct utsname os;
@@ -40,6 +40,6 @@ static ZxValue metrics(ZxRuntime *r, void *state, ZxValue request) {
 
 void zx_react_prepare(ZxRuntime *r, void *host) {
   (void)host;
-  zx_register_service(r, "react", metrics, NULL, NULL);
+  zx_register_service(r, "react", react_service, NULL, NULL);
 }
 #endif

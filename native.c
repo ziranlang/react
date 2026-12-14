@@ -541,6 +541,7 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_easing.h"
 #include "native_events.h"
 #include "native_platform.h"
+#include "native_system.h"
 #include "native_registry.h"
 #include "native_info.h"
 #include "native_sections.h"
@@ -548,6 +549,22 @@ static zx_value virtualized_list(zx_value props) {
 
 static void zx_module_init(void) {
   zxv_type_source(
+      "export type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown' | "
+      "'extension';",
+      "export type PermissionStatus = 'granted' | 'denied' | 'never_ask_again';",
+      "export type Permission = string;",
+      "export interface Rationale { title: string; message: string; buttonPositive: "
+      "string; buttonNegative?: string; buttonNeutral?: string; }",
+      "export interface AlertButton { text?: string; onPress?: () => void; style?: "
+      "'default' | 'cancel' | 'destructive'; isPreferred?: boolean; }",
+      "export interface AlertOptions { cancelable?: boolean; onDismiss?: () => void; }",
+      "export type ColorSchemeName = 'dark' | 'light' | null;",
+      "export interface KeyboardMetrics { screenX: number; screenY: number; width: "
+      "number; height: number; }",
+      "export interface KeyboardEvent { endCoordinates: KeyboardMetrics; duration: "
+      "number; easing: string; }",
+      "export interface NativeEventSubscription { remove: () => void; }",
+
       "import type { Element, Resource } from \"ziran\";",
       "export interface Section<T> { key?: string; title?: string; data: readonly T[]; "
       "keyExtractor?: (item: T, index: number) => string; renderItem?: (info: { item: "
@@ -803,7 +820,11 @@ static void zx_module_init(void) {
   zxv_export("DeviceEventEmitter", events, "DeviceEventEmitterStatic");
   zxv_export("NativeAppEventEmitter", events, "DeviceEventEmitterStatic");
   zxv_export("StyleSheet", stylesheet(), "StyleSheetStatic");
-  zxv_export("Platform", platform(), "PlatformStatic");
+  zx_value platform_api = platform();
+  android_host = zxv_boolean(u_is(u_get(platform_api, "OS"), "android"));
+  system_effect = zxv_import("./react.c", "react_effect");
+  zxv_export("Platform", platform_api, "PlatformStatic");
+#include "native_system_exports.h"
   zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions)),
              "{get: (name: 'window' | 'screen') => ScaledSize}");
   zxv_export("useWindowDimensions", zxv_callback(window_size), "() => ScaledSize");

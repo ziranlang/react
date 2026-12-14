@@ -1,0 +1,332 @@
+/* Keep callbacks, promises and subscription lifetimes inside the C99 module.
+ * Android receives only the serializable arguments of the requested operation. */
+static zx_value android_host, system_effect;
+
+static zx_value host_reply(zx_value op, zx_value args) {
+  if (zxv_truth(android_host)) {
+    zx_value request = zxv_json_stringify(zxv_record("op", op, "args", args));
+    zx_value result = zxv_call1(zxv_service("react"), request);
+    if (zxv_is_string(result)) {
+      zx_value parsed = zxv_json_parse_safe(result);
+      if (zxv_truth(u_get(parsed, "ok"))) {
+        return u_get(parsed, "value");
+      }
+    }
+  }
+  return zxv_record("error",
+                    zxv_concat(zxv_string("Android service unavailable: "), op));
+}
+
+static zx_value host_sync(zx_value op, zx_value args) {
+  zx_value response = host_reply(op, args), error = u_get(response, "error");
+  if (!u_is_undefined(error)) {
+    zxv_throw(zxv_error(error));
+  }
+  return u_get(response, "value");
+}
+
+static zx_value host_finish(zx_value state, zx_value reply);
+
+static zx_value host_poll(zx_value state, zx_value ignored) {
+  (void)ignored;
+  return host_finish(state,
+                     host_reply(zxv_string("poll"), zxv_list(u_get(state, "id"))));
+}
+
+static zx_value host_finish(zx_value state, zx_value reply) {
+  zx_value id = u_get(reply, "pending"), error = u_get(reply, "error");
+  if (!u_is_undefined(id)) {
+    u_set(state, "id", id);
+    zxv_method1(zxv_delay(zxv_number(80)), "then", zxv_bind(host_poll, state));
+  } else if (!u_is_undefined(error)) {
+    zxv_call1(u_get(state, "reject"), zxv_error(error));
+  } else {
+    zxv_call1(u_get(state, "resolve"), u_get(reply, "value"));
+  }
+  return zxv_undefined();
+}
+
+static zx_value host_async(zx_value op, zx_value args) {
+  zx_value state = zxv_promise_with_resolvers();
+  host_finish(state, host_reply(op, args));
+  return u_get(state, "promise");
+}
+
+static zx_value host_method(const char *name) {
+  return zxv_bind(host_sync, zxv_string(name));
+}
+
+static zx_value async_method(const char *name) {
+  return zxv_bind(host_async, zxv_string(name));
+}
+
+static zx_value alert_selected(zx_value original, zx_value result) {
+  int index = u_int(result, 0);
+  zx_value callback = index < 0 ? u_get(u_at(original, 3), "onDismiss")
+                                : u_get(u_at(u_at(original, 2), index), "onPress");
+  if (u_is_function(callback)) {
+    zxv_call0(callback);
+  }
+  return zxv_undefined();
+}
+
+static zx_value show_alert(zx_value ignored, zx_value args) {
+  (void)ignored;
+  zx_value buttons = u_at(args, 2), labels = zxv_array();
+  for (size_t i = 0; i < u_length(buttons) && i < 3; i++) {
+    zx_value label = u_get(u_at(buttons, i), "text");
+    u_push(labels, zxv_is_string(label) ? label : zxv_string(""));
+  }
+  zx_value message = u_at(args, 1);
+  zx_value payload =
+      zxv_list(u_at(args, 0), zxv_is_string(message) ? message : zxv_string(""), labels,
+               zxv_boolean(zxv_truth(u_get(u_at(args, 3), "cancelable"))));
+  zx_value result = host_async(zxv_string("alert"), payload);
+  zxv_method1(result, "then", zxv_bind(alert_selected, args));
+  return zxv_undefined();
+}
+
+static zx_value keyboard_metrics(void) {
+  zx_value metrics = host_sync(zxv_string("keyboard"), zxv_array());
+  return u_is_null(metrics) ? zxv_undefined() : metrics;
+}
+
+static zx_value keyboard_visible(void) {
+  return zxv_boolean(!u_is_undefined(keyboard_metrics()));
+}
+
+static zx_value color_scheme(void) {
+  return host_sync(zxv_string("getColorScheme"), zxv_array());
+}
+
+/* Only mounted subscribers need observations. Each removal invalidates its
+ * scheduled sample, including the cleanup from useColorScheme on unmount. */
+static zx_value end_observation(zx_value state, zx_value ignored) {
+  (void)ignored;
+  u_set(state, "listener", zxv_undefined());
+  return zxv_undefined();
+}
+
+static zx_value sample_system(zx_value state, zx_value ignored) {
+  (void)ignored;
+  zx_value listener = u_get(state, "listener");
+  if (!u_is_function(listener)) {
+    return zxv_undefined();
+  }
+  zx_value op = u_get(state, "op"), value = host_sync(op, zxv_array());
+  zx_value previous = u_get(state, "previous");
+  u_set(state, "previous", value);
+  if (u_is(op, "keyboard")) {
+    int hide = u_is_null(value);
+    if (hide != u_is_null(previous) &&
+        hide == u_is(u_get(state, "event"), "keyboardDidHide")) {
+      zx_value end = value;
+      if (hide) {
+        end = zxv_record("screenX", zxv_number(0), "screenY",
+                         u_get(window_size(), "height"), "width",
+                         u_get(previous, "width"), "height", zxv_number(0));
+      }
+      zxv_call1(listener, zxv_record("endCoordinates", end, "duration", zxv_number(0),
+                                     "easing", zxv_string("keyboard")));
+    }
+  } else if (!zxv_equal(value, previous)) {
+    zxv_call1(listener,
+              u_is(op, "getColorScheme") ? zxv_record("colorScheme", value) : value);
+  }
+  if (u_is_function(u_get(state, "listener"))) {
+    zxv_method1(zxv_delay(zxv_number(u_is(op, "keyboard") ? 120 : 500)), "then",
+                zxv_bind(sample_system, state));
+  }
+  return zxv_undefined();
+}
+
+static zx_value observe_system(zx_value op, zx_value args) {
+  zx_value event = u_at(args, 0), listener = u_at(args, 1);
+  if (u_is(op, "getColorScheme")) {
+    listener = event;
+  }
+  if (u_is(op, "accessibility")) {
+    if (u_is(event, "screenReaderChanged")) {
+      op = zxv_string("isScreenReaderEnabled");
+    } else if (u_is(event, "reduceMotionChanged")) {
+      op = zxv_string("isReduceMotionEnabled");
+    } else if (u_is(event, "accessibilityServiceChanged")) {
+      op = zxv_string("isAccessibilityServiceEnabled");
+    } else {
+      zxv_throw(zxv_error(zxv_string("Unknown accessibility event")));
+    }
+  }
+  zx_value state = zxv_record("op", op, "event", event, "listener", listener,
+                              "previous", host_sync(op, zxv_array()));
+  zxv_method1(zxv_delay(zxv_number(100)), "then", zxv_bind(sample_system, state));
+  return zxv_record("remove", zxv_bind(end_observation, state));
+}
+
+static zx_value scheme_changed(zx_value setter, zx_value args) {
+  return zxv_call1(setter, u_get(u_at(args, 0), "colorScheme"));
+}
+
+static zx_value subscribe_scheme(zx_value setter, zx_value ignored) {
+  (void)ignored;
+  zx_value handler = zxv_bind(scheme_changed, setter);
+  zx_value sub = observe_system(zxv_string("getColorScheme"), zxv_list(handler));
+  return u_get(sub, "remove");
+}
+
+static zx_value use_color_scheme(void) {
+  zx_value state = zxv_call1(state_hook, zxv_callback(color_scheme));
+  zxv_call2(system_effect, zxv_bind(subscribe_scheme, u_at(state, 1)), zxv_array());
+  return u_at(state, 0);
+}
+
+static zx_value permission_names(void) {
+  zx_value names = zxv_object();
+  u_set(names, "READ_CALENDAR", zxv_string("android.permission.READ_CALENDAR"));
+  u_set(names, "WRITE_CALENDAR", zxv_string("android.permission.WRITE_CALENDAR"));
+  u_set(names, "CAMERA", zxv_string("android.permission.CAMERA"));
+  u_set(names, "READ_CONTACTS", zxv_string("android.permission.READ_CONTACTS"));
+  u_set(names, "WRITE_CONTACTS", zxv_string("android.permission.WRITE_CONTACTS"));
+  u_set(names, "GET_ACCOUNTS", zxv_string("android.permission.GET_ACCOUNTS"));
+  u_set(names, "ACCESS_FINE_LOCATION",
+        zxv_string("android.permission.ACCESS_FINE_LOCATION"));
+  u_set(names, "ACCESS_COARSE_LOCATION",
+        zxv_string("android.permission.ACCESS_COARSE_LOCATION"));
+  u_set(names, "ACCESS_BACKGROUND_LOCATION",
+        zxv_string("android.permission.ACCESS_BACKGROUND_LOCATION"));
+  u_set(names, "RECORD_AUDIO", zxv_string("android.permission.RECORD_AUDIO"));
+  u_set(names, "READ_PHONE_STATE", zxv_string("android.permission.READ_PHONE_STATE"));
+  u_set(names, "CALL_PHONE", zxv_string("android.permission.CALL_PHONE"));
+  u_set(names, "READ_CALL_LOG", zxv_string("android.permission.READ_CALL_LOG"));
+  u_set(names, "WRITE_CALL_LOG", zxv_string("android.permission.WRITE_CALL_LOG"));
+  u_set(names, "ADD_VOICEMAIL",
+        zxv_string("com.android.voicemail.permission.ADD_VOICEMAIL"));
+  u_set(names, "READ_VOICEMAIL",
+        zxv_string("com.android.voicemail.permission.READ_VOICEMAIL"));
+  u_set(names, "WRITE_VOICEMAIL",
+        zxv_string("com.android.voicemail.permission.WRITE_VOICEMAIL"));
+  u_set(names, "USE_SIP", zxv_string("android.permission.USE_SIP"));
+  u_set(names, "PROCESS_OUTGOING_CALLS",
+        zxv_string("android.permission.PROCESS_OUTGOING_CALLS"));
+  u_set(names, "BODY_SENSORS", zxv_string("android.permission.BODY_SENSORS"));
+  u_set(names, "BODY_SENSORS_BACKGROUND",
+        zxv_string("android.permission.BODY_SENSORS_BACKGROUND"));
+  u_set(names, "SEND_SMS", zxv_string("android.permission.SEND_SMS"));
+  u_set(names, "RECEIVE_SMS", zxv_string("android.permission.RECEIVE_SMS"));
+  u_set(names, "READ_SMS", zxv_string("android.permission.READ_SMS"));
+  u_set(names, "RECEIVE_WAP_PUSH", zxv_string("android.permission.RECEIVE_WAP_PUSH"));
+  u_set(names, "RECEIVE_MMS", zxv_string("android.permission.RECEIVE_MMS"));
+  u_set(names, "READ_EXTERNAL_STORAGE",
+        zxv_string("android.permission.READ_EXTERNAL_STORAGE"));
+  u_set(names, "READ_MEDIA_IMAGES", zxv_string("android.permission.READ_MEDIA_IMAGES"));
+  u_set(names, "READ_MEDIA_VIDEO", zxv_string("android.permission.READ_MEDIA_VIDEO"));
+  u_set(names, "READ_MEDIA_AUDIO", zxv_string("android.permission.READ_MEDIA_AUDIO"));
+  u_set(names, "READ_MEDIA_VISUAL_USER_SELECTED",
+        zxv_string("android.permission.READ_MEDIA_VISUAL_USER_SELECTED"));
+  u_set(names, "WRITE_EXTERNAL_STORAGE",
+        zxv_string("android.permission.WRITE_EXTERNAL_STORAGE"));
+  u_set(names, "BLUETOOTH_CONNECT", zxv_string("android.permission.BLUETOOTH_CONNECT"));
+  u_set(names, "BLUETOOTH_SCAN", zxv_string("android.permission.BLUETOOTH_SCAN"));
+  u_set(names, "BLUETOOTH_ADVERTISE",
+        zxv_string("android.permission.BLUETOOTH_ADVERTISE"));
+  u_set(names, "ACCESS_MEDIA_LOCATION",
+        zxv_string("android.permission.ACCESS_MEDIA_LOCATION"));
+  u_set(names, "ACCEPT_HANDOVER", zxv_string("android.permission.ACCEPT_HANDOVER"));
+  u_set(names, "ACTIVITY_RECOGNITION",
+        zxv_string("android.permission.ACTIVITY_RECOGNITION"));
+  u_set(names, "ANSWER_PHONE_CALLS",
+        zxv_string("android.permission.ANSWER_PHONE_CALLS"));
+  u_set(names, "READ_PHONE_NUMBERS",
+        zxv_string("android.permission.READ_PHONE_NUMBERS"));
+  u_set(names, "UWB_RANGING", zxv_string("android.permission.UWB_RANGING"));
+  u_set(names, "POST_NOTIFICATIONS",
+        zxv_string("android.permission.POST_NOTIFICATIONS"));
+  u_set(names, "NEARBY_WIFI_DEVICES",
+        zxv_string("android.permission.NEARBY_WIFI_DEVICES"));
+  u_set(names, "ACCESS_LOCAL_NETWORK",
+        zxv_string("android.permission.ACCESS_LOCAL_NETWORK"));
+  return names;
+}
+
+/* Queue pause/resume on the Android side. A suspended renderer must deliver
+ * both transitions even when it resumes in its original state. */
+static zx_value lifecycle_events, lifecycle_token;
+
+static int lifecycle_count(void) {
+  zx_value count = u_get(lifecycle_events, "listenerCount");
+  return (int)(u_value_number(zxv_call1(count, zxv_string("change"))) +
+               u_value_number(zxv_call1(count, zxv_string("focus"))) +
+               u_value_number(zxv_call1(count, zxv_string("blur"))));
+}
+
+static zx_value lifecycle_tick(zx_value token, zx_value ignored) {
+  (void)ignored;
+  if (!zxv_equal(token, lifecycle_token)) {
+    return zxv_undefined();
+  }
+  zx_value changes = host_sync(zxv_string("stateEvents"), zxv_array());
+  for (size_t i = 0; i < u_length(changes); i++) {
+    zx_value change = u_at(changes, i), event = u_at(zxv_keys(change), 0);
+    zx_value emit = u_get(lifecycle_events, "emit");
+    if (u_is(event, "change")) {
+      zxv_call2(emit, event, zxv_get(change, event));
+    } else {
+      zxv_call1(emit, event);
+    }
+  }
+  if (zxv_equal(token, lifecycle_token)) {
+    zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(lifecycle_tick, token));
+  }
+  return zxv_undefined();
+}
+
+static zx_value lifecycle_remove(zx_value subscription, zx_value ignored) {
+  (void)ignored;
+  zxv_call0(u_get(subscription, "remove"));
+  if (!lifecycle_count() && u_is_object(lifecycle_token)) {
+    lifecycle_token = zxv_undefined();
+    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(0)));
+  }
+  return zxv_undefined();
+}
+
+static zx_value lifecycle_add(zx_value name, zx_value handler) {
+  if (!(u_is(name, "change") || u_is(name, "focus") || u_is(name, "blur")) ||
+      !u_is_function(handler)) {
+    zxv_throw(zxv_error(zxv_string("Invalid AppState subscription")));
+  }
+  if (!lifecycle_count()) {
+    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(1)));
+    lifecycle_token = zxv_object();
+    zxv_method1(zxv_delay(zxv_number(150)), "then",
+                zxv_bind(lifecycle_tick, lifecycle_token));
+  }
+  zx_value subscription =
+      zxv_call2(u_get(lifecycle_events, "addListener"), name, handler);
+  return zxv_record("remove", zxv_bind(lifecycle_remove, subscription));
+}
+
+static zx_value app_state(void) {
+  lifecycle_events = device_events();
+  zx_value api = zxv_record("addEventListener", zxv_callback(lifecycle_add));
+  zxv_define_property(api, zxv_string("currentState"),
+                      zxv_record("get", host_method("currentState")));
+  return api;
+}
+
+static zx_value direction_constants(void) {
+  return zxv_record("isRTL", host_sync(zxv_string("isRTL"), zxv_array()),
+                    "doLeftAndRightSwapInRTL",
+                    host_sync(zxv_string("doLeftAndRightSwapInRTL"), zxv_array()));
+}
+
+static zx_value direction_manager(void) {
+  zx_value api = zxv_record("allowRTL", host_method("allowRTL"), "forceRTL",
+                            host_method("forceRTL"), "swapLeftAndRightInRTL",
+                            host_method("swapLeftAndRightInRTL"), "getConstants",
+                            zxv_callback(direction_constants));
+  zxv_define_property(api, zxv_string("isRTL"),
+                      zxv_record("get", host_method("isRTL")));
+  zxv_define_property(api, zxv_string("doLeftAndRightSwapInRTL"),
+                      zxv_record("get", host_method("doLeftAndRightSwapInRTL")));
+  return api;
+}
