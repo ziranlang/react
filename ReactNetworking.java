@@ -34,7 +34,9 @@ final class ReactNetworking {
     private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
         4, 4, 20, TimeUnit.SECONDS, new ArrayBlockingQueue<Runnable>(32));
     private int next;
-    ReactNetworking() {
+    private final android.content.ContentResolver resolver;
+    ReactNetworking(android.content.ContentResolver resolver) {
+        this.resolver = resolver;
         workers.allowCoreThreadTimeOut(true);
     }
 
@@ -53,6 +55,34 @@ final class ReactNetworking {
             for (Object field : fields)
                 data.put(field);
             events.put(new JSONArray().put(name).put(data));
+        }
+        private int writeText(OutputStream out, String text) throws IOException {
+            byte[] data = text.getBytes(StandardCharsets.UTF_8);
+            out.write(data);
+            return data.length;
+        }
+        private long writePart(OutputStream out, JSONObject part) throws Exception {
+            if (part.has("string"))
+                return writeText(out, part.getString("string"));
+            if (part.has("base64")) {
+                byte[] data = Base64.decode(part.getString("base64"), Base64.DEFAULT);
+                out.write(data);
+                return data.length;
+            }
+            try (InputStream in = resolver.openInputStream(
+                     android.net.Uri.parse(part.getString("uri")))) {
+                if (in == null)
+                    throw new IOException("Cannot open upload");
+                byte[] data = new byte[16384];
+                long count = 0;
+                for (int n; (n = in.read(data)) != -1;) {
+                    if (Thread.interrupted())
+                        throw new InterruptedException();
+                    out.write(data, 0, n);
+                    count += n;
+                }
+                return count;
+            }
         }
         private void transfer() throws Exception {
             URL url = new URL(args.getString(1));
@@ -85,26 +115,54 @@ final class ReactNetworking {
                 throw new IOException("Unsupported network response type: " + type);
             if (!args.isNull(3)) {
                 Object body = args.get(3);
-                byte[] bytes;
-                if (body instanceof String)
-                    bytes = ((String) body).getBytes(StandardCharsets.UTF_8);
-                else if (body instanceof JSONObject
-                    && ((JSONObject) body).has("base64"))
-                    bytes = Base64.decode(
-                        ((JSONObject) body).getString("base64"), Base64.DEFAULT);
-                else if (body instanceof JSONObject
-                    && ((JSONObject) body).has("string"))
-                    bytes = ((JSONObject) body)
-                                .getString("string")
-                                .getBytes(StandardCharsets.UTF_8);
-                else
-                    throw new IOException("Unsupported network request body");
+                JSONObject data = body instanceof JSONObject
+                    ? (JSONObject) body
+                    : new JSONObject().put("string", body);
+                JSONArray parts = data.optJSONArray("formData");
+                String boundary = java.util.UUID.randomUUID().toString();
+                if (parts != null)
+                    http.setRequestProperty(
+                        "Content-Type", "multipart/form-data; boundary=" + boundary);
                 http.setDoOutput(true);
-                http.setFixedLengthStreamingMode(bytes.length);
+                byte[] bytes = null;
+                if (parts == null && data.has("string"))
+                    bytes = data.getString("string").getBytes(StandardCharsets.UTF_8);
+                else if (parts == null && data.has("base64"))
+                    bytes = Base64.decode(data.getString("base64"), Base64.DEFAULT);
+                if (bytes != null)
+                    http.setFixedLengthStreamingMode(bytes.length);
+                else
+                    http.setChunkedStreamingMode(16384);
+                long count = 0;
                 try (OutputStream stream = http.getOutputStream()) {
-                    stream.write(bytes);
+                    if (bytes != null) {
+                        stream.write(bytes);
+                        count = bytes.length;
+                    } else if (parts == null)
+                        count = writePart(stream, data);
+                    else {
+                        for (int i = 0; i < parts.length(); i++) {
+                            JSONObject part = parts.getJSONObject(i);
+                            count += writeText(stream, "--" + boundary + "\r\n");
+                            JSONArray fields = part.getJSONArray("headers");
+                            for (int j = 0; j < fields.length(); j++) {
+                                JSONArray field = fields.getJSONArray(j);
+                                String name = field.getString(0),
+                                       value = field.getString(1);
+                                if (name.indexOf(':') >= 0 || name.contains("\r")
+                                    || name.contains("\n") || value.contains("\r")
+                                    || value.contains("\n"))
+                                    throw new IOException("Invalid multipart header");
+                                count +=
+                                    writeText(stream, name + ": " + value + "\r\n");
+                            }
+                            count += writeText(stream, "\r\n") + writePart(stream, part)
+                                + writeText(stream, "\r\n");
+                        }
+                        count += writeText(stream, "--" + boundary + "--\r\n");
+                    }
                 }
-                emit("didSendNetworkData", bytes.length, bytes.length);
+                emit("didSendNetworkData", count, count);
             }
             int status = http.getResponseCode();
             if (credentials)

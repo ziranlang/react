@@ -402,7 +402,10 @@ static int list_window(zx_value binding, zx_value node, double *start, double *s
 
 /* Redundant windows compare equal, so the state setter leaves the frame
  * clean and repeated scroll or layout calls settle after one render. */
+#include "native_lists.h"
+
 static void list_align(zx_value binding, zx_value node) {
+  list_visible(binding, node);
   double start = 0, span = 0;
   if (!list_window(binding, node, &start, &span)) {
     return;
@@ -482,6 +485,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                                 zxv_boolean(horizontal), "row", zxv_number(row),
                                 "onScroll", u_get(props, "onScroll"), "window", window);
 
+  zx_value state = list_bind(binding, props, items, getter, count);
   zx_value rows = zxv_array();
   if (count < 1) {
     if (u_is_function(u_get(props, "ListEmptyComponent"))) {
@@ -518,7 +522,9 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   }
 
   zx_value extra = zxv_record("onScroll", zxv_bind(list_scrolled, binding));
-  if (row > 0) {
+  u_set(extra, "id", u_get(state, "id"));
+  if (row > 0 || u_is_function(u_get(props, "onEndReached")) ||
+      zxv_truth(u_get(props, "ref"))) {
     u_set(extra, "onScrollLayout", zxv_bind(list_layout, binding));
   }
   return scroll_element(props, rows, extra);
@@ -555,14 +561,23 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_gestures.h"
 #include "native_touch.h"
 #include "native_animated.h"
+#include "native_motion.h"
 #include "native_managers.h"
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"
 #include "native_drawer.h"
+static void event_module(const char *name, zx_value api);
+static zx_value constants(zx_value values);
+#include "native_binary.h"
 #include "native_network.h"
 #include "native_layout.h"
 #include "native_apple.h"
+#include "native_android.h"
+
+zx_value react_android_sync(zx_value op, zx_value args) {
+  return host_sync(op, args);
+}
 
 static void zx_module_init(void) {
   zxv_type_source(
@@ -649,6 +664,10 @@ static void zx_module_init(void) {
       "  | null\n"
       "  | undefined\n"
       "  | false;",
+      "export interface BlobData "
+      "{blobId:string;offset:number;size:number;type?:string}",
+      "export interface NetworkPart {headers: "
+      "[string,string][];string?:string;uri?:string;blob?:BlobData;base64?:string}",
       "export interface AnimatedConfig { useNativeDriver?: boolean; }",
       "export interface AnimatedInterpolation { __getValue(): number; "
       "interpolate(config: InterpolationConfig): AnimatedInterpolation; }",
@@ -679,7 +698,16 @@ static void zx_module_init(void) {
       "easing?:EasingFunction; stiffness?:number; damping?:number; mass?:number; "
       "velocity?:number; overshootClamping?:boolean; "
       "restDisplacementThreshold?:number; restSpeedThreshold?:number; }",
-      "export interface AnimatedStatic { Value:new "
+      "export interface AnimatedStatic { "
+      "sequence(items:AnimatedComposite[]):AnimatedComposite;parallel(items:"
+      "AnimatedComposite[],options?:{stopTogether?:boolean}):AnimatedComposite;loop("
+      "item:AnimatedComposite,options?:{iterations?:number;resetBeforeIteration?:"
+      "boolean}):AnimatedComposite;delay(ms:number):AnimatedComposite;stagger(ms:"
+      "number,items:AnimatedComposite[]):AnimatedComposite;decay(value:AnimatedValue,"
+      "config:AnimatedConfig & "
+      "{velocity:number;deceleration?:number}):AnimatedComposite;event(mapping:unknown["
+      "],config?:AnimatedConfig & "
+      "{listener?:(...args:any[])=>void}):(...args:any[])=>void; Value:new "
       "(initial:number,config?:AnimatedConfig)=>AnimatedValue; ValueXY:new "
       "(initial?:AnimatedPoint,config?:AnimatedConfig)=>AnimatedValueXY; Color:new "
       "(initial?:string,config?:AnimatedConfig)=>AnimatedColor; "
@@ -768,8 +796,11 @@ static void zx_module_init(void) {
       "  accessibilityRole?: string;\n"
       "  className?: string;\n"
       "}",
+      "export interface NativeTouchEvent "
+      "{pageX:number;pageY:number;identifier:number;timestamp:number}",
       "export interface GestureResponderEvent {\n"
-      "  nativeEvent: { pageX: number; pageY: number; timestamp: number };\n"
+      "  nativeEvent: NativeTouchEvent & { touches: NativeTouchEvent[];changedTouches: "
+      "NativeTouchEvent[] };\n"
       "}",
       "export type "
       "LayoutAnimationType='linear'|'easeIn'|'easeOut'|'easeInEaseOut'|'keyboard'|'"
@@ -872,7 +903,18 @@ static void zx_module_init(void) {
       "  listenerCount: (type: string) => number;\n"
       "  removeAllListeners: (type?: string | null) => void;\n"
       "}",
-      "export interface ListProps<T> extends ScrollViewProps {\n"
+      "export interface FlatListHandle "
+      "{scrollToIndex(options:{index:number;viewOffset?:number;viewPosition?:number;"
+      "animated?:boolean}):void;scrollToOffset(options:{offset:number;animated?:"
+      "boolean}):void;}",
+      "export interface ViewToken<T> "
+      "{item:T;key:string;index:number;isViewable:boolean}",
+      "export interface ListProps<T> extends Omit<ScrollViewProps,'ref'> {\n"
+      "ref?:{current:FlatListHandle|null}|((instance:FlatListHandle|null)=>void); "
+      "onEndReached?:(info:{distanceFromEnd:number})=>void;onEndReachedThreshold?:"
+      "number;onScrollToIndexFailed?:(info:{index:number;highestMeasuredFrameIndex:"
+      "number;averageItemLength:number})=>void;onViewableItemsChanged?:(info:{"
+      "viewableItems:ViewToken<T>[];changed:ViewToken<T>[]})=>void;"
       "  keyExtractor?: (item: T, index: number) => string;\n"
       "  renderItem: (info: { item: T; index: number }) => Element | null;\n"
       "  ListEmptyComponent?: () => Element;\n"
@@ -1005,7 +1047,8 @@ static void zx_module_init(void) {
              "(rootTag: number) => Element | null");
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
-  zxv_export("Animated", animated(), "AnimatedStatic");
+  list_ref_hook = gesture_ref;
+  zxv_export("Animated", motion_api(), "AnimatedStatic");
   zxv_export("LayoutAnimation", layout_animation(), "LayoutAnimationStatic");
   zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)),
              "(initialValue:number,config?:AnimatedConfig) => AnimatedValue");
@@ -1069,8 +1112,16 @@ static void zx_module_init(void) {
   zxv_export("AssetRegistry", asset_registry(),
              "{ registerAsset: (asset: object) => number; getAssetByID: (id: number) "
              "=> any }");
-  zxv_export("Image", register_view("RCTImageView", zxv_callback(image)),
-             "(props: ImageProps) => Element");
+  zxv_export(
+      "Image", image_static(),
+      "{(props:ImageProps):Element;getSize(uri:string):Promise<{width:number;height:"
+      "number}>;getSize(uri:string,success:(width:number,height:number)=>void,failure?:"
+      "(error:Error)=>void):void;getSizeWithHeaders(uri:string,headers:Record<string,"
+      "string>):Promise<{width:number;height:number}>;getSizeWithHeaders(uri:string,"
+      "headers:Record<string,string>,success:(width:number,height:number)=>void,"
+      "failure?:(error:Error)=>void):void;prefetch(uri:string,callback?:(id:number)=>"
+      "void):Promise<boolean>;abortPrefetch(id:number):void;queryCache(uris:string[]):"
+      "Promise<Record<string,string>>;}");
   scroll_delta = zxv_import("../scroll/client.c", "scroll_by");
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   zxv_export("RefreshControl", zxv_callback(refresh_control),
@@ -1082,6 +1133,8 @@ static void zx_module_init(void) {
       "SelectableBackground(rippleRadius?:number):RippleBackground; "
       "SelectableBackgroundBorderless(rippleRadius?:number):RippleBackground; "
       "canUseNativeForeground():boolean }");
+  list_scroll_by = scroll_delta;
+  list_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("ScrollView", register_view("RCTScrollView", zxv_callback(managed_scroll)),
              "(props: ScrollViewProps) => Element");
   zxv_export("FlatList", zxv_callback(flat_list),
@@ -1179,18 +1232,26 @@ static void zx_module_init(void) {
              "{addListener(event:string,listener:(args:any[])=>void,context?:unknown):"
              "NativeEventSubscription;sendRequest(method:string,trackingName:string|"
              "undefined,url:string,headers:Record<string,string>,data:string|{base64:"
-             "string}|{string:string}|null|undefined,responseType:'text'|'base64',"
+             "string}|{string:string}|{uri:string}|{blob:BlobData}|{formData:"
+             "NetworkPart[]}|null|undefined,responseType:'text'|'base64'|'blob',"
              "incrementalUpdates:boolean,timeout:number,callback:(requestId:number)=>"
              "void,withCredentials:boolean):void;abortRequest(requestId:number):void;"
              "clearCookies(callback:(cleared:boolean)=>void):void;}");
 #include "native_system_exports.h"
+  if (zxv_truth(android_host)) {
+    install_android(events, linking, toast, clipboard, appearance);
+  }
   zxv_export(
       "processColor", zxv_callback(process_color),
       "(color: string | number | null | undefined) => number | null | undefined");
   zxv_export("PlatformColor", zxv_bind(platform_color, zxv_undefined()),
              "(...colors: string[]) => string");
-  zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions)),
-             "{get: (name: 'window' | 'screen') => ScaledSize}");
+  zxv_export("Dimensions",
+             zxv_record("get", zxv_callback(dimensions), "addEventListener",
+                        zxv_callback(subscribe_dimensions)),
+             "{get: (name: 'window' | 'screen') => "
+             "ScaledSize;addEventListener(event:'change',listener:(dims:{window:"
+             "ScaledSize;screen:ScaledSize})=>void):NativeEventSubscription}");
   zxv_export("useWindowDimensions", zxv_callback(window_size), "() => ScaledSize");
   zxv_export(
       "PixelRatio", pixel_ratio(),

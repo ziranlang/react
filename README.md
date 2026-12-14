@@ -21,10 +21,13 @@ need the corresponding operations enabled on their service broker. These
 Android calls are unavailable in the Linux and browser hosts.
 
 `Animated.View`, `Text`, `ScrollView` and `Image` observe animated style
-values. The ZX scheduler drives timing and spring updates in the C99 module.
+values. The ZX scheduler drives timing, spring and decay animations in C99.
+Compose them with `sequence`, `parallel`, `stagger` and `loop`. The Android
+registry also exposes animated nodes, value listeners and view connections.
 Numeric interpolation, offsets, XY channels, colors, listeners and cancellation
-are supported. There is no separate Android animation thread. `PanResponder`
-uses a single pointer. `usePressability` supports press, release, long press
+are supported. There is no separate Android animation thread. Android responders receive
+`touches` and `changedTouches` from the captured gesture. `PanResponder`
+tracks the active contact count. `usePressability` supports press, release, long press
 and cancellation. Export counts alone do not establish behavioral parity.
 
 `Modal` uses the ZX dialog stack. On Android, Back first dismisses a dialog
@@ -44,8 +47,14 @@ this implementation.
 
 Android `Networking` uses HTTP and HTTPS connections. Declare
 `android.permission.INTERNET` in the app manifest. The adapter handles text
-and base64 bodies and responses, incremental delivery, cookies and cancellation.
-Blob and multipart bodies are unsupported. Debuggable Android builds display
+and base64 bodies and responses, incremental delivery, cookies, cancellation,
+blobs and multipart uploads. `BlobModule` and `FileReaderModule` share the ZX
+byte store with networking and WebSockets. Release blobs when finished.
+`Image.getSize`, `getSizeWithHeaders`, `prefetch` and `queryCache` use the
+Android image service. Prefetch keeps encoded images in memory for that
+service. The ZX renderer has its own resource cache. `Dimensions` publishes
+changes while listeners are subscribed.
+Debuggable Android builds display
 explicit `LogBox` submissions in a banner with filtering and repeat counts.
 Automatic interception of console calls and runtime exceptions is unavailable.
 
@@ -105,10 +114,51 @@ each edge, with top and bottom spacer views keeping the full scroll size.
 Rows keep stable keys through `keyExtractor`, `key` or `id`, `onScroll`
 receives `contentOffset`, `contentSize` and `layoutMeasurement`, and the
 window follows `initialNumToRender` (default 10) and data updates. Lists
-without `getItemLayout` still render every item. Native view managers, the
-JavaScript bridge and third-party native
-packages are outside this entry. A supported export does not imply full
-React Native behavioral compatibility.
+without `getItemLayout` still render every item. Vertical refs support immediate
+`scrollToOffset` and `scrollToIndex`. Index scrolling and viewability reporting
+require uniform `getItemLayout` rows. Use `onEndReached` with a threshold in
+viewport lengths. Animated and horizontal ref scrolling are unavailable.
+
+## Android package imports
+
+These package names map directly to C99 entries compiled to ZX. Add the
+mappings you use to the application's `ziran.toml` alongside the `ziran/react`
+dependency. The Android host supplies the OS services. No embedded browser,
+JavaScript runtime or iOS host is required.
+
+```toml
+[imports]
+react = "ziran/react"
+"react-native" = "ziran/react/native"
+"@react-native-async-storage/async-storage" = "ziran/react/async-storage"
+"@react-native-community/netinfo" = "ziran/react/netinfo"
+"react-native-safe-area-context" = "ziran/react/safe-area"
+"react-native-webview" = "ziran/react/webview"
+"react-native-svg" = "ziran/react/svg"
+"react-native-screens" = "ziran/react/screens"
+"react-native-reanimated" = "ziran/react/reanimated"
+"react-native-gesture-handler" = "ziran/react/gesture-handler"
+"@react-navigation/native" = "ziran/react/navigation"
+"@react-navigation/native-stack" = "ziran/react/navigation"
+```
+
+- Navigation supports a single stack, route params, refs and Android Back.
+  Screens exposes activity and visibility callbacks. Safe Area Context reads
+  window insets and the available frame.
+- Gesture Handler supports pan, tap and long press. Reanimated supports shared
+  values, animated styles, timing, spring and cancellation on the ZX scheduler.
+- `WebView` renders inline HTML and HTTP(S) GET responses as scrollable ZX
+  content with basic text, table and inline style support. It supports load
+  callbacks, reload and cancellation. Scripts, browser navigation, embedded
+  frames, remote assets and a browser messaging bridge are unavailable.
+- SVG maps the shapes and paint elements in `svg.d.ts` to ZX graphics.
+- AsyncStorage uses private Android preferences. NetInfo reads the active
+  connection and requires `android.permission.ACCESS_NETWORK_STATE`.
+
+The generated `.d.ts` files describe the implemented subset. Registry lookup
+alone does not guarantee method or behavioral parity. Nested navigators,
+worklets, arbitrary native view managers and a JavaScript debugger are outside
+this implementation.
 
 ## DOM roots
 

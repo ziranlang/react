@@ -19,9 +19,47 @@
     "native": {
       "source": "native.c",
       "kind": "library"
+    },
+    "async-storage": {
+      "source": "async-storage.c",
+      "kind": "library"
+    },
+    "netinfo": {
+      "source": "netinfo.c",
+      "kind": "library"
+    },
+    "safe-area": {
+      "source": "safe-area.c",
+      "kind": "library"
+    },
+    "svg": {
+      "source": "svg.c",
+      "kind": "library"
+    },
+    "screens": {
+      "source": "screens.c",
+      "kind": "library"
+    },
+    "reanimated": {
+      "source": "reanimated.c",
+      "kind": "library"
+    },
+    "gesture-handler": {
+      "source": "gesture-handler.c",
+      "kind": "library"
+    },
+    "navigation": {
+      "source": "navigation.c",
+      "kind": "library"
+    },
+    "webview": {
+      "source": "webview.c",
+      "kind": "library"
     }
   },
   "dependencies": {
+    "ziran/bytes": "7d11031676f28a22395102a3e73fc5aca0515d03",
+    "ziran/websocket": "175a2ee04091cc2290571b1d31c89cdec9c1fb4e",
     "ziran/scroll": "f0b42413dc5a357be337603d7fabbabf8095dcd3",
     "ziran/ui": "latest"
   },
@@ -33,8 +71,10 @@
     "include": [
       "platform.c",
       "ReactPlatform.java",
+      "ReactImages.java",
       "ReactNetworking.java",
-      "platform.js"
+      "platform.js",
+      "markup.h"
     ]
   }
 }

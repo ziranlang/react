@@ -27,11 +27,28 @@ static int color_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
 }
 #ifdef __ANDROID__
 #include "android.h"
+#include "markup.h"
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   ZxValue color;
   if (color_request(r, request, &color)) {
     return color;
+  }
+  if (request.type == ZX_STRING && request.heap->length >= 5 &&
+      request.heap->text[0] == 'h') {
+    size_t length;
+    char *bytes = zx_to_utf8_bytes(r, request, &length);
+    if (length >= 5 && !memcmp(bytes, "html:", 5)) {
+      HtmlDocument *doc = html_document_parse(bytes + 5, length - 5);
+      free(bytes);
+      if (!doc) {
+        return zx_void();
+      }
+      ZxValue result = markup_elements(r, html_document_root(doc), 0);
+      html_document_free(doc);
+      return result.type == ZX_ARRAY ? zx_json_stringify(r, result) : zx_void();
+    }
+    free(bytes);
   }
   return zx_java_call(r, state, request);
 }

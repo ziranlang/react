@@ -287,7 +287,12 @@ static zx_value anim_frame(zx_value run, zx_value ignored) {
   int done = 0;
   if (elapsed >= 0) {
     double t;
-    if (zxv_truth(u_get(run, "spring"))) {
+    if (zxv_truth(u_get(config, "decayRate"))) {
+      double rate = u_num(config, "decayRate"),
+             factor = pow(2.718281828459045, -rate * elapsed);
+      done = fabs(u_num(config, "velocity") * factor) < 0.001;
+      t = 1 - factor;
+    } else if (zxv_truth(u_get(run, "spring"))) {
       double stiffness = anim_num(config, "stiffness", 100),
              damping = anim_num(config, "damping", 10),
              mass = anim_num(config, "mass", 1);
@@ -345,6 +350,10 @@ static zx_value anim_start(zx_value animation, zx_value args) {
       zx_value key = u_at(keys, i);
       zxv_set(from, key, u_get(zxv_get(node, key), "base"));
     }
+  }
+  if (zxv_truth(u_get(config, "decayRate"))) {
+    to = zxv_number(u_value_number(from) +
+                    u_num(config, "velocity") / u_num(config, "decayRate"));
   }
   double start = zxv_now() + anim_num(config, "delay", 0);
   zx_value run = zxv_record(

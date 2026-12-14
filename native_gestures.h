@@ -3,6 +3,21 @@
 static zx_value gesture_ref;
 
 static zx_value responder_event(zx_value source, int finished) {
+  zx_value touches = u_get(source, "touches"),
+           changed = u_get(source, "changedTouches");
+  if (zxv_is_array(touches) && u_length(changed)) {
+    zx_value event = zxv_object(), now = zxv_number(zxv_now());
+    for (size_t i = 0; i < u_length(touches); i++) {
+      u_set(u_at(touches, i), "timestamp", now);
+    }
+    for (size_t i = 0; i < u_length(changed); i++) {
+      u_set(u_at(changed, i), "timestamp", now);
+    }
+    merge(event, u_at(changed, 0));
+    u_set(event, "touches", touches);
+    u_set(event, "changedTouches", changed);
+    return zxv_record("nativeEvent", event);
+  }
   zx_value point =
       zxv_record("pageX", u_get(source, "clientX"), "pageY", u_get(source, "clientY"),
                  "timestamp", zxv_number(zxv_now()), "identifier", zxv_number(0));
@@ -51,6 +66,12 @@ static zx_value gesture_packet(zx_value binding, zx_value args) {
   }
   if (!zxv_truth(u_get(lock, "granted"))) {
     return zxv_undefined();
+  }
+  zx_value touch_phase = u_get(u_at(args, 0), "touchPhase");
+  if (move && zxv_is_number(touch_phase) && u_value_number(touch_phase) != 1) {
+    return call_responder(
+        props, u_value_number(touch_phase) == 0 ? "onResponderStart" : "onResponderEnd",
+        event);
   }
   if (start || move) {
     return call_responder(props, start ? "onResponderStart" : "onResponderMove", event);

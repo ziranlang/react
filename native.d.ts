@@ -195,6 +195,21 @@ export type StyleProp<T> =
   | undefined
   | false;
 
+export interface BlobData {
+  blobId: string;
+  offset: number;
+  size: number;
+  type?: string;
+}
+
+export interface NetworkPart {
+  headers: [string, string][];
+  string?: string;
+  uri?: string;
+  blob?: BlobData;
+  base64?: string;
+}
+
 export interface AnimatedConfig {
   useNativeDriver?: boolean;
 }
@@ -271,6 +286,25 @@ export interface AnimationConfig extends AnimatedConfig {
 }
 
 export interface AnimatedStatic {
+  sequence(items: AnimatedComposite[]): AnimatedComposite;
+  parallel(
+    items: AnimatedComposite[],
+    options?: { stopTogether?: boolean }
+  ): AnimatedComposite;
+  loop(
+    item: AnimatedComposite,
+    options?: { iterations?: number; resetBeforeIteration?: boolean }
+  ): AnimatedComposite;
+  delay(ms: number): AnimatedComposite;
+  stagger(ms: number, items: AnimatedComposite[]): AnimatedComposite;
+  decay(
+    value: AnimatedValue,
+    config: AnimatedConfig & { velocity: number; deceleration?: number }
+  ): AnimatedComposite;
+  event(
+    mapping: unknown[],
+    config?: AnimatedConfig & { listener?: (...args: any[]) => void }
+  ): (...args: any[]) => void;
   Value: new (initial: number, config?: AnimatedConfig) => AnimatedValue;
   ValueXY: new (initial?: AnimatedPoint, config?: AnimatedConfig) => AnimatedValueXY;
   Color: new (initial?: string, config?: AnimatedConfig) => AnimatedColor;
@@ -454,8 +488,18 @@ export interface ViewProps extends GestureResponderHandlers {
   className?: string;
 }
 
+export interface NativeTouchEvent {
+  pageX: number;
+  pageY: number;
+  identifier: number;
+  timestamp: number;
+}
+
 export interface GestureResponderEvent {
-  nativeEvent: { pageX: number; pageY: number; timestamp: number };
+  nativeEvent: NativeTouchEvent & {
+    touches: NativeTouchEvent[];
+    changedTouches: NativeTouchEvent[];
+  };
 }
 
 export type LayoutAnimationType =
@@ -620,7 +664,37 @@ export interface DeviceEventEmitterStatic {
   removeAllListeners: (type?: string | null) => void;
 }
 
-export interface ListProps<T> extends ScrollViewProps {
+export interface FlatListHandle {
+  scrollToIndex(options: {
+    index: number;
+    viewOffset?: number;
+    viewPosition?: number;
+    animated?: boolean;
+  }): void;
+  scrollToOffset(options: { offset: number; animated?: boolean }): void;
+}
+
+export interface ViewToken<T> {
+  item: T;
+  key: string;
+  index: number;
+  isViewable: boolean;
+}
+
+export interface ListProps<T> extends Omit<ScrollViewProps, "ref"> {
+  ref?:
+    { current: FlatListHandle | null } | ((instance: FlatListHandle | null) => void);
+  onEndReached?: (info: { distanceFromEnd: number }) => void;
+  onEndReachedThreshold?: number;
+  onScrollToIndexFailed?: (info: {
+    index: number;
+    highestMeasuredFrameIndex: number;
+    averageItemLength: number;
+  }) => void;
+  onViewableItemsChanged?: (info: {
+    viewableItems: ViewToken<T>[];
+    changed: ViewToken<T>[];
+  }) => void;
   keyExtractor?: (item: T, index: number) => string;
   renderItem: (info: { item: T; index: number }) => Element | null;
   ListEmptyComponent?: () => Element;
@@ -824,7 +898,28 @@ export declare const AssetRegistry: {
   registerAsset: (asset: object) => number;
   getAssetByID: (id: number) => any;
 };
-export declare const Image: (props: ImageProps) => Element;
+export declare const Image: {
+  (props: ImageProps): Element;
+  getSize(uri: string): Promise<{ width: number; height: number }>;
+  getSize(
+    uri: string,
+    success: (width: number, height: number) => void,
+    failure?: (error: Error) => void
+  ): void;
+  getSizeWithHeaders(
+    uri: string,
+    headers: Record<string, string>
+  ): Promise<{ width: number; height: number }>;
+  getSizeWithHeaders(
+    uri: string,
+    headers: Record<string, string>,
+    success: (width: number, height: number) => void,
+    failure?: (error: Error) => void
+  ): void;
+  prefetch(uri: string, callback?: (id: number) => void): Promise<boolean>;
+  abortPrefetch(id: number): void;
+  queryCache(uris: string[]): Promise<Record<string, string>>;
+};
 export declare const RefreshControl: (props: RefreshControlProps) => Element;
 export declare const TouchableNativeFeedback: {
   (props: TouchableNativeFeedbackProps): Element;
@@ -941,8 +1036,16 @@ export declare const Networking: {
     trackingName: string | undefined,
     url: string,
     headers: Record<string, string>,
-    data: string | { base64: string } | { string: string } | null | undefined,
-    responseType: "text" | "base64",
+    data:
+      | string
+      | { base64: string }
+      | { string: string }
+      | { uri: string }
+      | { blob: BlobData }
+      | { formData: NetworkPart[] }
+      | null
+      | undefined,
+    responseType: "text" | "base64" | "blob",
     incrementalUpdates: boolean,
     timeout: number,
     callback: (requestId: number) => void,
@@ -1020,6 +1123,7 @@ export declare const Keyboard: {
   ): NativeEventSubscription;
 };
 export declare const Appearance: {
+  setColorScheme(scheme: ColorSchemeName): void;
   getColorScheme(): ColorSchemeName;
   addChangeListener(
     listener: (event: { colorScheme: ColorSchemeName }) => void
@@ -1060,7 +1164,13 @@ export declare const processColor: (
   color: string | number | null | undefined
 ) => number | null | undefined;
 export declare const PlatformColor: (...colors: string[]) => string;
-export declare const Dimensions: { get: (name: "window" | "screen") => ScaledSize };
+export declare const Dimensions: {
+  get: (name: "window" | "screen") => ScaledSize;
+  addEventListener(
+    event: "change",
+    listener: (dims: { window: ScaledSize; screen: ScaledSize }) => void
+  ): NativeEventSubscription;
+};
 export declare const useWindowDimensions: () => ScaledSize;
 export declare const PixelRatio: {
   get: () => number;
@@ -1073,3 +1183,4 @@ export declare const DeviceInfo: {
 };
 export declare const NativeModules: Record<string, any>;
 export declare const TurboModuleRegistry: NativeModuleRegistry;
+export declare function react_android_sync(op: unknown, args: unknown): unknown;

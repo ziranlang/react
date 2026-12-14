@@ -106,12 +106,30 @@ static zx_value mount_handle(zx_value binding, zx_value args) {
   return zxv_bind(unmount_handle, binding);
 }
 
+/* Native animated events observe the same payload as the component callback.
+ * The mapping belongs to the mounted tag and never replaces its listener. */
+static zx_value animated_input(zx_value binding, zx_value args) {
+  zx_value mappings = zxv_get(u_get(binding, "events"), u_get(binding, "name")),
+           fn = u_get(binding, "fn");
+  for (size_t i = 0; i < u_length(mappings); i++) {
+    zx_value entry = u_at(mappings, i), path = u_get(entry, "path"),
+             payload = u_get(u_at(args, 0), "nativeEvent");
+    for (size_t j = 0; j < u_length(path) && u_is_object(payload); j++) {
+      payload = zxv_get(payload, u_at(path, j));
+    }
+    if (zxv_is_number(payload)) {
+      zxv_method1(u_get(entry, "channel"), "setValue", payload);
+    }
+  }
+  return u_is_function(fn) ? zxv_call(fn, args) : zxv_undefined();
+}
+
 static zx_value render_handle(zx_value component, zx_value args) {
   zx_value props = u_at(args, 0), ref = u_get(props, "ref"),
            slot = zxv_call1(gesture_ref, zxv_null()), handle = u_get(slot, "current");
   if (u_is_null(handle)) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
-    handle = zxv_record("_nativeTag", last_handle);
+    handle = zxv_record("_nativeTag", last_handle, "events", zxv_object());
     u_set(handle, "measure", zxv_bind(ref_measure, handle));
     u_set(handle, "measureInWindow", zxv_bind(ref_window, handle));
     u_set(handle, "focus", zxv_bind(ref_focus, handle));
@@ -120,6 +138,25 @@ static zx_value render_handle(zx_value component, zx_value args) {
   }
   zx_value input = zxv_object();
   merge(input, props);
+  zx_value state = zxv_call1(state_hook, zxv_null()), animated_props = u_at(state, 0);
+  u_set(handle, "applyAnimated", u_at(state, 1));
+  zx_value events = u_get(handle, "events"), names = zxv_keys(events);
+  u_set(handle, "refreshEvents", u_at(zxv_call1(state_hook, zxv_null()), 1));
+  for (size_t i = 0; i < u_length(names); i++) {
+    zx_value name = u_at(names, i);
+    if (u_length(zxv_get(events, name))) {
+      zxv_set(input, name,
+              zxv_bind(animated_input, zxv_record("events", events, "name", name, "fn",
+                                                  zxv_get(input, name))));
+    }
+  }
+  if (u_is_object(animated_props)) {
+    merge(input, animated_props);
+    zx_value style = zxv_object();
+    merge(style, u_read(props, "style"));
+    merge(style, u_get(animated_props, "style"));
+    u_set(input, "style", style);
+  }
   u_set(input, "ref", zxv_undefined());
   zx_value id = u_read(props, "nativeID");
   if (!zxv_is_string(id)) {

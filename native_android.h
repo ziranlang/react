@@ -1,0 +1,335 @@
+/* React Native's JavaScript entry and Android TurboModules have different
+ * calling conventions. Keep those conversions in the portable ZX image. */
+static zx_value android_events;
+
+static zx_value constant_value(zx_value value, zx_value args) {
+  (void)args;
+  return value;
+}
+
+static zx_value constants(zx_value values) {
+  return zxv_bind(constant_value, values);
+}
+
+static zx_value state_constants(void) {
+  return zxv_record("initialAppState",
+                    host_sync(zxv_string("currentState"), zxv_array()));
+}
+
+static zx_value state_read(zx_value success, zx_value failure) {
+  zx_value result = host_reply(zxv_string("currentState"), zxv_array());
+  if (zxv_truth(u_get(result, "error"))) {
+    return zxv_call1(failure, u_get(result, "error"));
+  }
+  return zxv_call1(success, zxv_record("app_state", u_get(result, "value")));
+}
+
+static zx_value forward_android_event(zx_value event, zx_value args) {
+  zx_value value = u_at(args, 0);
+  if (u_is(event, "appStateDidChange")) {
+    value = zxv_record("app_state", value);
+  }
+  if (u_is(event, "focus") || u_is(event, "blur")) {
+    value = zxv_boolean(u_is(event, "focus"));
+    event = zxv_string("appStateFocusChange");
+  }
+  return zxv_method2(android_events, "emit", event, value);
+}
+
+static zx_value subscribe_android(zx_value owner, zx_value args) {
+  zx_value name = u_at(args, 0), subscriptions = u_get(owner, "subscriptions"),
+           entry = zxv_array();
+  if (!u_length(subscriptions)) {
+    if (u_is(u_get(owner, "name"), "AppState")) {
+      u_push(entry, lifecycle_add(zxv_string("change"),
+                                  zxv_bind(forward_android_event,
+                                           zxv_string("appStateDidChange"))));
+      u_push(entry, lifecycle_add(zxv_string("focus"), zxv_bind(forward_android_event,
+                                                                zxv_string("focus"))));
+      u_push(entry, lifecycle_add(zxv_string("blur"),
+                                  zxv_bind(forward_android_event, zxv_string("blur"))));
+    } else if (u_is(u_get(owner, "name"), "Appearance")) {
+      u_push(entry,
+             observe_system(zxv_string("getColorScheme"),
+                            zxv_list(zxv_bind(forward_android_event,
+                                              zxv_string("appearanceChanged")))));
+    }
+    u_set(owner, "active", entry);
+  }
+  u_push(subscriptions, name);
+  return zxv_undefined();
+}
+
+static zx_value unsubscribe_android(zx_value owner, zx_value args) {
+  zx_value subscriptions = u_get(owner, "subscriptions");
+  int n = u_int(args, 0);
+  while (n-- > 0 && u_length(subscriptions)) {
+    zxv_method0(subscriptions, "pop");
+  }
+  if (!u_length(subscriptions)) {
+    zx_value active = u_get(owner, "active");
+    for (size_t i = 0; i < u_length(active); i++) {
+      zxv_method0(u_at(active, i), "remove");
+    }
+    u_set(owner, "active", zxv_undefined());
+  }
+  return zxv_undefined();
+}
+
+static void event_module(const char *name, zx_value api) {
+  zx_value owner = zxv_record("name", zxv_string(name), "subscriptions", zxv_array());
+  u_set(api, "addListener", zxv_bind(subscribe_android, owner));
+  u_set(api, "removeListeners", zxv_bind(unsubscribe_android, owner));
+  u_set(native_modules, name, api);
+}
+
+static zx_value android_constants(void) {
+  zx_value info = host_sync(zxv_string("platformConstants"), zxv_array());
+  u_set(info, "reactNativeVersion", rn_version());
+  return info;
+}
+
+static zx_value android_bar_constants(void) {
+  return zxv_record("HEIGHT", host_sync(zxv_string("barHeight"), zxv_array()),
+                    "DEFAULT_BACKGROUND_COLOR",
+                    host_sync(zxv_string("barColor"), zxv_array()));
+}
+
+static zx_value android_share(zx_value content, zx_value title) {
+  return host_async(zxv_string("share"),
+                    zxv_list(content, zxv_record("dialogTitle", title)));
+}
+
+static zx_value native_dialog_result(zx_value callback, zx_value args) {
+  zx_value button = u_at(args, 0);
+  if (u_is_null(button)) {
+    return zxv_call1(callback, zxv_string("dismissed"));
+  }
+  return zxv_call2(callback, zxv_string("buttonClicked"), button);
+}
+
+static zx_value native_dialog_error(zx_value callback, zx_value args) {
+  return zxv_call1(callback, u_get(u_at(args, 0), "message"));
+}
+
+static zx_value native_dialog(zx_value config, zx_value error, zx_value action) {
+  zx_value result = host_async(zxv_string("dialog"), zxv_list(config));
+  zxv_method2(result, "then", zxv_bind(native_dialog_result, action),
+              zxv_bind(native_dialog_error, error));
+  return zxv_undefined();
+}
+
+static zx_value android_accessibility(zx_value op, zx_value args) {
+  zx_value callback = u_at(args, u_length(args) - 1);
+  zx_value values = u_length(args) == 2 ? zxv_list(u_at(args, 0)) : zxv_array();
+  zx_value result = host_sync(op, values);
+  return zxv_call1(callback, result);
+}
+
+static zx_value android_read_dimensions(void) {
+  return zxv_record("window", window_size(), "screen",
+                    dimensions(zxv_string("screen")));
+}
+
+static zx_value dimension_sample(zx_value state, zx_value args) {
+  (void)args;
+  if (!u_is_function(u_get(state, "listener"))) {
+    return zxv_undefined();
+  }
+  zx_value next = android_read_dimensions(), serialized = zxv_json_stringify(next);
+  if (!zxv_equal(serialized, u_get(state, "previous"))) {
+    u_set(state, "previous", serialized);
+    zxv_call1(u_get(state, "listener"), next);
+  }
+  if (u_is_function(u_get(state, "listener"))) {
+    zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(dimension_sample, state));
+  }
+  return zxv_undefined();
+}
+
+static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
+  if (!u_is(event, "change") || !u_is_function(listener)) {
+    zxv_throw(zxv_type_error(zxv_string("Expected Dimensions change listener")));
+    return zxv_undefined();
+  }
+  zx_value state = zxv_record("listener", listener, "previous",
+                              zxv_json_stringify(android_read_dimensions()));
+  zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(dimension_sample, state));
+  return zxv_record("remove", zxv_bind(end_observation, state));
+}
+
+static zx_value android_dev_action(zx_value action, zx_value args) {
+  return zxv_method2(android_events, "emit", action, u_at(args, 0));
+}
+
+static zx_value android_menu_press(zx_value title, zx_value args) {
+  (void)args;
+  return zxv_method2(android_events, "emit", zxv_string("didPressMenuItem"),
+                     zxv_record("title", title));
+}
+
+static zx_value android_menu_item(zx_value title) {
+  return developer_item(title, zxv_bind(android_menu_press, title));
+}
+
+static zx_value android_error(zx_value kind, zx_value args) {
+  zx_value first = u_at(args, 0),
+           message = u_is_object(first) ? u_get(first, "message") : first;
+  host_sync(zxv_string("reportException"), zxv_list(kind, message, u_at(args, 1)));
+  return log_show(zxv_string("error"), message);
+}
+
+static zx_value show_log(void) {
+  zx_value message = u_get(log_state, "last");
+  if (zxv_is_string(message)) {
+    host_sync(zxv_string("logBox"),
+              zxv_list(message, zxv_boolean(!u_is(u_get(log_state, "level"), "warn"))));
+  }
+  return zxv_undefined();
+}
+
+static zx_value hide_log(void) {
+  return host_sync(zxv_string("logBox"), zxv_list(zxv_null()));
+}
+
+static zx_value dev_preference(zx_value key, zx_value args) {
+  if (u_length(args)) {
+    return host_sync(zxv_string("devSet"), zxv_list(key, u_at(args, 0)));
+  }
+  return host_sync(zxv_string("devGet"), zxv_list(key));
+}
+
+static zx_value dev_profile(void) {
+  zx_value value = dev_preference(zxv_string("profile"), zxv_array());
+  return u_is_object(value) ? value
+                            : zxv_record("shouldReloadAndProfile", zxv_boolean(0),
+                                         "recordChangeDescriptions", zxv_boolean(0));
+}
+
+static zx_value task_finished(zx_value id) {
+  zx_value key = zxv_to_string(id);
+  if (!u_is_undefined(zxv_get(running_tasks, key))) {
+    zxv_set(running_tasks, key, zxv_undefined());
+    zxv_method2(android_events, "emit", zxv_string("headlessTaskFinished"), id);
+  }
+  return zxv_undefined();
+}
+
+static zx_value task_retry(zx_value id) {
+  /* AppRegistry tasks have no retry policy unless a scheduler accepts them. */
+  zx_value result = zxv_record("taskId", id, "accepted", zxv_boolean(0));
+  if (!u_is_undefined(zxv_get(running_tasks, zxv_to_string(id)))) {
+    zxv_method2(android_events, "emit", zxv_string("headlessTaskRetry"), result);
+  }
+  return zxv_promise_resolve(u_get(result, "accepted"));
+}
+
+static zx_value accessibility_focus(zx_value tag) {
+  zx_value handle = mounted_handle(tag);
+  return u_is_object(handle) ? ref_focus(handle, zxv_undefined()) : zxv_undefined();
+}
+
+#include "native_driver.h"
+#include "native_images.h"
+
+static void install_android(zx_value events, zx_value linking, zx_value toast,
+                            zx_value clipboard, zx_value appearance) {
+  android_events = events;
+  event_module("Networking",
+               zxv_record("sendRequest", zxv_bind(network_send, zxv_boolean(1)),
+                          "abortRequest", zxv_callback(native_network_abort),
+                          "clearCookies", zxv_callback(network_clear)));
+  install_binary(events);
+  install_images();
+  install_driver();
+  u_set(native_modules, "HeadlessJsTaskSupport",
+        zxv_record("notifyTaskFinished", zxv_callback(task_finished), "notifyTaskRetry",
+                   zxv_callback(task_retry)));
+  zx_value empty = constants(zxv_object());
+  u_set(clipboard, "getConstants", empty);
+  zx_value toast_values = zxv_object();
+  const char *fields[] = {"SHORT", "LONG", "TOP", "BOTTOM", "CENTER"};
+  for (size_t i = 0; i < u_count(fields); i++) {
+    u_set(toast_values, fields[i], u_get(toast, fields[i]));
+  }
+  u_set(toast, "getConstants", constants(toast_values));
+  zx_value permissions = u_get(native_modules, "PermissionsAndroid");
+  u_set(permissions, "checkPermission", async_method("check"));
+  u_set(permissions, "requestPermission", async_method("request"));
+  u_set(permissions, "requestMultiplePermissions", async_method("requestMultiple"));
+  u_set(permissions, "shouldShowRequestPermissionRationale", async_method("rationale"));
+  event_module("AppState", zxv_record("getConstants", zxv_callback(state_constants),
+                                      "getCurrentAppState", zxv_callback(state_read)));
+  event_module("Appearance", appearance);
+  u_set(appearance, "setColorScheme", host_method("setColorScheme"));
+  zx_value a11y =
+      zxv_record("announceForAccessibility", host_method("announceForAccessibility"),
+                 "setAccessibilityFocus", zxv_callback(accessibility_focus));
+  const char *queries[] = {"isReduceMotionEnabled",
+                           "isInvertColorsEnabled",
+                           "isHighTextContrastEnabled",
+                           "isTouchExplorationEnabled",
+                           "isAccessibilityServiceEnabled",
+                           "getRecommendedTimeoutMillis",
+                           "isGrayscaleEnabled"};
+  for (size_t i = 0; i < u_count(queries); i++) {
+    u_set(a11y, queries[i], zxv_bind(android_accessibility, zxv_string(queries[i])));
+  }
+  u_set(native_modules, "AccessibilityInfo", a11y);
+  u_set(native_modules, "PlatformConstants",
+        zxv_record("getConstants", zxv_callback(android_constants), "getAndroidID",
+                   host_method("androidID")));
+  u_set(native_modules, "SourceCode",
+        zxv_record("getConstants", host_method("sourceCode")));
+  u_set(native_modules, "StatusBarManager",
+        zxv_record("getConstants", zxv_callback(android_bar_constants), "setStyle",
+                   zxv_bind(bar_imperative, zxv_string("barStyle")), "setHidden",
+                   zxv_bind(bar_imperative, zxv_string("hidden"))));
+  u_set(native_modules, "DeviceEventManager",
+        zxv_record("invokeDefaultBackPressHandler", host_method("exitApp")));
+  u_set(native_modules, "I18nManager", direction_manager());
+  u_set(native_modules, "IntentAndroid", linking);
+  u_set(native_modules, "SoundManager",
+        zxv_record("playTouchSound", host_method("touchSound")));
+  u_set(native_modules, "ShareModule",
+        zxv_record("getConstants", empty, "share", zxv_callback(android_share)));
+  u_set(native_modules, "Vibration",
+        zxv_record("getConstants", empty, "vibrate", host_method("vibrate"),
+                   "vibrateByPattern", host_method("vibrate"), "cancel",
+                   host_method("cancel")));
+  zx_value dialog =
+      zxv_record("buttonClicked", zxv_string("buttonClicked"), "dismissed",
+                 zxv_string("dismissed"), "buttonPositive", zxv_number(-1),
+                 "buttonNegative", zxv_number(-2), "buttonNeutral", zxv_number(-3));
+  u_set(native_modules, "DialogManagerAndroid",
+        zxv_record("getConstants", constants(dialog), "showAlert",
+                   zxv_callback(native_dialog)));
+  u_set(native_modules, "LogBox",
+        zxv_record("show", zxv_callback(show_log), "hide", zxv_callback(hide_log)));
+  u_set(native_modules, "ExceptionsManager",
+        zxv_record("reportException", zxv_bind(android_error, zxv_string("exception")),
+                   "reportFatalException", zxv_bind(android_error, zxv_string("fatal")),
+                   "reportSoftException", zxv_bind(android_error, zxv_string("soft")),
+                   "dismissRedbox", zxv_callback(log_clear)));
+  u_set(native_modules, "DevLoadingView",
+        zxv_record("showMessage", host_method("loading"), "hide",
+                   host_method("loadingHide")));
+  zx_value dev = zxv_record(
+      "reload", zxv_callback(developer_reload), "reloadWithReason",
+      zxv_callback(developer_reload), "addMenuItem", zxv_callback(android_menu_item),
+      "onFastRefresh", zxv_bind(android_dev_action, zxv_string("fastRefresh")),
+      "setProfilingEnabled", host_method("profiling"));
+  event_module("DevSettings", dev);
+  u_set(native_modules, "DevMenu",
+        zxv_record("show", zxv_callback(developer_menu), "reload",
+                   zxv_callback(developer_reload), "setProfilingEnabled",
+                   host_method("profiling")));
+  zx_value settings = zxv_bind(dev_preference, zxv_string("globalHook"));
+  u_set(
+      native_modules, "ReactDevToolsSettingsManager",
+      zxv_record("getGlobalHookSettings", settings, "setGlobalHookSettings", settings));
+  u_set(native_modules, "ReactDevToolsRuntimeSettingsModule",
+        zxv_record("getReloadAndProfileConfig", zxv_callback(dev_profile),
+                   "setReloadAndProfileConfig",
+                   zxv_bind(dev_preference, zxv_string("profile"))));
+}

@@ -59,10 +59,12 @@ zxv_export("Keyboard", keyboard,
            "undefined; addListener(name: 'keyboardDidShow' | 'keyboardDidHide', "
            "listener: (event: KeyboardEvent) => void): NativeEventSubscription }");
 zx_value appearance =
-    zxv_record("getColorScheme", zxv_callback(color_scheme), "addChangeListener",
+    zxv_record("getColorScheme", zxv_callback(color_scheme), "setColorScheme",
+               host_method("setColorScheme"), "addChangeListener",
                zxv_bind(observe_system, zxv_string("getColorScheme")));
 zxv_export("Appearance", appearance,
-           "{ getColorScheme(): ColorSchemeName; addChangeListener(listener: (event: { "
+           "{ setColorScheme(scheme:ColorSchemeName):void; getColorScheme(): "
+           "ColorSchemeName; addChangeListener(listener: (event: { "
            "colorScheme: ColorSchemeName }) => void): NativeEventSubscription }");
 zxv_export("useColorScheme", zxv_callback(use_color_scheme), "() => ColorSchemeName");
 zx_value accessibility = zxv_record(

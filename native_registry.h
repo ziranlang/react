@@ -2,7 +2,7 @@
  * Each tag owns an independent React tree, including its effect lifetime. */
 static zx_value applications, mounted_apps, make_root, wrap_component, root_context;
 
-static zx_value section_apps, task_providers;
+static zx_value section_apps, task_providers, running_tasks;
 
 static zx_value registered_keys(void) {
   return zxv_keys(applications);
@@ -127,6 +127,10 @@ static zx_value register_task(zx_value key, zx_value provider, zx_value cancel) 
   return zxv_undefined();
 }
 
+static zx_value register_simple_task(zx_value key, zx_value provider) {
+  return register_task(key, provider, zxv_undefined());
+}
+
 static zx_value finish_task(zx_value id, zx_value args) {
   (void)args;
   zx_value support = lookup(zxv_string("HeadlessJsTaskSupport"));
@@ -137,7 +141,7 @@ static zx_value finish_task(zx_value id, zx_value args) {
 }
 
 static zx_value task_failed(zx_value id, zx_value args) {
-  (void)id;
+  finish_task(id, args);
   zx_value reason = u_at(args, 0);
   log_show(zxv_string("error"), reason);
   zxv_throw(reason);
@@ -151,6 +155,7 @@ static zx_value start_task(zx_value id, zx_value key, zx_value data) {
              zxv_concat(zxv_string("No task registered for key "), key));
     return finish_task(id, zxv_undefined());
   }
+  zxv_set(running_tasks, zxv_to_string(id), key);
   zx_value task = zxv_call0(u_get(entry, "provider"));
   zx_value result = zxv_call1(task, data);
   zxv_method2(result, "then", zxv_bind(finish_task, id), zxv_bind(task_failed, id));
@@ -158,7 +163,6 @@ static zx_value start_task(zx_value id, zx_value key, zx_value data) {
 }
 
 static zx_value cancel_task(zx_value id, zx_value key) {
-  (void)id;
   zx_value entry = zxv_get(task_providers, key);
   if (!u_is_object(entry)) {
     zxv_throw(zxv_error(
@@ -168,6 +172,7 @@ static zx_value cancel_task(zx_value id, zx_value key) {
   zx_value provider = u_get(entry, "cancel");
   if (u_is_function(provider)) {
     zxv_call0(zxv_call0(provider));
+    finish_task(id, zxv_undefined());
   }
   return zxv_undefined();
 }
@@ -175,6 +180,7 @@ static zx_value cancel_task(zx_value id, zx_value key) {
 static zx_value app_registry(void) {
   applications = zxv_object();
   section_apps = zxv_object();
+  running_tasks = zxv_object();
   task_providers = zxv_object();
   mounted_apps = zxv_object();
   zx_value api = zxv_object();
@@ -188,7 +194,7 @@ static zx_value app_registry(void) {
   u_set(api, "getSectionKeys", zxv_callback(section_keys));
   u_set(api, "getRegistry", zxv_callback(registry_snapshot));
   u_set(api, "setSurfaceProps", zxv_callback(run_application));
-  u_set(api, "registerHeadlessTask", zxv_callback(register_task));
+  u_set(api, "registerHeadlessTask", zxv_callback(register_simple_task));
   u_set(api, "registerCancellableHeadlessTask", zxv_callback(register_task));
   u_set(api, "startHeadlessTask", zxv_callback(start_task));
   u_set(api, "cancelHeadlessTask", zxv_callback(cancel_task));
