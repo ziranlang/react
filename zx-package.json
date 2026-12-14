@@ -5,15 +5,15 @@
   "description": "React-style function components and hooks for ZX views.",
   "entries": {
     "index": {
-      "source": "index.ts",
+      "source": "index.c",
       "kind": "library"
     },
     "dom": {
-      "source": "dom.ts",
+      "source": "dom.c",
       "kind": "library"
     },
     "client": {
-      "source": "client.ts",
+      "source": "client.c",
       "kind": "library"
     },
     "native": {

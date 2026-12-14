@@ -536,7 +536,188 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_registry.h"
 
 static void zx_module_init(void) {
-  zxv_types("./native.types.d.ts");
+  zxv_type_source(
+      "import type { Element, Resource } from \"ziran\";",
+      "export type StyleProp<T> =\n"
+      "  | T\n"
+      "  | readonly (\n"
+      "      T | false | null | undefined | readonly (T | false | null | undefined)[]\n"
+      "    )[]\n"
+      "  | null\n"
+      "  | undefined\n"
+      "  | false;",
+      "export interface ViewStyle {\n"
+      "  [name: string]: string | number | undefined;\n"
+      "}",
+      "export type TextStyle = ViewStyle;\n"
+      "export type ImageStyle = ViewStyle;",
+      "export interface ViewProps {\n"
+      "  key?: string | number;\n"
+      "  children?: unknown;\n"
+      "  style?: StyleProp<ViewStyle>;\n"
+      "  nativeID?: string;\n"
+      "  testID?: string;\n"
+      "  accessibilityLabel?: string;\n"
+      "  accessibilityRole?: string;\n"
+      "  className?: string;\n"
+      "}",
+      "export interface GestureResponderEvent {\n"
+      "  nativeEvent: { pageX: number; pageY: number; timestamp: number };\n"
+      "}",
+      "export interface PressableProps extends ViewProps {\n"
+      "  disabled?: boolean;\n"
+      "  onPress?: (event: GestureResponderEvent) => void;\n"
+      "  onPressIn?: (event: GestureResponderEvent) => void;\n"
+      "  onPressOut?: (event: GestureResponderEvent) => void;\n"
+      "}",
+      "export interface ButtonProps extends PressableProps {\n"
+      "  title: string;\n"
+      "  color?: string;\n"
+      "}",
+      "export interface TextInputProps extends ViewProps {\n"
+      "  value?: string;\n"
+      "  defaultValue?: string;\n"
+      "  placeholder?: string;\n"
+      "  editable?: boolean;\n"
+      "  secureTextEntry?: boolean;\n"
+      "  multiline?: boolean;\n"
+      "  onChange?: (event: { nativeEvent: { text: string } }) => void;\n"
+      "  onChangeText?: (value: string) => void;\n"
+      "  onSubmitEditing?: (event: { nativeEvent: { text: string } }) => void;\n"
+      "}",
+      "export interface ScrollViewProps extends ViewProps {\n"
+      "  horizontal?: boolean;\n"
+      "  contentContainerStyle?: StyleProp<ViewStyle>;\n"
+      "  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;\n"
+      "}",
+      "export interface NativeSyntheticEvent<T> {\n"
+      "  nativeEvent: T;\n"
+      "}",
+      "export interface NativeScrollEvent {\n"
+      "  contentOffset: { x: number; y: number };\n"
+      "  contentSize: { width: number; height: number };\n"
+      "  layoutMeasurement: { width: number; height: number };\n"
+      "}",
+      "export interface ItemLayout {\n"
+      "  length: number;\n"
+      "  offset: number;\n"
+      "  index: number;\n"
+      "}",
+      "export interface SwitchProps extends ViewProps {\n"
+      "  value?: boolean;\n"
+      "  disabled?: boolean;\n"
+      "  onValueChange?: (value: boolean) => void;\n"
+      "  onChange?: (event: { nativeEvent: { value: boolean } }) => void;\n"
+      "}",
+      "export interface ImageProps extends ViewProps {\n"
+      "  source: Resource | { uri: string };\n"
+      "}",
+      "export interface ImageBackgroundProps extends ImageProps {\n"
+      "  imageStyle?: StyleProp<ImageStyle>;\n"
+      "}",
+      "export interface DeviceEventEmitterStatic {\n"
+      "  addListener: (\n"
+      "    type: string,\n"
+      "    listener: (...args: any[]) => void\n"
+      "  ) => { remove: () => void };\n"
+      "  emit: (type: string, ...args: any[]) => void;\n"
+      "  listenerCount: (type: string) => number;\n"
+      "  removeAllListeners: (type?: string | null) => void;\n"
+      "}",
+      "export interface ListProps<T> extends ScrollViewProps {\n"
+      "  keyExtractor?: (item: T, index: number) => string;\n"
+      "  renderItem: (info: { item: T; index: number }) => Element | null;\n"
+      "  ListEmptyComponent?: () => Element;\n"
+      "  initialNumToRender?: number;\n"
+      "}",
+      "export interface FlatListProps<T> extends ListProps<T> {\n"
+      "  data: readonly T[];\n"
+      "  getItemLayout?: (data: readonly T[], index: number) => ItemLayout;\n"
+      "}",
+      "export interface VirtualizedListProps<T> extends ListProps<T> {\n"
+      "  data: any;\n"
+      "  getItemLayout?: (data: any, index: number) => ItemLayout;\n"
+      "  getItem: (data: any, index: number) => T;\n"
+      "  getItemCount: (data: any) => number;\n"
+      "}",
+      "export interface StyleSheetStatic {\n"
+      "  readonly hairlineWidth: number;\n"
+      "  create: <T extends Record<string, ViewStyle>>(styles: T) => T;\n"
+      "  flatten: (\n"
+      "    styles: ViewStyle | readonly unknown[] | null | false | undefined\n"
+      "  ) => ViewStyle | undefined;\n"
+      "  compose: (a: StyleProp<ViewStyle>, b: StyleProp<ViewStyle>) => "
+      "StyleProp<ViewStyle>;\n"
+      "  absoluteFill: ViewStyle;\n"
+      "  absoluteFillObject: ViewStyle;\n"
+      "}",
+      "export interface PlatformStatic {\n"
+      "  OS: string;\n"
+      "  Version: number | string;\n"
+      "  select: <T>(values: Record<string, T>) => T | undefined;\n"
+      "}",
+      "export interface ScaledSize {\n"
+      "  width: number;\n"
+      "  height: number;\n"
+      "  scale: number;\n"
+      "  fontScale: number;\n"
+      "}",
+      "export interface NativeModuleRegistry {\n"
+      "  get: <T>(name: string) => T | null;\n"
+      "  getEnforcing: <T>(name: string) => T;\n"
+      "}",
+      "export type ComponentProvider = () => (props: any) => Element | null;",
+      "export interface AppParameters {\n"
+      "  rootTag: number;\n"
+      "  initialProps?: Record<string, unknown>;\n"
+      "}",
+      "export interface Runnable {\n"
+      "  run: (parameters: AppParameters) => void;\n"
+      "  component?: ComponentProvider;\n"
+      "}",
+      "export interface AppConfig {\n"
+      "  appKey: string;\n"
+      "  component?: ComponentProvider;\n"
+      "  run?: (parameters: AppParameters) => void;\n"
+      "  section?: boolean;\n"
+      "}",
+      "export interface AppRegistryStatic {\n"
+      "  registerComponent: (\n"
+      "    key: string,\n"
+      "    provider: ComponentProvider,\n"
+      "    section?: boolean\n"
+      "  ) => string;\n"
+      "  registerSection: (key: string, provider: ComponentProvider) => string;\n"
+      "  registerRunnable: (key: string, run: (parameters: AppParameters) => void) => "
+      "string;\n"
+      "  registerConfig: (items: AppConfig[]) => void;\n"
+      "  getAppKeys: () => string[];\n"
+      "  getRunnable: (key: string) => Runnable | undefined;\n"
+      "  getSectionKeys: () => string[];\n"
+      "  getSections: () => Record<string, Runnable>;\n"
+      "  runApplication: (key: string, parameters: AppParameters) => void;\n"
+      "  unmountApplicationComponentAtRootTag: (tag: number) => void;\n"
+      "}",
+      "export type EasingFunction = (time: number) => number;",
+      "export interface EasingStatic {\n"
+      "  step0: EasingFunction;\n"
+      "  step1: EasingFunction;\n"
+      "  linear: EasingFunction;\n"
+      "  ease: EasingFunction;\n"
+      "  quad: EasingFunction;\n"
+      "  cubic: EasingFunction;\n"
+      "  sin: EasingFunction;\n"
+      "  circle: EasingFunction;\n"
+      "  exp: EasingFunction;\n"
+      "  bounce: EasingFunction;\n"
+      "  poly: (power: number) => EasingFunction;\n"
+      "  back: (amount?: number) => EasingFunction;\n"
+      "  elastic: (bounciness?: number) => EasingFunction;\n"
+      "  bezier: (x1: number, y1: number, x2: number, y2: number) => EasingFunction;\n"
+      "  in: (fn: EasingFunction) => EasingFunction;\n"
+      "  out: (fn: EasingFunction) => EasingFunction;\n"
+      "  inOut: (fn: EasingFunction) => EasingFunction;\n"
+      "}");
   make_root = zxv_import("./react.c", "react_native_root");
   wrap_component = zxv_import("./react.c", "react_component");
   state_hook = zxv_import("./react.c", "react_state");

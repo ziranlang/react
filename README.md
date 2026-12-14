@@ -1,7 +1,10 @@
 # React-style components for ZX
 
-The C99 renderer compiles to portable ZX. Its entry points share hook
-state and work with the browser and native ZX DOM providers.
+React, React DOM, the DOM client and React Native use C99 entries compiled to
+portable ZX. They share the renderer and hook state in `react.c`. Public names
+come from `zxv_export`. The C entries supply type metadata with `zxv_type_source`.
+Run `npm run bindings -- modules/react` in the SDK to
+regenerate the editor interfaces after changing a signature.
 
 ## React Native views
 

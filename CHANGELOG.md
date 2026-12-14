@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expose React, React DOM and the DOM client directly from C99, preserving named and default imports.
+- Generate all four editor interfaces from the C entries.
 - Skip React effect traversal in subtrees with no work in the current phase.
 - Add VirtualizedList, ImageBackground, Easing, device event subscriptions and
   density-aware hairlines to the portable React Native entry.
