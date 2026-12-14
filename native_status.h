@@ -1,0 +1,151 @@
+static zx_value bar_stack, bar_defaults;
+
+static void bar_apply(void) {
+  zx_value merged = zxv_object();
+  merge(merged, bar_defaults);
+  for (size_t i = 0; i < u_length(bar_stack); i++) {
+    merge(merged, u_at(bar_stack, i));
+  }
+  host_sync(zxv_string("statusBar"), zxv_list(merged));
+}
+
+static zx_value bar_push(zx_value props) {
+  zx_value entry = zxv_object();
+  merge(entry, props);
+  u_push(bar_stack, entry);
+  bar_apply();
+  return entry;
+}
+
+static zx_value bar_pop(zx_value entry) {
+  zx_value keep = zxv_array();
+  for (size_t i = 0; i < u_length(bar_stack); i++) {
+    if (!zxv_equal(entry, u_at(bar_stack, i))) {
+      u_push(keep, u_at(bar_stack, i));
+    }
+  }
+  bar_stack = keep;
+  bar_apply();
+  return zxv_undefined();
+}
+
+static zx_value bar_replace(zx_value entry, zx_value props) {
+  zx_value next = zxv_object();
+  merge(next, props);
+  for (size_t i = 0; i < u_length(bar_stack); i++) {
+    if (zxv_equal(entry, u_at(bar_stack, i))) {
+      zxv_set(bar_stack, zxv_number(i), next);
+      bar_apply();
+      break;
+    }
+  }
+  return next;
+}
+
+static zx_value bar_imperative(zx_value key, zx_value args) {
+  zxv_set(bar_defaults, key, u_at(args, 0));
+  bar_apply();
+  return zxv_undefined();
+}
+
+static zx_value bar_remove(zx_value slot, zx_value args) {
+  (void)args;
+  return bar_pop(u_get(slot, "current"));
+}
+
+static zx_value bar_mount(zx_value slot, zx_value args) {
+  (void)args;
+  return zxv_bind(bar_remove, slot);
+}
+
+static zx_value bar_update(zx_value binding, zx_value args) {
+  (void)args;
+  zx_value slot = u_get(binding, "slot"), entry = u_get(slot, "current"),
+           props = u_get(binding, "props");
+  u_set(slot, "current",
+        u_is_object(entry) ? bar_replace(entry, props) : bar_push(props));
+  return zxv_undefined();
+}
+
+static zx_value bar_component(zx_value props) {
+  zx_value slot = zxv_call1(gesture_ref, zxv_null());
+  zxv_call2(system_effect, zxv_bind(bar_mount, slot), zxv_array());
+  zxv_call2(system_effect,
+            zxv_bind(bar_update, zxv_record("slot", slot, "props", props)),
+            zxv_list(u_get(props, "hidden"), u_get(props, "barStyle")));
+  return zxv_null();
+}
+
+static zx_value status_bar(void) {
+  bar_stack = zxv_array();
+  bar_defaults =
+      zxv_record("hidden", zxv_boolean(0), "barStyle", zxv_string("default"));
+  zx_value api = zxv_call1(wrap_component, zxv_callback(bar_component));
+  u_set(api, "pushStackEntry", zxv_callback(bar_push));
+  u_set(api, "popStackEntry", zxv_callback(bar_pop));
+  u_set(api, "replaceStackEntry", zxv_callback(bar_replace));
+  u_set(api, "setHidden", zxv_bind(bar_imperative, zxv_string("hidden")));
+  u_set(api, "setBarStyle", zxv_bind(bar_imperative, zxv_string("barStyle")));
+  if (zxv_truth(android_host)) {
+    zxv_define_property(api, zxv_string("currentHeight"),
+                        zxv_record("get", host_method("barHeight")));
+  }
+  return api;
+}
+
+static zx_value trace_serial;
+
+static int trace_active(void) {
+  return zxv_truth(android_host) &&
+         zxv_truth(host_sync(zxv_string("traceEnabled"), zxv_array()));
+}
+
+static zx_value trace_enabled(void) {
+  return zxv_boolean(trace_active());
+}
+
+static zx_value trace_call(zx_value name, zx_value callback) {
+  if (!trace_active()) {
+    return zxv_call0(callback);
+  }
+  host_sync(zxv_string("beginEvent"), zxv_list(u_eval(name)));
+  zx_value outcome = zxv_protect(callback);
+  host_sync(zxv_string("endEvent"), zxv_array());
+  if (!zxv_truth(u_at(outcome, 0))) {
+    zxv_throw(u_at(outcome, 1));
+  }
+  return u_at(outcome, 1);
+}
+
+static zx_value trace_event(zx_value op, zx_value args) {
+  zx_value result = zxv_undefined();
+  if (u_is(op, "beginAsyncEvent")) {
+    result = trace_serial;
+    trace_serial = zxv_number(u_value_number(trace_serial) + 1);
+  }
+  if (trace_active()) {
+    zx_value payload = zxv_array();
+    if (!u_is(op, "endEvent")) {
+      u_push(payload, u_eval(u_at(args, 0)));
+    }
+    if (u_is(op, "beginAsyncEvent")) {
+      u_push(payload, result);
+    } else if (u_is(op, "endAsyncEvent") || u_is(op, "counterEvent")) {
+      u_push(payload, u_at(args, 1));
+    }
+    host_sync(op, payload);
+  }
+  return result;
+}
+
+static zx_value systrace(void) {
+  trace_serial = zxv_number(0);
+  zx_value api = zxv_record("isEnabled", zxv_callback(trace_enabled), "trace",
+                            zxv_callback(trace_call));
+  const char *methods[] = {"beginEvent", "endEvent", "beginAsyncEvent", "endAsyncEvent",
+                           "counterEvent"};
+  for (size_t i = 0; i < u_count(methods); i++) {
+    u_set(api, methods[i], zxv_bind(trace_event, zxv_string(methods[i])));
+  }
+  return api;
+}

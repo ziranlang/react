@@ -22,6 +22,7 @@
     }
   },
   "dependencies": {
+    "ziran/scroll": "f0b42413dc5a357be337603d7fabbabf8095dcd3",
     "ziran/ui": "latest"
   },
   "assets": [

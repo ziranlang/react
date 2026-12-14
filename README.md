@@ -23,6 +23,19 @@ are supported. There is no separate Android animation thread. `PanResponder`
 uses a single pointer. `usePressability` supports press, release, long press
 and cancellation. Export counts alone do not establish behavioral parity.
 
+`Modal` uses the ZX dialog stack. On Android, Back first dismisses a dialog
+through `onRequestClose`, then goes to `BackHandler` listeners in reverse
+registration order when no dialog is open. `StatusBar` tracks mounted entries.
+`TouchableNativeFeedback` uses an Android ripple overlay. A vertical
+`ScrollView` with a `RefreshControl` accepts a downward pull beginning at the
+top. The caller owns `refreshing`. Debuggable Android apps can register
+`DevSettings.addMenuItem` callbacks and call `DevMenu.show()` or reload.
+
+Refs on registered host components receive a numeric tag for `findNodeHandle`
+and `UIManager`. Measurement uses logical ZX bounds. The component registry
+and code-generated commands resolve registered host views and their methods.
+They do not load arbitrary third-party native view managers.
+
 Map `"react-native" = "ziran/react/native"` in `[imports]` alongside `react`.
 The C99 entry renders View, Text, Pressable, Button, TextInput, Switch, Image,
 ImageBackground, ScrollView, FlatList and VirtualizedList through the ZX view host. StyleSheet supports density-aware `hairlineWidth`, object

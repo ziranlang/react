@@ -1,0 +1,248 @@
+/* Android Back reaches the focused ZX path as Escape after built-in dialogs
+ * have been offered dismissal. Process a bubbling packet only once. */
+static zx_value back_listeners, last_back;
+
+static zx_value back_key(zx_value event) {
+  if (!u_is(u_get(event, "key"), "Escape") || zxv_equal(last_back, event)) {
+    return zxv_boolean(0);
+  }
+  last_back = event;
+  zx_value listeners = back_listeners;
+  for (size_t i = u_length(listeners); i > 0; i--) {
+    if (zxv_truth(zxv_call0(u_at(listeners, i - 1)))) {
+      return zxv_boolean(1);
+    }
+  }
+  return zxv_boolean(0);
+}
+
+static zx_value remove_back(zx_value fn, zx_value args) {
+  (void)args;
+  zx_value keep = zxv_array();
+  for (size_t i = 0; i < u_length(back_listeners); i++) {
+    if (!zxv_equal(fn, u_at(back_listeners, i))) {
+      u_push(keep, u_at(back_listeners, i));
+    }
+  }
+  back_listeners = keep;
+  return zxv_undefined();
+}
+
+static zx_value add_back(zx_value name, zx_value listener) {
+  if (!u_is(name, "hardwareBackPress") || !u_is_function(listener)) {
+    zxv_throw(zxv_error(zxv_string("Expected a hardwareBackPress listener")));
+  }
+  if (u_value_number(zxv_method1(back_listeners, "indexOf", listener)) < 0) {
+    u_push(back_listeners, listener);
+  }
+  return zxv_record("remove", zxv_bind(remove_back, listener));
+}
+
+static zx_value modal_show(zx_value props, zx_value ignored) {
+  (void)ignored;
+  zx_value fn = u_get(props, "onShow");
+  if (u_is_function(fn) && !zxv_equal(u_get(props, "visible"), zxv_boolean(0))) {
+    zxv_call0(fn);
+  }
+  return zxv_undefined();
+}
+
+static zx_value modal(zx_value props) {
+  int open = !zxv_equal(u_get(props, "visible"), zxv_boolean(0));
+  zxv_call2(system_effect, zxv_bind(modal_show, props), zxv_list(zxv_boolean(open)));
+  if (!open) {
+    return zxv_null();
+  }
+  zx_value attrs = attributes(props, 1), screen = window_size();
+  zx_value style =
+      zxv_record("width", u_get(screen, "width"), "height", u_get(screen, "height"),
+                 "padding", zxv_number(0), "margin", zxv_number(0), "borderWidth",
+                 zxv_number(0), "backgroundColor",
+                 zxv_truth(u_get(props, "transparent")) ? zxv_string("transparent")
+                                                        : zxv_string("white"));
+  u_set(attrs, "style", zxv_concat(u_get(attrs, "style"), style_text(style)));
+  u_set(attrs, "width", u_get(screen, "width"));
+  u_set(attrs, "open", zxv_boolean(1));
+  u_set(attrs, "aria-modal", zxv_boolean(1));
+  u_set(attrs, "onCancel", u_get(props, "onRequestClose"));
+  return u_element(zxv_string("dialog"), attrs, content(props));
+}
+
+static zx_value safe_area(zx_value props) {
+  if (!zxv_truth(android_host)) {
+    return native_view(props);
+  }
+  zx_value inset = host_sync(zxv_string("safeArea"), zxv_array()), input = zxv_object(),
+           style = zxv_object();
+  merge(input, props);
+  merge(style, u_read(props, "style"));
+  const char *sides[] = {"paddingTop", "paddingBottom", "paddingLeft", "paddingRight"};
+  for (size_t i = 0; i < 4; i++) {
+    double n = u_num(inset, sides[i]);
+    if (n > 0) {
+      u_number(
+          style, sides[i],
+          n + anim_num(style, sides[i],
+                       anim_num(style, i < 2 ? "paddingVertical" : "paddingHorizontal",
+                                anim_num(style, "padding", 0))));
+    }
+  }
+  u_set(input, "style", style);
+  return native_view(input);
+}
+
+static zx_value keyboard_changed(zx_value setter, zx_value args) {
+  return zxv_call1(setter, u_get(u_at(args, 0), "endCoordinates"));
+}
+
+static zx_value keyboard_unwatch(zx_value subscriptions, zx_value args) {
+  (void)args;
+  for (size_t i = 0; i < u_length(subscriptions); i++) {
+    zxv_call0(u_get(u_at(subscriptions, i), "remove"));
+  }
+  return zxv_undefined();
+}
+
+static zx_value keyboard_watch(zx_value setter, zx_value args) {
+  (void)args;
+  if (!u_is_function(setter)) {
+    return zxv_undefined();
+  }
+  zx_value fn = zxv_bind(keyboard_changed, setter), op = zxv_string("keyboard");
+  zx_value show = observe_system(op, zxv_list(zxv_string("keyboardDidShow"), fn));
+  zx_value hide = observe_system(op, zxv_list(zxv_string("keyboardDidHide"), fn));
+  return zxv_bind(keyboard_unwatch, zxv_list(show, hide));
+}
+
+static zx_value avoiding_view(zx_value props) {
+  int enabled =
+      zxv_truth(android_host) && !zxv_equal(u_get(props, "enabled"), zxv_boolean(0));
+  zx_value state =
+      zxv_call1(state_hook, enabled ? zxv_callback(keyboard_metrics) : zxv_undefined());
+  zxv_call2(system_effect,
+            zxv_bind(keyboard_watch, enabled ? u_at(state, 1) : zxv_undefined()),
+            zxv_list(zxv_boolean(enabled)));
+  zx_value keyboard = u_at(state, 0), behavior = u_get(props, "behavior");
+  if (!enabled || !u_is_object(keyboard) || u_num(keyboard, "height") <= 0 ||
+      !zxv_is_string(behavior)) {
+    return native_view(props);
+  }
+  double overlap =
+      u_max(0, u_num(window_size(), "height") - u_num(keyboard, "screenY") +
+                   u_num(props, "keyboardVerticalOffset"));
+  zx_value input = zxv_object(), style = zxv_object();
+  merge(input, props);
+  merge(style, u_read(props, "style"));
+  if (u_is(behavior, "position")) {
+    zx_value inner = zxv_record("style",
+                                zxv_list(u_get(props, "contentContainerStyle"),
+                                         zxv_record("position", zxv_string("relative"),
+                                                    "bottom", zxv_number(overlap))),
+                                "children", content(props));
+    u_set(input, "children", u_children(view(inner)));
+  } else if (u_is(behavior, "height")) {
+    u_number(
+        style, "height",
+        u_max(0, anim_num(style, "height", u_num(window_size(), "height")) - overlap));
+    u_number(style, "flex", 0);
+  } else {
+    u_number(style, "paddingBottom", anim_num(style, "paddingBottom", 0) + overlap);
+  }
+  u_set(input, "style", style);
+  return native_view(input);
+}
+
+static zx_value progress_frame(zx_value state, zx_value args) {
+  (void)args;
+  zx_value set = u_get(state, "set");
+  if (u_is_function(set)) {
+    double time = zxv_now() / 1000;
+    zxv_call1(set, zxv_number(time - floor(time)));
+    zxv_method1(zxv_delay(zxv_number(50)), "then", zxv_bind(progress_frame, state));
+  }
+  return zxv_undefined();
+}
+
+static zx_value progress_cancel(zx_value state, zx_value args) {
+  (void)args;
+  u_set(state, "set", zxv_undefined());
+  return zxv_undefined();
+}
+
+static zx_value progress_start(zx_value set, zx_value args) {
+  (void)args;
+  if (!u_is_function(set)) {
+    return zxv_undefined();
+  }
+  zx_value state = zxv_record("set", set);
+  zxv_method1(zxv_delay(zxv_number(50)), "then", zxv_bind(progress_frame, state));
+  return zxv_bind(progress_cancel, state);
+}
+
+static zx_value progress_indicator(zx_value props) {
+  int active = !zxv_equal(u_get(props, "animating"), zxv_boolean(0));
+  int spinning = active && !zxv_equal(u_get(props, "indeterminate"), zxv_boolean(0));
+  zx_value state = zxv_call1(state_hook, zxv_number(0));
+  zxv_call2(system_effect,
+            zxv_bind(progress_start, spinning ? u_at(state, 1) : zxv_undefined()),
+            zxv_list(zxv_boolean(spinning)));
+  zx_value color = u_get(props, "color"), size = u_get(props, "size"),
+           kind = u_get(props, "styleAttr");
+  if (!zxv_is_string(color)) {
+    color = zxv_string("#1976d2");
+  }
+  double d = zxv_is_number(size) ? u_value_number(size)
+                                 : (u_is(size, "large") || u_is(kind, "Large") ||
+                                            u_is(kind, "LargeInverse")
+                                        ? 48
+                                        : 24);
+  int line = u_is(kind, "Horizontal");
+  double phase = u_at_number(state, 0),
+         value = u_min(1, u_max(0, u_num(props, "progress")));
+  zx_value style = zxv_record("height", zxv_number(line ? 4 : d), "width",
+                              line ? zxv_string("100%") : zxv_number(d), "overflow",
+                              zxv_string("hidden"));
+  merge(style, u_read(props, "style"));
+  zx_value attrs =
+      attributes(zxv_record("style", style, "testID", u_get(props, "testID"),
+                            "accessibilityLabel", u_get(props, "accessibilityLabel")),
+                 1);
+  u_set(attrs, "role", zxv_string("progressbar"));
+  if (!spinning) {
+    u_number(attrs, "aria-valuenow", value * 100);
+    u_number(attrs, "aria-valuemin", 0);
+    u_number(attrs, "aria-valuemax", 100);
+  }
+  zx_value children = zxv_array();
+  if (active && line) {
+    u_set(attrs, "style",
+          u_suffix(u_get(attrs, "style"), "background-color:rgba(128,128,128,0.22);"));
+    zx_value bar =
+        zxv_record("backgroundColor", color, "height", zxv_string("100%"), "width",
+                   u_suffix(zxv_number(spinning ? 32 : value * 100), "%"), "marginLeft",
+                   u_suffix(zxv_number(spinning ? phase * 132 - 32 : 0), "%"));
+    u_push(children, view(zxv_record("style", bar)));
+  } else if (active) {
+    /* Build the arc explicitly. The Android vector backend draws circle
+     * outlines continuously even when stroke-dasharray is present. */
+    double sweep = spinning ? 0.68 : value;
+    zx_value path = zxv_string("");
+    for (int i = 0; i <= 24; i++) {
+      double angle = (phase + sweep * i / 24 - 0.25) * 6.283185307179586;
+      path = u_suffix(path, i == 0 ? "M" : "L");
+      path = zxv_concat(path,
+                        zxv_to_string(zxv_number(floor(20 + 17 * cos(angle) + 0.5))));
+      path = zxv_concat(u_suffix(path, " "),
+                        zxv_to_string(zxv_number(floor(20 + 17 * sin(angle) + 0.5))));
+    }
+    zx_value ring = zxv_record("d", path, "stroke", color, "fill", zxv_string("none"),
+                               "stroke-width", zxv_number(4), "stroke-linecap",
+                               zxv_string("round"));
+    zx_value svg = zxv_record("width", zxv_number(d), "height", zxv_number(d),
+                              "viewBox", zxv_string("0 0 40 40"));
+    u_push(children,
+           u_element(zxv_string("svg"), svg,
+                     u_children(u_element(zxv_string("path"), ring, zxv_array()))));
+  }
+  return u_element(zxv_string("div"), attrs, children);
+}

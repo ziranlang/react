@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add native view refs, measurement, registry lookups and commands, dialogs, Back handling, progress controls, status bar, keyboard avoidance and Android developer menus.
+- Route captured Android presses through pressability, draw native ripple feedback and preserve scrolling during pull-to-refresh.
+
 - Route Android dialogs, permissions, application events, accessibility, appearance, keyboard, sharing, links, clipboard, vibration and toasts through the React host.
 - Add animated values, timing and spring transitions, numeric interpolation, platform colors, pressability and single-pointer pan gestures. Use the renderer’s millisecond timestamps and logical pointer coordinates.
 

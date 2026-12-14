@@ -2,6 +2,49 @@
 export type AppStateStatus =
   "active" | "background" | "inactive" | "unknown" | "extension";
 
+export type StatusBarStyle = "default" | "dark-content" | "light-content";
+
+export interface StatusBarProps {
+  hidden?: boolean;
+  barStyle?: StatusBarStyle;
+  animated?: boolean;
+}
+
+export interface ModalProps extends ViewProps {
+  visible?: boolean;
+  transparent?: boolean;
+  onShow?: () => void;
+  onRequestClose?: () => void;
+}
+
+export interface KeyboardAvoidingViewProps extends ViewProps {
+  enabled?: boolean;
+  behavior?: "height" | "position" | "padding";
+  keyboardVerticalOffset?: number;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+}
+
+export interface ActivityIndicatorProps extends ViewProps {
+  animating?: boolean;
+  size?: "small" | "large" | number;
+  color?: string;
+}
+
+export interface ProgressBarAndroidProps extends ViewProps {
+  animating?: boolean;
+  color?: string;
+  indeterminate?: boolean;
+  progress?: number;
+  styleAttr?:
+    | "Normal"
+    | "Small"
+    | "Large"
+    | "Inverse"
+    | "SmallInverse"
+    | "LargeInverse"
+    | "Horizontal";
+}
+
 export type PermissionStatus = "granted" | "denied" | "never_ask_again";
 
 export type Permission = string;
@@ -281,10 +324,60 @@ export interface PressabilityConfig extends PressableProps {
   cancelable?: boolean;
 }
 
+export type MeasureOnSuccessCallback = (
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  pageX: number,
+  pageY: number
+) => void;
+
+export type MeasureInWindowOnSuccessCallback = (
+  x: number,
+  y: number,
+  width: number,
+  height: number
+) => void;
+
+export interface NativeMethods {
+  focus(): void;
+  blur(): void;
+  measure(callback: MeasureOnSuccessCallback): void;
+  measureInWindow(callback: MeasureInWindowOnSuccessCallback): void;
+}
+
+export type HostComponent<P> = (props: P) => Element;
+
+export interface ViewManagerConfig {
+  uiViewClassName: string;
+  Commands: Record<string, number | string>;
+  validAttributes?: Record<string, unknown>;
+}
+
+export interface UIManagerStatic {
+  measure(tag: number, callback: MeasureOnSuccessCallback): void;
+  measureInWindow(tag: number, callback: MeasureInWindowOnSuccessCallback): void;
+  measureLayout(
+    tag: number,
+    relativeTo: number,
+    onFail: () => void,
+    onSuccess: MeasureInWindowOnSuccessCallback
+  ): void;
+  getViewManagerConfig(name: string): ViewManagerConfig | null;
+  hasViewManagerConfig(name: string): boolean;
+  dispatchViewManagerCommand(
+    target: unknown,
+    command: string | number,
+    args: readonly unknown[]
+  ): void;
+}
+
 export interface ViewProps extends GestureResponderHandlers {
   key?: string | number;
   children?: unknown;
   style?: StyleProp<ViewStyle>;
+  ref?: { current: NativeMethods | null } | ((instance: NativeMethods | null) => void);
   nativeID?: string;
   testID?: string;
   accessibilityLabel?: string;
@@ -299,6 +392,8 @@ export interface GestureResponderEvent {
 export interface PressableProps extends ViewProps {
   disabled?: boolean;
   onPress?: (event: GestureResponderEvent) => void;
+  onLongPress?: (event: GestureResponderEvent) => void;
+  delayLongPress?: number;
   onPressIn?: (event: GestureResponderEvent) => void;
   onPressOut?: (event: GestureResponderEvent) => void;
 }
@@ -327,7 +422,28 @@ export interface TextInputProps extends ViewProps {
   onSubmitEditing?: (event: { nativeEvent: { text: string } }) => void;
 }
 
+export interface RippleBackground {
+  type: "RippleAndroid" | "ThemeAttrAndroid";
+  borderless: boolean;
+  color?: string;
+  rippleRadius?: number;
+}
+
+export interface TouchableNativeFeedbackProps extends PressableProps {
+  background?: RippleBackground;
+}
+
+export interface RefreshControlProps extends ViewProps {
+  refreshing: boolean;
+  onRefresh?: () => void;
+  colors?: readonly string[];
+  enabled?: boolean;
+  tintColor?: string;
+  size?: "default" | "large";
+}
+
 export interface ScrollViewProps extends ViewProps {
+  refreshControl?: Element;
   horizontal?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -523,6 +639,31 @@ export declare const usePressability: {
   (config: null): null;
   (config: PressabilityConfig | null): GestureResponderHandlers | null;
 };
+export declare const findNodeHandle: (component: unknown) => number | null;
+export declare const requireNativeComponent: <P = ViewProps>(
+  name: string
+) => HostComponent<P>;
+export declare const codegenNativeComponent: <P = ViewProps>(
+  name: string,
+  options?: { paperComponentName?: string; interfaceOnly?: boolean }
+) => HostComponent<P>;
+export declare const codegenNativeCommands: <T>(options: {
+  supportedCommands: readonly (keyof T)[];
+}) => T;
+export declare const NativeComponentRegistry: {
+  get<P = ViewProps>(name: string, provider: () => object): HostComponent<P>;
+  unstable_hasStaticViewConfig(name: string): boolean;
+};
+export declare const UIManager: UIManagerStatic;
+export declare const registerCallableModule: (
+  name: string,
+  factory: () => object
+) => void;
+export declare const callRegisteredModule: (
+  name: string,
+  method: string,
+  args: readonly unknown[]
+) => unknown;
 export declare const View: (props: ViewProps) => Element;
 export declare const Text: (props: PressableProps) => Element;
 export declare const TouchableOpacity: (props: TouchableProps) => Element;
@@ -537,6 +678,14 @@ export declare const AssetRegistry: {
   getAssetByID: (id: number) => any;
 };
 export declare const Image: (props: ImageProps) => Element;
+export declare const RefreshControl: (props: RefreshControlProps) => Element;
+export declare const TouchableNativeFeedback: {
+  (props: TouchableNativeFeedbackProps): Element;
+  Ripple(color: string, borderless: boolean, rippleRadius?: number): RippleBackground;
+  SelectableBackground(rippleRadius?: number): RippleBackground;
+  SelectableBackgroundBorderless(rippleRadius?: number): RippleBackground;
+  canUseNativeForeground(): boolean;
+};
 export declare const ScrollView: (props: ScrollViewProps) => Element;
 export declare const FlatList: <T>(props: FlatListProps<T>) => Element;
 export declare const VirtualizedList: (props: VirtualizedListProps<any>) => Element;
@@ -553,6 +702,43 @@ export declare const DeviceEventEmitter: DeviceEventEmitterStatic;
 export declare const NativeAppEventEmitter: DeviceEventEmitterStatic;
 export declare const StyleSheet: StyleSheetStatic;
 export declare const Platform: PlatformStatic;
+export declare const DevSettings: {
+  reload(reason?: string): void;
+  addMenuItem(title: string, handler: () => unknown): void;
+};
+export declare const DevMenu: { show(): void };
+export declare const StatusBar: {
+  (props: StatusBarProps): Element | null;
+  currentHeight?: number;
+  setHidden(hidden: boolean, animation?: "fade" | "slide" | "none"): void;
+  setBarStyle(style: StatusBarStyle, animated?: boolean): void;
+  pushStackEntry(props: StatusBarProps): StatusBarProps;
+  popStackEntry(entry: StatusBarProps): void;
+  replaceStackEntry(entry: StatusBarProps, props: StatusBarProps): StatusBarProps;
+};
+export declare const Systrace: {
+  isEnabled(): boolean;
+  trace<T>(name: string | (() => string), fn: () => T): T;
+  beginEvent(name: string | (() => string), args?: object): void;
+  endEvent(): void;
+  beginAsyncEvent(name: string | (() => string)): number;
+  endAsyncEvent(name: string | (() => string), cookie: number): void;
+  counterEvent(name: string | (() => string), value: number): void;
+};
+export declare const BackHandler: {
+  addEventListener(
+    name: "hardwareBackPress",
+    handler: () => boolean | null | undefined
+  ): NativeEventSubscription;
+  exitApp(): void;
+};
+export declare const Modal: (props: ModalProps) => Element | null;
+export declare const SafeAreaView: (props: ViewProps) => Element;
+export declare const KeyboardAvoidingView: (
+  props: KeyboardAvoidingViewProps
+) => Element;
+export declare const ActivityIndicator: (props: ActivityIndicatorProps) => Element;
+export declare const ProgressBarAndroid: (props: ProgressBarAndroidProps) => Element;
 export declare const PermissionsAndroid: {
   PERMISSIONS: Record<string, Permission>;
   RESULTS: { GRANTED: "granted"; DENIED: "denied"; NEVER_ASK_AGAIN: "never_ask_again" };

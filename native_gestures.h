@@ -243,3 +243,47 @@ static zx_value use_pressability(zx_value config) {
   }
   return u_get(owner, "handlers");
 }
+
+/* Captured Android touches receive release/cancel instead of a separate click.
+ * Reuse pressability for those packets. Keep onClick for keyboard activation. */
+static zx_value captured_packet(zx_value binding, zx_value args) {
+  zx_value state = u_get(binding, "state"), event = u_at(args, 0),
+           phase = u_get(binding, "phase"), handlers = u_get(state, "handlers");
+  int start = u_is(phase, "down"), move = u_is(phase, "move");
+  if (start) {
+    u_set(state, "start", event);
+  }
+  zx_value origin = u_get(state, "start");
+  if (!u_is_object(origin)) {
+    return zxv_boolean(0);
+  }
+  int cancel = u_is(phase, "cancel") ||
+               fabs(u_num(event, "clientY") - u_num(origin, "clientY")) > 8 ||
+               fabs(u_num(event, "clientX") - u_num(origin, "clientX")) > 8;
+  if (cancel || (!start && !move)) {
+    u_set(state, "start", zxv_undefined());
+  }
+  return call_responder(handlers,
+                        cancel  ? "onResponderTerminate"
+                        : start ? "onResponderGrant"
+                        : move  ? "onResponderMove"
+                                : "onResponderRelease",
+                        responder_event(event, cancel || (!start && !move)));
+}
+
+static void capture_press(zx_value attrs, zx_value config) {
+  zx_value state = zxv_call1(gesture_ref, zxv_null());
+  int disabled = zxv_truth(u_get(config, "disabled"));
+  u_set(state, "handlers", use_pressability(disabled ? zxv_null() : config));
+  if (disabled || !zxv_truth(android_host)) {
+    return;
+  }
+  const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
+                         "onPointerCancel"};
+  const char *phases[] = {"down", "move", "up", "cancel"};
+  for (size_t i = 0; i < u_count(names); i++) {
+    u_set(attrs, names[i],
+          zxv_bind(captured_packet,
+                   zxv_record("state", state, "phase", zxv_string(phases[i]))));
+  }
+}

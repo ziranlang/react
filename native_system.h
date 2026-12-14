@@ -330,3 +330,44 @@ static zx_value direction_manager(void) {
                       zxv_record("get", host_method("doLeftAndRightSwapInRTL")));
   return api;
 }
+
+/* A menu owns a snapshot of its callbacks until the native dialog resolves.
+ * Re-registering a title replaces its handler for subsequent menus. */
+static zx_value developer_items;
+
+static zx_value developer_item(zx_value title, zx_value handler) {
+  if (zxv_truth(android_host) && zxv_truth(u_get(system_info(), "debuggable"))) {
+    zxv_set(developer_items, title, handler);
+  }
+  return zxv_undefined();
+}
+
+static zx_value developer_reload(zx_value reason) {
+  if (zxv_truth(android_host) && zxv_truth(u_get(system_info(), "debuggable"))) {
+    host_sync(zxv_string("reload"), zxv_list(reason));
+  }
+  return zxv_undefined();
+}
+
+static zx_value developer_selected(zx_value actions, zx_value args) {
+  int index = u_int(args, 0);
+  if (!index) {
+    return developer_reload(zxv_undefined());
+  }
+  if (index > 0 && (size_t)index <= u_length(actions)) {
+    zxv_call0(u_at(actions, index - 1));
+  }
+  return zxv_undefined();
+}
+
+static zx_value developer_menu(void) {
+  if (zxv_truth(android_host) && zxv_truth(u_get(system_info(), "debuggable"))) {
+    zx_value labels = zxv_keys(developer_items), actions = zxv_array();
+    for (size_t i = 0; i < u_length(labels); i++) {
+      u_push(actions, zxv_get(developer_items, u_at(labels, i)));
+    }
+    zxv_method1(host_async(zxv_string("devMenu"), labels), "then",
+                zxv_bind(developer_selected, actions));
+  }
+  return zxv_undefined();
+}

@@ -1,0 +1,258 @@
+/* ZX addresses a rendered node by id. React Native exposes an opaque numeric
+ * tag instead. Associate them only while the owning ref is mounted. */
+static zx_value managers, mounted_views, last_handle, callable_modules, manager_layout;
+
+static zx_value node_handle(zx_value ref) {
+  if (zxv_is_number(ref)) {
+    return ref;
+  }
+  if (u_is_object(ref)) {
+    zx_value tag = u_get(ref, "_nativeTag");
+    if (zxv_is_number(tag)) {
+      return tag;
+    }
+    zx_value current = u_get(ref, "current");
+    if (u_is_object(current) && zxv_is_number(u_get(current, "_nativeTag"))) {
+      return u_get(current, "_nativeTag");
+    }
+  }
+  return zxv_null();
+}
+
+static zx_value mounted_handle(zx_value ref) {
+  zx_value tag = node_handle(ref);
+  if (zxv_is_number(tag)) {
+    return zxv_get(mounted_views, zxv_to_string(tag));
+  }
+  return zxv_undefined();
+}
+
+static zx_value handle_bounds(zx_value ref) {
+  zx_value mounted = mounted_handle(ref);
+  return u_is_object(mounted) ? zxv_bounds(u_get(mounted, "id")) : zxv_undefined();
+}
+
+static zx_value measure_view(zx_value ref, zx_value fn) {
+  zx_value bounds = handle_bounds(ref);
+  if (!u_is_object(bounds)) {
+    return zxv_call0(fn);
+  }
+  zx_value x = u_get(bounds, "x"), y = u_get(bounds, "y");
+  return zxv_call(
+      fn, zxv_list(x, y, u_get(bounds, "width"), u_get(bounds, "height"), x, y));
+}
+
+static zx_value measure_window(zx_value ref, zx_value fn) {
+  zx_value bounds = handle_bounds(ref);
+  if (!u_is_object(bounds)) {
+    return zxv_call0(fn);
+  }
+  return zxv_call(fn, zxv_list(u_get(bounds, "x"), u_get(bounds, "y"),
+                               u_get(bounds, "width"), u_get(bounds, "height")));
+}
+
+static zx_value measure_relative(zx_value ignored, zx_value args) {
+  (void)ignored;
+  zx_value bounds = handle_bounds(u_at(args, 0)), parent = handle_bounds(u_at(args, 1));
+  if (!u_is_object(bounds) || !u_is_object(parent)) {
+    return zxv_call0(u_at(args, 2));
+  }
+  return zxv_call(u_at(args, 3),
+                  zxv_list(zxv_number(u_num(bounds, "x") - u_num(parent, "x")),
+                           zxv_number(u_num(bounds, "y") - u_num(parent, "y")),
+                           u_get(bounds, "width"), u_get(bounds, "height")));
+}
+
+static zx_value ref_measure(zx_value ref, zx_value args) {
+  return measure_view(ref, u_at(args, 0));
+}
+
+static zx_value ref_window(zx_value ref, zx_value args) {
+  return measure_window(ref, u_at(args, 0));
+}
+
+static zx_value ref_focus(zx_value ref, zx_value args) {
+  (void)args;
+  zxv_focus(u_get(ref, "id"));
+  return zxv_undefined();
+}
+
+static zx_value ref_blur(void) {
+  zxv_focus(zxv_string(""));
+  return zxv_undefined();
+}
+
+static void assign_handle(zx_value ref, zx_value value) {
+  if (u_is_function(ref)) {
+    zxv_call1(ref, value);
+  } else if (u_is_object(ref)) {
+    u_set(ref, "current", value);
+  }
+}
+
+static zx_value unmount_handle(zx_value binding, zx_value args) {
+  (void)args;
+  zx_value handle = u_get(binding, "handle");
+  zxv_set(mounted_views, zxv_to_string(u_get(handle, "_nativeTag")), zxv_undefined());
+  assign_handle(u_get(binding, "ref"), zxv_null());
+  return zxv_undefined();
+}
+
+static zx_value mount_handle(zx_value binding, zx_value args) {
+  (void)args;
+  zx_value handle = u_get(binding, "handle");
+  zxv_set(mounted_views, zxv_to_string(u_get(handle, "_nativeTag")), handle);
+  assign_handle(u_get(binding, "ref"), handle);
+  return zxv_bind(unmount_handle, binding);
+}
+
+static zx_value render_handle(zx_value component, zx_value args) {
+  zx_value props = u_at(args, 0), ref = u_get(props, "ref"),
+           slot = zxv_call1(gesture_ref, zxv_null()), handle = u_get(slot, "current");
+  if (u_is_null(handle)) {
+    last_handle = zxv_number(u_value_number(last_handle) + 1);
+    handle = zxv_record("_nativeTag", last_handle);
+    u_set(handle, "measure", zxv_bind(ref_measure, handle));
+    u_set(handle, "measureInWindow", zxv_bind(ref_window, handle));
+    u_set(handle, "focus", zxv_bind(ref_focus, handle));
+    u_set(handle, "blur", zxv_callback(ref_blur));
+    u_set(slot, "current", handle);
+  }
+  zx_value input = zxv_object();
+  merge(input, props);
+  u_set(input, "ref", zxv_undefined());
+  zx_value id = u_read(props, "nativeID");
+  if (!zxv_is_string(id)) {
+    id = u_read(props, "testID");
+  }
+  if (!zxv_is_string(id)) {
+    id = zxv_concat(zxv_string("rn-view-"), zxv_to_string(u_get(handle, "_nativeTag")));
+  }
+  u_set(handle, "id", id);
+  u_set(input, "nativeID", id);
+  zxv_call2(manager_layout,
+            zxv_bind(mount_handle, zxv_record("ref", ref, "handle", handle)),
+            zxv_list(ref));
+  return zxv_call1(component, input);
+}
+
+static zx_value render_managed(zx_value entry, zx_value args) {
+  zx_value props = u_at(args, 0), ref = u_get(props, "ref");
+  return zxv_call1(
+      u_get(entry, u_is_function(ref) || u_is_object(ref) ? "withRef" : "render"),
+      props);
+}
+
+static zx_value register_view(const char *name, zx_value component) {
+  zx_value entry = zxv_record(
+      "render", component, "withRef",
+      zxv_call1(wrap_component, zxv_bind(render_handle, component)), "config",
+      zxv_record("uiViewClassName", zxv_string(name), "Commands",
+                 zxv_record("focus", zxv_string("focus"), "blur", zxv_string("blur"))));
+  zx_value render = zxv_bind(render_managed, entry);
+  u_set(entry, "component", render);
+  u_set(managers, name, entry);
+  return render;
+}
+
+static zx_value view_config(zx_value name) {
+  zx_value entry = zxv_get(managers, name);
+  return u_is_object(entry) ? u_get(entry, "config") : zxv_null();
+}
+
+static zx_value has_view(zx_value name) {
+  return zxv_boolean(!u_is_null(view_config(name)));
+}
+
+static zx_value require_component(zx_value name) {
+  zx_value entry = zxv_get(managers, name);
+  if (!u_is_object(entry)) {
+    zxv_throw(zxv_error(zxv_concat(zxv_string("Unknown native component: "), name)));
+  }
+  return u_get(entry, "component");
+}
+
+static zx_value codegen_view(zx_value name, zx_value options) {
+  zx_value paper =
+      u_is_object(options) ? u_get(options, "paperComponentName") : zxv_undefined();
+  return require_component(zxv_is_string(paper) ? paper : name);
+}
+
+static zx_value component_get(zx_value name, zx_value provider) {
+  zx_value component = require_component(name);
+  if (u_is_function(provider)) {
+    zx_value config = view_config(name), custom = zxv_call0(provider);
+    merge(config, custom);
+    u_set(config, "uiViewClassName", name);
+  }
+  return component;
+}
+
+static zx_value dispatch_command(zx_value ref, zx_value command, zx_value args) {
+  zx_value target = mounted_handle(ref);
+  if (!u_is_object(target) && u_is_object(ref)) {
+    target = ref;
+  }
+  if (u_is_object(target)) {
+    if (u_is_function(u_get(target, "dispatchCommand"))) {
+      return zxv_method2(target, "dispatchCommand", command, args);
+    }
+    zx_value method = zxv_get(target, command);
+    if (u_is_function(method)) {
+      return zxv_call(method, args);
+    }
+  }
+  zxv_throw(zxv_error(
+      zxv_concat(zxv_string("Unavailable native command: "), zxv_to_string(command))));
+  return zxv_undefined();
+}
+
+static zx_value generated_command(zx_value name, zx_value args) {
+  return dispatch_command(u_at(args, 0), name,
+                          zxv_method1(args, "slice", zxv_number(1)));
+}
+
+static zx_value codegen_commands(zx_value options) {
+  zx_value names = u_get(options, "supportedCommands"), api = zxv_object();
+  for (size_t i = 0; i < u_length(names); i++) {
+    zx_value name = u_at(names, i);
+    zxv_set(api, name, zxv_bind(generated_command, name));
+  }
+  return api;
+}
+
+static zx_value manager_api(void) {
+  return zxv_record("measure", zxv_callback(measure_view), "measureInWindow",
+                    zxv_callback(measure_window), "measureLayout",
+                    zxv_bind(measure_relative, zxv_undefined()), "getViewManagerConfig",
+                    zxv_callback(view_config), "hasViewManagerConfig",
+                    zxv_callback(has_view), "dispatchViewManagerCommand",
+                    zxv_callback(dispatch_command));
+}
+
+/* Callable modules are invoked from an embedding ZX host, independently of
+ * native module lookup. Instantiate a factory only on its first call. */
+static zx_value register_callable(zx_value name, zx_value factory) {
+  if (!u_is_function(factory)) {
+    zxv_throw(zxv_error(zxv_string("Expected a callable module factory")));
+  }
+  zxv_set(callable_modules, name, zxv_record("factory", factory));
+  return zxv_undefined();
+}
+
+static zx_value call_registered(zx_value name, zx_value method, zx_value args) {
+  zx_value entry = zxv_get(callable_modules, name);
+  if (!u_is_object(entry)) {
+    zxv_throw(zxv_error(zxv_string("Unknown callable module")));
+  }
+  zx_value module = u_get(entry, "module");
+  if (u_is_undefined(module)) {
+    module = zxv_call0(u_get(entry, "factory"));
+    u_set(entry, "module", module);
+  }
+  zx_value fn = zxv_get(module, method);
+  if (!u_is_function(fn)) {
+    zxv_throw(zxv_error(zxv_string("Unknown callable method")));
+  }
+  return zxv_call(fn, args);
+}

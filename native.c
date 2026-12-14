@@ -79,8 +79,13 @@ static zx_value content(zx_value props) {
   return zxv_is_array(children) ? children : u_children(children);
 }
 
+static zx_value back_callback;
+
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
+  if (u_is_function(back_callback)) {
+    u_set(out, "onKeyDown", back_callback);
+  }
   zx_value id = u_read(props, "nativeID");
   if (u_is_undefined(id)) {
     id = u_read(props, "testID");
@@ -546,14 +551,32 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_registry.h"
 #include "native_info.h"
 #include "native_sections.h"
-#include "native_touch.h"
 #include "native_gestures.h"
+#include "native_touch.h"
 #include "native_animated.h"
+#include "native_managers.h"
+#include "native_surfaces.h"
+#include "native_status.h"
+#include "native_interactions.h"
 
 static void zx_module_init(void) {
   zxv_type_source(
       "export type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown' | "
       "'extension';",
+      "export type StatusBarStyle = 'default' | 'dark-content' | 'light-content';",
+      "export interface StatusBarProps { hidden?:boolean; barStyle?:StatusBarStyle; "
+      "animated?: boolean; }",
+      "export interface ModalProps extends ViewProps { visible?: boolean; "
+      "transparent?: boolean; onShow?:()=>void; onRequestClose?:()=>void; }",
+      "export interface KeyboardAvoidingViewProps extends ViewProps { "
+      "enabled?:boolean; behavior?:'height'|'position'|'padding'; "
+      "keyboardVerticalOffset?:number; contentContainerStyle?:StyleProp<ViewStyle>; }",
+      "export interface ActivityIndicatorProps extends ViewProps { animating?:boolean; "
+      "size?:'small'|'large'|number; color?:string; }",
+      "export interface ProgressBarAndroidProps extends ViewProps { "
+      "animating?:boolean; color?:string; indeterminate?:boolean; progress?:number; "
+      "styleAttr?:'Normal'|'Small'|'Large'|'Inverse'|'SmallInverse'|'LargeInverse'|'"
+      "Horizontal'; }",
       "export type PermissionStatus = 'granted' | 'denied' | 'never_ask_again';",
       "export type Permission = string;",
       "export interface Rationale { title: string; message: string; buttonPositive: "
@@ -675,10 +698,31 @@ static void zx_module_init(void) {
       "(event: GestureResponderEvent) => void; onPressMove?: (event: "
       "GestureResponderEvent) => void; delayLongPress?: number; cancelable?: boolean; "
       "}",
+      "export type MeasureOnSuccessCallback = "
+      "(x:number,y:number,width:number,height:number,pageX:number,pageY:number)=>void;",
+      "export type MeasureInWindowOnSuccessCallback = "
+      "(x:number,y:number,width:number,height:number)=>void;",
+      "export interface NativeMethods { focus():void; blur():void; "
+      "measure(callback:MeasureOnSuccessCallback):void; "
+      "measureInWindow(callback:MeasureInWindowOnSuccessCallback):void; }",
+      "export type HostComponent<P> = (props:P)=>Element;",
+      "export interface ViewManagerConfig {uiViewClassName:string; Commands: "
+      "Record<string,number|string>; validAttributes?: Record<string,unknown>;}",
+      "export interface UIManagerStatic { "
+      "measure(tag:number,callback:MeasureOnSuccessCallback):void; "
+      "measureInWindow(tag:number,callback:MeasureInWindowOnSuccessCallback):void; "
+      "measureLayout(tag:number,relativeTo:number,onFail:()=>void,onSuccess:"
+      "MeasureInWindowOnSuccessCallback):void; "
+      "getViewManagerConfig(name:string):ViewManagerConfig|null; "
+      "hasViewManagerConfig(name:string):boolean; "
+      "dispatchViewManagerCommand(target:unknown,command:string|number,args:readonly "
+      "unknown[]):void; }",
       "export interface ViewProps extends GestureResponderHandlers {\n"
       "  key?: string | number;\n"
       "  children?: unknown;\n"
       "  style?: StyleProp<ViewStyle>;\n"
+      "  ref?: { current: NativeMethods | null } | ((instance: NativeMethods | null) "
+      "=> void);\n"
       "  nativeID?: string;\n"
       "  testID?: string;\n"
       "  accessibilityLabel?: string;\n"
@@ -691,6 +735,8 @@ static void zx_module_init(void) {
       "export interface PressableProps extends ViewProps {\n"
       "  disabled?: boolean;\n"
       "  onPress?: (event: GestureResponderEvent) => void;\n"
+      "  onLongPress?: (event: GestureResponderEvent) => void;\n"
+      "  delayLongPress?: number;\n"
       "  onPressIn?: (event: GestureResponderEvent) => void;\n"
       "  onPressOut?: (event: GestureResponderEvent) => void;\n"
       "}",
@@ -712,7 +758,15 @@ static void zx_module_init(void) {
       "  onChangeText?: (value: string) => void;\n"
       "  onSubmitEditing?: (event: { nativeEvent: { text: string } }) => void;\n"
       "}",
+      "export interface RippleBackground {type: 'RippleAndroid' | 'ThemeAttrAndroid'; "
+      "borderless: boolean; color?:string; rippleRadius?:number; }",
+      "export interface TouchableNativeFeedbackProps extends PressableProps { "
+      "background?:RippleBackground; }",
+      "export interface RefreshControlProps extends ViewProps { refreshing:boolean; "
+      "onRefresh?:()=>void; colors?: readonly string[]; enabled?:boolean; "
+      "tintColor?:string; size?:'default'|'large'; }",
       "export interface ScrollViewProps extends ViewProps {\n"
+      "  refreshControl?: Element;\n"
       "  horizontal?: boolean;\n"
       "  contentContainerStyle?: StyleProp<ViewStyle>;\n"
       "  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;\n"
@@ -888,25 +942,67 @@ static void zx_module_init(void) {
       "usePressability", zxv_callback(use_pressability),
       "{ (config: PressabilityConfig): GestureResponderHandlers; (config: null): null; "
       "(config: PressabilityConfig | null): GestureResponderHandlers | null }");
-  zxv_export("View", zxv_callback(native_view), "(props: ViewProps) => Element");
-  zxv_export("Text", zxv_callback(text), "(props: PressableProps) => Element");
-  zxv_export("TouchableOpacity", zxv_callback(touch_opacity),
-             "(props: TouchableProps) => Element");
-  zxv_export("TouchableHighlight", zxv_callback(touch_highlight),
-             "(props: TouchableProps) => Element");
-  zxv_export("TouchableWithoutFeedback", zxv_callback(touch_without_feedback),
+  managers = zxv_object();
+  mounted_views = zxv_object();
+  callable_modules = zxv_object();
+  last_handle = zxv_number(0);
+  manager_layout = zxv_import("./react.c", "react_layout");
+  zxv_export("findNodeHandle", zxv_callback(node_handle),
+             "(component: unknown) => number | null");
+  zxv_export("requireNativeComponent", zxv_callback(require_component),
+             "<P = ViewProps>(name:string) => HostComponent<P>");
+  zxv_export("codegenNativeComponent", zxv_callback(codegen_view),
+             "<P = ViewProps>(name:string,options?:{paperComponentName?:string; "
+             "interfaceOnly?:boolean})=>HostComponent<P>");
+  zxv_export("codegenNativeCommands", zxv_callback(codegen_commands),
+             "<T>(options:{supportedCommands:readonly (keyof T)[]})=>T");
+  zxv_export("NativeComponentRegistry",
+             zxv_record("get", zxv_callback(component_get),
+                        "unstable_hasStaticViewConfig", zxv_callback(has_view)),
+             "{ get<P = ViewProps>(name:string,provider:()=>object):HostComponent<P>; "
+             "unstable_hasStaticViewConfig(name:string):boolean }");
+  zxv_export("UIManager", manager_api(), "UIManagerStatic");
+  zxv_export("registerCallableModule", zxv_callback(register_callable),
+             "(name:string, factory:()=>object)=>void");
+  zxv_export("callRegisteredModule", zxv_callback(call_registered),
+             "(name:string, method:string,args:readonly unknown[])=>unknown");
+  zxv_export("View", register_view("RCTView", zxv_callback(native_view)),
+             "(props: ViewProps) => Element");
+  zxv_export("Text", register_view("RCTText", zxv_callback(text)),
              "(props: PressableProps) => Element");
-  zxv_export("Pressable", zxv_callback(pressable),
+  zxv_export("TouchableOpacity", zxv_call1(wrap_component, zxv_callback(touch_opacity)),
+             "(props: TouchableProps) => Element");
+  zxv_export("TouchableHighlight",
+             zxv_call1(wrap_component, zxv_callback(touch_highlight)),
+             "(props: TouchableProps) => Element");
+  captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
+  captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
+  zxv_export("TouchableWithoutFeedback", zxv_callback(touch_child),
              "(props: PressableProps) => Element");
-  zxv_export("Button", zxv_callback(pressable), "(props: ButtonProps) => Element");
-  zxv_export("TextInput", zxv_callback(text_input),
+  zxv_export("Pressable", zxv_callback(touch_button),
+             "(props: PressableProps) => Element");
+  zxv_export("Button", zxv_callback(touch_button), "(props: ButtonProps) => Element");
+  zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)),
              "(props: TextInputProps) => Element");
-  zxv_export("Switch", zxv_callback(toggle_input), "(props: SwitchProps) => Element");
+  zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(toggle_input)),
+             "(props: SwitchProps) => Element");
   zxv_export("AssetRegistry", asset_registry(),
              "{ registerAsset: (asset: object) => number; getAssetByID: (id: number) "
              "=> any }");
-  zxv_export("Image", zxv_callback(image), "(props: ImageProps) => Element");
-  zxv_export("ScrollView", zxv_callback(scroll_view),
+  zxv_export("Image", register_view("RCTImageView", zxv_callback(image)),
+             "(props: ImageProps) => Element");
+  scroll_delta = zxv_import("../scroll/client.c", "scroll_by");
+  refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
+  zxv_export("RefreshControl", zxv_callback(refresh_control),
+             "(props:RefreshControlProps)=>Element");
+  zxv_export(
+      "TouchableNativeFeedback", touch_native(),
+      "{(props:TouchableNativeFeedbackProps):Element; "
+      "Ripple(color:string,borderless:boolean,rippleRadius?:number):RippleBackground; "
+      "SelectableBackground(rippleRadius?:number):RippleBackground; "
+      "SelectableBackgroundBorderless(rippleRadius?:number):RippleBackground; "
+      "canUseNativeForeground():boolean }");
+  zxv_export("ScrollView", register_view("RCTScrollView", zxv_callback(managed_scroll)),
              "(props: ScrollViewProps) => Element");
   zxv_export("FlatList", zxv_callback(flat_list),
              "<T>(props: FlatListProps<T>) => Element");
@@ -928,6 +1024,49 @@ static void zx_module_init(void) {
   android_host = zxv_boolean(u_is(u_get(platform_api, "OS"), "android"));
   system_effect = zxv_import("./react.c", "react_effect");
   zxv_export("Platform", platform_api, "PlatformStatic");
+  developer_items = zxv_object();
+  zxv_export("DevSettings",
+             zxv_record("reload", zxv_callback(developer_reload), "addMenuItem",
+                        zxv_callback(developer_item)),
+             "{reload(reason?:string):void;addMenuItem(title:string,handler:()=>"
+             "unknown):void}");
+  zxv_export("DevMenu", zxv_record("show", zxv_callback(developer_menu)),
+             "{show():void}");
+  zxv_export(
+      "StatusBar", status_bar(),
+      "{(props:StatusBarProps): Element | null; currentHeight?:number; "
+      "setHidden(hidden:boolean,animation?:'fade'|'slide'|'none'):void; "
+      "setBarStyle(style:StatusBarStyle,animated?:boolean):void; "
+      "pushStackEntry(props:StatusBarProps):StatusBarProps; "
+      "popStackEntry(entry:StatusBarProps):void; "
+      "replaceStackEntry(entry:StatusBarProps,props:StatusBarProps):StatusBarProps }");
+  zxv_export("Systrace", systrace(),
+             "{isEnabled():boolean; trace<T>(name:string | (()=>string), fn:()=>T):T; "
+             "beginEvent(name:string | (()=>string),args?:object):void; "
+             "endEvent():void; beginAsyncEvent(name:string | (()=>string)):number; "
+             "endAsyncEvent(name:string | (()=>string),cookie:number):void; "
+             "counterEvent(name:string | (()=>string),value:number):void }");
+  back_listeners = zxv_array();
+  if (zxv_truth(android_host)) {
+    back_callback = zxv_callback(back_key);
+  }
+  zxv_export("BackHandler",
+             zxv_record("addEventListener", zxv_callback(add_back), "exitApp",
+                        host_method("exitApp")),
+             "{ addEventListener(name:'hardwareBackPress', handler:()=> boolean | null "
+             "| undefined):NativeEventSubscription; exitApp():void }");
+  zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)),
+             "(props: ModalProps) => Element | null");
+  zxv_export("SafeAreaView", register_view("RCTSafeAreaView", zxv_callback(safe_area)),
+             "(props:ViewProps)=>Element");
+  zxv_export("KeyboardAvoidingView",
+             zxv_call1(wrap_component, zxv_callback(avoiding_view)),
+             "(props:KeyboardAvoidingViewProps)=>Element");
+  zx_value indicator = zxv_call1(wrap_component, zxv_callback(progress_indicator));
+  zxv_export("ActivityIndicator", register_view("RCTActivityIndicatorView", indicator),
+             "(props:ActivityIndicatorProps)=>Element");
+  zxv_export("ProgressBarAndroid", register_view("AndroidProgressBar", indicator),
+             "(props:ProgressBarAndroidProps)=>Element");
 #include "native_system_exports.h"
   zxv_export(
       "processColor", zxv_callback(process_color),

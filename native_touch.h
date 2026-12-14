@@ -12,7 +12,8 @@ static zx_value touch_change(zx_value binding, zx_value args) {
   }
   zx_value callback = u_get(props, zxv_truth(pressed) ? "onPressIn" : "onPressOut");
   if (u_is_function(callback)) {
-    return press(callback, args);
+    return zxv_truth(android_host) ? zxv_call1(callback, u_at(args, 0))
+                                   : press(callback, args);
   }
   return zxv_undefined();
 }
@@ -21,6 +22,8 @@ static zx_value touch_feedback(zx_value props, int highlight) {
   zx_value state = zxv_call1(state_hook, zxv_boolean(0));
   zx_value out = attributes(props, 1), children = content(props);
   press_handlers(out, props);
+  zx_value config = zxv_object();
+  merge(config, props);
   if (!zxv_truth(u_get(out, "disabled"))) {
     zx_value binding = zxv_record("props", props, "next", zxv_boolean(1), "set",
                                   u_at(state, 1), "highlight", zxv_boolean(highlight));
@@ -30,7 +33,10 @@ static zx_value touch_feedback(zx_value props, int highlight) {
                                  u_at(state, 1), "highlight", zxv_boolean(highlight)));
     u_set(out, "onPointerUp", release);
     u_set(out, "onPointerCancel", release);
+    u_set(config, "onPressIn", u_get(out, "onPointerDown"));
+    u_set(config, "onPressOut", release);
   }
+  capture_press(out, config);
   int active = zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"));
   zx_value alpha = u_read(props, "activeOpacity");
   if (!zxv_is_number(alpha)) {
@@ -79,4 +85,33 @@ static zx_value touch_without_feedback(zx_value props) {
   press_handlers(out, props);
   u_set(node, "props", out);
   return node;
+}
+
+static zx_value captured_button, captured_child;
+
+static int needs_capture(zx_value props) {
+  return zxv_truth(android_host) && (u_is_function(u_get(props, "onPressIn")) ||
+                                     u_is_function(u_get(props, "onPressOut")) ||
+                                     u_is_function(u_get(props, "onLongPress")));
+}
+
+static zx_value pressable_capture(zx_value props) {
+  zx_value node = pressable(props);
+  capture_press(u_get(node, "props"), props);
+  return node;
+}
+
+static zx_value child_capture(zx_value props) {
+  zx_value node = touch_without_feedback(props);
+  capture_press(u_get(node, "props"), props);
+  return node;
+}
+
+static zx_value touch_button(zx_value props) {
+  return needs_capture(props) ? zxv_call1(captured_button, props) : pressable(props);
+}
+
+static zx_value touch_child(zx_value props) {
+  return needs_capture(props) ? zxv_call1(captured_child, props)
+                              : touch_without_feedback(props);
 }
