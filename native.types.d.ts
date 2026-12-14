@@ -58,6 +58,23 @@ export interface TextInputProps extends ViewProps {
 export interface ScrollViewProps extends ViewProps {
   horizontal?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+}
+
+export interface NativeSyntheticEvent<T> {
+  nativeEvent: T;
+}
+
+export interface NativeScrollEvent {
+  contentOffset: { x: number; y: number };
+  contentSize: { width: number; height: number };
+  layoutMeasurement: { width: number; height: number };
+}
+
+export interface ItemLayout {
+  length: number;
+  offset: number;
+  index: number;
 }
 
 export interface SwitchProps extends ViewProps {
@@ -76,6 +93,8 @@ export interface FlatListProps<T> extends ScrollViewProps {
   keyExtractor?: (item: T, index: number) => string;
   renderItem: (info: { item: T; index: number }) => Element | null;
   ListEmptyComponent?: () => Element;
+  getItemLayout?: (data: readonly T[], index: number) => ItemLayout;
+  initialNumToRender?: number;
 }
 
 export interface StyleSheetStatic {

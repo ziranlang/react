@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Virtualize FlatList for fixed item layouts: `getItemLayout` windows the
+  rows around the live scroll offset with top and bottom spacers, stable
+  keys, `initialNumToRender` and an RN-shaped `onScroll`, while lists
+  without it keep rendering every item.
+
 - Add a C99 React Native entry for views, style objects, input events, display metrics and native module lookup.
 
 - Declare BSD-3-Clause in the package manifest and include the license in the package.

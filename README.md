@@ -20,8 +20,15 @@ ZX surface refreshes. `unmountApplicationComponentAtRootTag` releases that
 root and runs effect cleanups. Sections, configuration lists and runnables
 are supported. Headless tasks are outside this implementation.
 
-The supported props are listed in `native.d.ts`. FlatList currently renders all
-items. Native view managers, the JavaScript bridge and third-party native
+The supported props are listed in `native.d.ts`. FlatList virtualizes fixed
+item layouts: pass `getItemLayout` returning one uniform row `length` and it
+renders the rows around the live scroll offset, one viewport of rows beyond
+each edge, with top and bottom spacer views keeping the full scroll size.
+Rows keep stable keys through `keyExtractor`, `key` or `id`, `onScroll`
+receives `contentOffset`, `contentSize` and `layoutMeasurement`, and the
+window follows `initialNumToRender` (default 10) and data updates. Lists
+without `getItemLayout` still render every item. Native view managers, the
+JavaScript bridge and third-party native
 packages are outside this entry. A supported export does not imply full
 React Native behavioral compatibility.
 
