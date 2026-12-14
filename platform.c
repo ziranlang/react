@@ -1,8 +1,38 @@
 #include "services.h"
+#include "ui/css/color.h"
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Share the renderer's CSS parser for native color normalization. Android
+ * system resources are resolved by the window service, separately. */
+static int color_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
+  if (request.type != ZX_STRING || request.heap->length < 6 ||
+      request.heap->text[0] != 'c') {
+    return 0;
+  }
+  char *text = zx_to_utf8(r, request);
+  int matches = !strncmp(text, "color:", 6);
+  if (matches) {
+    unsigned rgb, alpha;
+    *result = zx_void();
+    if (css_color(text + 6, NULL, NULL, &rgb, &alpha)) {
+      char packed[16];
+      snprintf(packed, sizeof packed, "%u", (rgb << 8) | alpha);
+      *result = zx_utf8(r, packed);
+    }
+  }
+  free(text);
+  return matches;
+}
 #ifdef __ANDROID__
 #include "android.h"
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
+  ZxValue color;
+  if (color_request(r, request, &color)) {
+    return color;
+  }
   return zx_java_call(r, state, request);
 }
 
@@ -17,7 +47,10 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   (void)state;
-  (void)request;
+  ZxValue color;
+  if (color_request(r, request, &color)) {
+    return color;
+  }
   struct utsname os;
   if (uname(&os)) {
     return zx_void();

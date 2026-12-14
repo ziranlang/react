@@ -83,14 +83,205 @@ export type StyleProp<T> =
   | undefined
   | false;
 
+export interface AnimatedConfig {
+  useNativeDriver?: boolean;
+}
+
+export interface AnimatedInterpolation {
+  __getValue(): number;
+  interpolate(config: InterpolationConfig): AnimatedInterpolation;
+}
+
+export interface InterpolationConfig {
+  inputRange: readonly number[];
+  outputRange: readonly number[];
+  easing?: EasingFunction;
+  extrapolate?: "clamp" | "extend" | "identity";
+  extrapolateLeft?: "clamp" | "extend" | "identity";
+  extrapolateRight?: "clamp" | "extend" | "identity";
+}
+
+export interface AnimatedChannel<T, L> {
+  __getValue(): T;
+  setValue(value: T): void;
+  setOffset(value: T): void;
+  flattenOffset(): void;
+  extractOffset(): void;
+  stopAnimation(callback?: (value: T) => void): void;
+  resetAnimation(callback?: (value: T) => void): void;
+  addListener(listener: (event: L) => void): string;
+  removeListener(id: string): void;
+  removeAllListeners(): void;
+  hasListeners(): boolean;
+}
+
+export interface AnimatedValue extends AnimatedChannel<number, { value: number }> {
+  interpolate(config: InterpolationConfig): AnimatedInterpolation;
+}
+
+export interface AnimatedPoint {
+  x: number;
+  y: number;
+}
+
+export interface AnimatedValueXY extends AnimatedChannel<AnimatedPoint, AnimatedPoint> {
+  x: AnimatedValue;
+  y: AnimatedValue;
+  getLayout(): { left: AnimatedValue; top: AnimatedValue };
+  getTranslateTransform(): { translateX?: AnimatedValue; translateY?: AnimatedValue }[];
+}
+
+export interface AnimatedColor extends AnimatedChannel<string, { value: string }> {
+  r: AnimatedValue;
+  g: AnimatedValue;
+  b: AnimatedValue;
+  a: AnimatedValue;
+}
+
+export interface AnimatedComposite {
+  start(callback?: (result: { finished: boolean }) => void): void;
+  stop(): void;
+  reset(): void;
+}
+
+export interface AnimationConfig extends AnimatedConfig {
+  toValue: number | AnimatedPoint | string | AnimatedValue;
+  delay?: number;
+  duration?: number;
+  easing?: EasingFunction;
+  stiffness?: number;
+  damping?: number;
+  mass?: number;
+  velocity?: number;
+  overshootClamping?: boolean;
+  restDisplacementThreshold?: number;
+  restSpeedThreshold?: number;
+}
+
+export interface AnimatedStatic {
+  Value: new (initial: number, config?: AnimatedConfig) => AnimatedValue;
+  ValueXY: new (initial?: AnimatedPoint, config?: AnimatedConfig) => AnimatedValueXY;
+  Color: new (initial?: string, config?: AnimatedConfig) => AnimatedColor;
+  View: (props: ViewProps) => Element;
+  Text: (props: PressableProps) => Element;
+  Image: (props: ImageProps) => Element;
+  ScrollView: (props: ScrollViewProps) => Element;
+  createAnimatedComponent<T>(component: (props: T) => Element): (props: T) => Element;
+  timing(
+    value: AnimatedValue | AnimatedValueXY | AnimatedColor,
+    config: AnimationConfig
+  ): AnimatedComposite;
+  spring(
+    value: AnimatedValue | AnimatedValueXY | AnimatedColor,
+    config: AnimationConfig
+  ): AnimatedComposite;
+}
+
 export interface ViewStyle {
-  [name: string]: string | number | undefined;
+  [name: string]:
+    | string
+    | number
+    | AnimatedInterpolation
+    | AnimatedColor
+    | readonly Record<string, AnimatedInterpolation | string | number | undefined>[]
+    | undefined;
 }
 
 export type TextStyle = ViewStyle;
 export type ImageStyle = ViewStyle;
 
-export interface ViewProps {
+export interface PanResponderGestureState {
+  stateID: number;
+  moveX: number;
+  moveY: number;
+  x0: number;
+  y0: number;
+  dx: number;
+  dy: number;
+  vx: number;
+  vy: number;
+  numberActiveTouches: number;
+}
+
+export interface GestureResponderHandlers {
+  onStartShouldSetResponderCapture?: (event: GestureResponderEvent) => boolean;
+  onStartShouldSetResponder?: (event: GestureResponderEvent) => boolean;
+  onMoveShouldSetResponderCapture?: (event: GestureResponderEvent) => boolean;
+  onMoveShouldSetResponder?: (event: GestureResponderEvent) => boolean;
+  onResponderStart?: (event: GestureResponderEvent) => void;
+  onResponderMove?: (event: GestureResponderEvent) => void;
+  onResponderGrant?: (event: GestureResponderEvent) => void;
+  onResponderEnd?: (event: GestureResponderEvent) => void;
+  onResponderRelease?: (event: GestureResponderEvent) => void;
+  onResponderReject?: (event: GestureResponderEvent) => void;
+  onResponderTerminate?: (event: GestureResponderEvent) => void;
+  onResponderTerminationRequest?: (event: GestureResponderEvent) => boolean;
+  onShouldBlockNativeResponder?: (event: GestureResponderEvent) => boolean;
+}
+
+export interface PanResponderCallbacks {
+  onStartShouldSetPanResponderCapture?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+  onStartShouldSetPanResponder?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+  onMoveShouldSetPanResponderCapture?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+  onMoveShouldSetPanResponder?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+  onPanResponderStart?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderMove?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderGrant?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderEnd?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderRelease?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderReject?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderTerminate?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => void;
+  onPanResponderTerminationRequest?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+  onShouldBlockNativeResponder?: (
+    event: GestureResponderEvent,
+    gesture: PanResponderGestureState
+  ) => boolean;
+}
+
+export interface PressabilityConfig extends PressableProps {
+  onLongPress?: (event: GestureResponderEvent) => void;
+  onPressMove?: (event: GestureResponderEvent) => void;
+  delayLongPress?: number;
+  cancelable?: boolean;
+}
+
+export interface ViewProps extends GestureResponderHandlers {
   key?: string | number;
   children?: unknown;
   style?: StyleProp<ViewStyle>;
@@ -311,6 +502,27 @@ export declare const VirtualizedSectionList: (
 ) => Element;
 export declare const AppRegistry: AppRegistryStatic;
 export declare const renderApplication: (rootTag: number) => Element | null;
+export declare const Animated: AnimatedStatic;
+export declare const useAnimatedValue: (
+  initialValue: number,
+  config?: AnimatedConfig
+) => AnimatedValue;
+export declare const useAnimatedValueXY: (
+  initialValue?: AnimatedPoint,
+  config?: AnimatedConfig
+) => AnimatedValueXY;
+export declare const useAnimatedColor: (
+  initialValue?: string,
+  config?: AnimatedConfig
+) => AnimatedColor;
+export declare const PanResponder: {
+  create(config: PanResponderCallbacks): { panHandlers: GestureResponderHandlers };
+};
+export declare const usePressability: {
+  (config: PressabilityConfig): GestureResponderHandlers;
+  (config: null): null;
+  (config: PressabilityConfig | null): GestureResponderHandlers | null;
+};
 export declare const View: (props: ViewProps) => Element;
 export declare const Text: (props: PressableProps) => Element;
 export declare const TouchableOpacity: (props: TouchableProps) => Element;
@@ -446,6 +658,10 @@ export declare const I18nManager: {
   swapLeftAndRightInRTL(enabled: boolean): void;
   getConstants(): { isRTL: boolean; doLeftAndRightSwapInRTL: boolean };
 };
+export declare const processColor: (
+  color: string | number | null | undefined
+) => number | null | undefined;
+export declare const PlatformColor: (...colors: string[]) => string;
 export declare const Dimensions: { get: (name: "window" | "screen") => ScaledSize };
 export declare const useWindowDimensions: () => ScaledSize;
 export declare const PixelRatio: {

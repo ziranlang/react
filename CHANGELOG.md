@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Route Android dialogs, permissions, application events, accessibility, appearance, keyboard, sharing, links, clipboard, vibration and toasts through the React host.
+- Add animated values, timing and spring transitions, numeric interpolation, platform colors, pressability and single-pointer pan gestures. Use the renderer’s millisecond timestamps and logical pointer coordinates.
+
 - Hydrate existing DOM nodes, deduplicate document resources and track form actions and resets.
 - Add section lists, touch feedback, asset registration, event emitters, root context and device information to the native C99 entry.
 

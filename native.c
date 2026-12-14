@@ -136,10 +136,10 @@ static zx_value view(zx_value props) {
 static zx_value press(zx_value fn, zx_value args) {
   zx_value source = u_at(args, 0), event = zxv_object();
   if (u_is_object(source)) {
-    u_set(event, "pageX", u_get(source, "x"));
-    u_set(event, "pageY", u_get(source, "y"));
+    u_set(event, "pageX", u_get(source, "clientX"));
+    u_set(event, "pageY", u_get(source, "clientY"));
   }
-  u_number(event, "timestamp", zxv_now() * 1000);
+  u_number(event, "timestamp", zxv_now());
   return zxv_call1(fn, zxv_record("nativeEvent", event));
 }
 
@@ -542,10 +542,13 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_events.h"
 #include "native_platform.h"
 #include "native_system.h"
+#include "native_colors.h"
 #include "native_registry.h"
 #include "native_info.h"
 #include "native_sections.h"
 #include "native_touch.h"
+#include "native_gestures.h"
+#include "native_animated.h"
 
 static void zx_module_init(void) {
   zxv_type_source(
@@ -584,12 +587,95 @@ static void zx_module_init(void) {
       "  | null\n"
       "  | undefined\n"
       "  | false;",
+      "export interface AnimatedConfig { useNativeDriver?: boolean; }",
+      "export interface AnimatedInterpolation { __getValue(): number; "
+      "interpolate(config: InterpolationConfig): AnimatedInterpolation; }",
+      "export interface InterpolationConfig { inputRange: readonly number[]; "
+      "outputRange: readonly number[]; easing?: EasingFunction; extrapolate?: 'clamp' "
+      "| 'extend' | 'identity'; extrapolateLeft?: 'clamp' | 'extend' | 'identity'; "
+      "extrapolateRight?: 'clamp' | 'extend' | 'identity'; }",
+      "export interface AnimatedChannel<T,L> { __getValue(): T; setValue(value: T): "
+      "void; setOffset(value: T): void; flattenOffset(): void; extractOffset(): void; "
+      "stopAnimation(callback?: (value:T)=>void): void; resetAnimation(callback?: "
+      "(value:T)=>void): void; addListener(listener:(event:L)=>void): string; "
+      "removeListener(id:string): void; removeAllListeners(): void; hasListeners(): "
+      "boolean; }",
+      "export interface AnimatedValue extends AnimatedChannel<number,{value:number}> { "
+      "interpolate(config: InterpolationConfig): AnimatedInterpolation; }",
+      "export interface AnimatedPoint { x: number; y: number; }",
+      "export interface AnimatedValueXY extends "
+      "AnimatedChannel<AnimatedPoint,AnimatedPoint> { x: AnimatedValue; y: "
+      "AnimatedValue; getLayout(): {left:AnimatedValue;top:AnimatedValue}; "
+      "getTranslateTransform(): "
+      "{translateX?:AnimatedValue;translateY?:AnimatedValue}[]; }",
+      "export interface AnimatedColor extends AnimatedChannel<string,{value:string}> { "
+      "r:AnimatedValue; g:AnimatedValue; b:AnimatedValue; a:AnimatedValue; }",
+      "export interface AnimatedComposite { start(callback?: (result: { finished: "
+      "boolean }) => void): void; stop(): void; reset(): void; }",
+      "export interface AnimationConfig extends AnimatedConfig { toValue: number | "
+      "AnimatedPoint | string | AnimatedValue; delay?:number; duration?:number; "
+      "easing?:EasingFunction; stiffness?:number; damping?:number; mass?:number; "
+      "velocity?:number; overshootClamping?:boolean; "
+      "restDisplacementThreshold?:number; restSpeedThreshold?:number; }",
+      "export interface AnimatedStatic { Value:new "
+      "(initial:number,config?:AnimatedConfig)=>AnimatedValue; ValueXY:new "
+      "(initial?:AnimatedPoint,config?:AnimatedConfig)=>AnimatedValueXY; Color:new "
+      "(initial?:string,config?:AnimatedConfig)=>AnimatedColor; "
+      "View:(props:ViewProps)=>Element; Text:(props:PressableProps)=>Element; "
+      "Image:(props:ImageProps)=>Element; ScrollView:(props:ScrollViewProps)=>Element; "
+      "createAnimatedComponent<T>(component:(props:T)=>Element):(props:T)=>Element; "
+      "timing(value:AnimatedValue | AnimatedValueXY | "
+      "AnimatedColor,config:AnimationConfig): AnimatedComposite; "
+      "spring(value:AnimatedValue | AnimatedValueXY | "
+      "AnimatedColor,config:AnimationConfig): AnimatedComposite; }",
       "export interface ViewStyle {\n"
-      "  [name: string]: string | number | undefined;\n"
+      "  [name: string]: string | number | AnimatedInterpolation | AnimatedColor | "
+      "readonly Record<string, AnimatedInterpolation | string | number | undefined>[] "
+      "| undefined;\n"
       "}",
       "export type TextStyle = ViewStyle;\n"
       "export type ImageStyle = ViewStyle;",
-      "export interface ViewProps {\n"
+      "export interface PanResponderGestureState { stateID:number; moveX:number; "
+      "moveY:number; x0:number; y0:number; dx:number; dy:number; vx:number; vy:number; "
+      "numberActiveTouches:number; }",
+      "export interface GestureResponderHandlers { onStartShouldSetResponderCapture?: "
+      "(event: GestureResponderEvent) => boolean; onStartShouldSetResponder?: (event: "
+      "GestureResponderEvent) => boolean; onMoveShouldSetResponderCapture?: (event: "
+      "GestureResponderEvent) => boolean; onMoveShouldSetResponder?: (event: "
+      "GestureResponderEvent) => boolean; onResponderStart?: (event: "
+      "GestureResponderEvent) => void; onResponderMove?: (event: "
+      "GestureResponderEvent) => void; onResponderGrant?: (event: "
+      "GestureResponderEvent) => void; onResponderEnd?: (event: GestureResponderEvent) "
+      "=> void; onResponderRelease?: (event: GestureResponderEvent) => void; "
+      "onResponderReject?: (event: GestureResponderEvent) => void; "
+      "onResponderTerminate?: (event: GestureResponderEvent) => void; "
+      "onResponderTerminationRequest?: (event: GestureResponderEvent) => boolean; "
+      "onShouldBlockNativeResponder?: (event: GestureResponderEvent) => boolean; }",
+      "export interface PanResponderCallbacks { onStartShouldSetPanResponderCapture?: "
+      "(event: GestureResponderEvent, gesture: PanResponderGestureState) => boolean; "
+      "onStartShouldSetPanResponder?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => boolean; onMoveShouldSetPanResponderCapture?: "
+      "(event: GestureResponderEvent, gesture: PanResponderGestureState) => boolean; "
+      "onMoveShouldSetPanResponder?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => boolean; onPanResponderStart?: (event: "
+      "GestureResponderEvent, gesture: PanResponderGestureState) => void; "
+      "onPanResponderMove?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => void; onPanResponderGrant?: (event: "
+      "GestureResponderEvent, gesture: PanResponderGestureState) => void; "
+      "onPanResponderEnd?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => void; onPanResponderRelease?: (event: "
+      "GestureResponderEvent, gesture: PanResponderGestureState) => void; "
+      "onPanResponderReject?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => void; onPanResponderTerminate?: (event: "
+      "GestureResponderEvent, gesture: PanResponderGestureState) => void; "
+      "onPanResponderTerminationRequest?: (event: GestureResponderEvent, gesture: "
+      "PanResponderGestureState) => boolean; onShouldBlockNativeResponder?: (event: "
+      "GestureResponderEvent, gesture: PanResponderGestureState) => boolean; }",
+      "export interface PressabilityConfig extends PressableProps { onLongPress?: "
+      "(event: GestureResponderEvent) => void; onPressMove?: (event: "
+      "GestureResponderEvent) => void; delayLongPress?: number; cancelable?: boolean; "
+      "}",
+      "export interface ViewProps extends GestureResponderHandlers {\n"
       "  key?: string | number;\n"
       "  children?: unknown;\n"
       "  style?: StyleProp<ViewStyle>;\n"
@@ -784,7 +870,25 @@ static void zx_module_init(void) {
   zxv_export("AppRegistry", app_registry(), "AppRegistryStatic");
   zxv_export("renderApplication", zxv_callback(app_view),
              "(rootTag: number) => Element | null");
-  zxv_export("View", zxv_callback(view), "(props: ViewProps) => Element");
+  gesture_ref = zxv_import("./react.c", "react_ref");
+  anim_ref = gesture_ref;
+  zxv_export("Animated", animated(), "AnimatedStatic");
+  zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)),
+             "(initialValue:number,config?:AnimatedConfig) => AnimatedValue");
+  zxv_export("useAnimatedValueXY", zxv_bind(anim_hook, zxv_callback(anim_xy)),
+             "(initialValue?:AnimatedPoint,config?:AnimatedConfig) => AnimatedValueXY");
+  zxv_export("useAnimatedColor", zxv_bind(anim_hook, zxv_callback(anim_color)),
+             "(initialValue?:string,config?:AnimatedConfig) => AnimatedColor");
+  next_pan = zxv_number(0);
+  gesture_view = zxv_call1(wrap_component, zxv_callback(responder_view));
+  zxv_export("PanResponder", zxv_record("create", zxv_callback(pan_create)),
+             "{ create(config: PanResponderCallbacks): { panHandlers: "
+             "GestureResponderHandlers } }");
+  zxv_export(
+      "usePressability", zxv_callback(use_pressability),
+      "{ (config: PressabilityConfig): GestureResponderHandlers; (config: null): null; "
+      "(config: PressabilityConfig | null): GestureResponderHandlers | null }");
+  zxv_export("View", zxv_callback(native_view), "(props: ViewProps) => Element");
   zxv_export("Text", zxv_callback(text), "(props: PressableProps) => Element");
   zxv_export("TouchableOpacity", zxv_callback(touch_opacity),
              "(props: TouchableProps) => Element");
@@ -825,6 +929,11 @@ static void zx_module_init(void) {
   system_effect = zxv_import("./react.c", "react_effect");
   zxv_export("Platform", platform_api, "PlatformStatic");
 #include "native_system_exports.h"
+  zxv_export(
+      "processColor", zxv_callback(process_color),
+      "(color: string | number | null | undefined) => number | null | undefined");
+  zxv_export("PlatformColor", zxv_bind(platform_color, zxv_undefined()),
+             "(...colors: string[]) => string");
   zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions)),
              "{get: (name: 'window' | 'screen') => ScaledSize}");
   zxv_export("useWindowDimensions", zxv_callback(window_size), "() => ScaledSize");

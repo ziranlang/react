@@ -17,8 +17,19 @@ export function prepare() {
         return new FormData(request.form, request.submitter ?? undefined);
       }
     },
-    call: () =>
-      JSON.stringify({
+    call(request) {
+      if (request.startsWith("color:")) {
+        const color = request.slice(6);
+        if (!CSS.supports("color", color)) {
+          return;
+        }
+        const context = document.createElement("canvas").getContext("2d");
+        context.fillStyle = color;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
+        return String(((r * 256 + g) * 256 + b) * 256 + a);
+      }
+      return JSON.stringify({
         os: "web",
         version: navigator.userAgent,
         width: screen.width,
@@ -26,6 +37,7 @@ export function prepare() {
         window: { width: window.innerWidth, height: window.innerHeight },
         scale: devicePixelRatio,
         fontScale: 1
-      })
+      });
+    }
   };
 }

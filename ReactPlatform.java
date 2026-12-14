@@ -286,6 +286,36 @@ public final class ReactPlatform {
     }
     private Object invoke(String op, JSONArray args) throws JSONException {
         switch (op) {
+            case "platformColor": {
+                Activity a = activity();
+                Resources resources = a.getResources();
+                for (int i = 0; i < args.length(); i++) {
+                    String name = args.getString(i);
+                    boolean attr = name.startsWith("?");
+                    if (attr || name.startsWith("@"))
+                        name = name.substring(1);
+                    int id = resources.getIdentifier(
+                        name, attr ? "attr" : "color", a.getPackageName());
+                    if (id == 0)
+                        continue;
+                    if (attr) {
+                        android.util.TypedValue resolved =
+                            new android.util.TypedValue();
+                        if (!a.getTheme().resolveAttribute(id, resolved, true))
+                            continue;
+                        if (resolved.type
+                                >= android.util.TypedValue.TYPE_FIRST_COLOR_INT
+                            && resolved.type
+                                <= android.util.TypedValue.TYPE_LAST_COLOR_INT)
+                            return resolved.data;
+                        id = resolved.resourceId;
+                    }
+                    if (id != 0 && "color".equals(resources.getResourceTypeName(id)))
+                        return Build.VERSION.SDK_INT >= 23 ? a.getColor(id)
+                                                           : resources.getColor(id);
+                }
+                throw new IllegalArgumentException("Unknown platform color");
+            }
             case "currentState":
                 return appState;
             case "stateEvents":

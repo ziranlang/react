@@ -8,6 +8,21 @@ regenerate the editor interfaces after changing a signature.
 
 ## React Native views
 
+The Android host uses the current Activity for `Alert`, `PermissionsAndroid`,
+`Linking`, `Share`, `Keyboard`, `AppState`, `ToastAndroid` and resource colors.
+`Appearance`, `useColorScheme`, `AccessibilityInfo`, `I18nManager`, `Clipboard`
+and `Vibration` use Android system services. Declare permissions in the app
+manifest, including `android.permission.VIBRATE` for vibration. Embedded guests
+need the corresponding operations enabled on their service broker. These
+Android calls are unavailable in the Linux and browser hosts.
+
+`Animated.View`, `Text`, `ScrollView` and `Image` observe animated style
+values. The ZX scheduler drives timing and spring updates in the C99 module.
+Numeric interpolation, offsets, XY channels, colors, listeners and cancellation
+are supported. There is no separate Android animation thread. `PanResponder`
+uses a single pointer. `usePressability` supports press, release, long press
+and cancellation. Export counts alone do not establish behavioral parity.
+
 Map `"react-native" = "ziran/react/native"` in `[imports]` alongside `react`.
 The C99 entry renders View, Text, Pressable, Button, TextInput, Switch, Image,
 ImageBackground, ScrollView, FlatList and VirtualizedList through the ZX view host. StyleSheet supports density-aware `hairlineWidth`, object
