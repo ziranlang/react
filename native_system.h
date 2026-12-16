@@ -1,9 +1,9 @@
 /* Keep callbacks, promises and subscription lifetimes inside the C99 module.
- * Android receives only the serializable arguments of the requested operation. */
+ * Providers receive only the serializable arguments of the requested operation. */
 static zx_value android_host, system_effect;
 
 static zx_value host_reply(zx_value op, zx_value args) {
-  if (zxv_truth(android_host)) {
+  if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea")) {
     zx_value request = zxv_json_stringify(zxv_record("op", op, "args", args));
     zx_value result = zxv_call1(zxv_service("react"), request);
     if (zxv_is_string(result)) {
@@ -14,7 +14,7 @@ static zx_value host_reply(zx_value op, zx_value args) {
     }
   }
   return zxv_record("error",
-                    zxv_concat(zxv_string("Android service unavailable: "), op));
+                    zxv_concat(zxv_string("Platform service unavailable: "), op));
 }
 
 static zx_value host_sync(zx_value op, zx_value args) {

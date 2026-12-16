@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Expose the native ZX document and inline HTML parser on Linux. Read network
+  state and safe-area insets on Linux and in browsers.
+
 - Preserve the root component across surface prop updates. Expose callable app entries, registry snapshots and host-initiated headless tasks.
 - Add drawer gestures, layout transitions, Android HTTP networking and a debug banner for explicit LogBox messages.
 - Add notification and settings event handling and adapters for registered Apple platform providers.

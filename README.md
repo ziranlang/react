@@ -153,7 +153,13 @@ react = "ziran/react"
   frames, remote assets and a browser messaging bridge are unavailable.
 - SVG maps the shapes and paint elements in `svg.d.ts` to ZX graphics.
 - AsyncStorage uses private Android preferences. NetInfo reads the active
-  connection and requires `android.permission.ACCESS_NETWORK_STATE`.
+  connection on Android with `android.permission.ACCESS_NETWORK_STATE`.
+  Linux checks active, addressed interfaces and browsers use `navigator.onLine`.
+  An active link alone leaves `isInternetReachable` unknown.
+- On Linux, safe-area measurements use the client viewport inside the window
+  decorations. Browsers read the CSS safe-area insets. Linux and Android share
+  the same script-free parser for inline HTML. Native DOM roots use the ZX
+  runner's document.
 
 The generated `.d.ts` files describe the implemented subset. Registry lookup
 alone does not guarantee method or behavioral parity. Nested navigators,

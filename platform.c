@@ -25,14 +25,12 @@ static int color_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
   free(text);
   return matches;
 }
-#ifdef __ANDROID__
-#include "android.h"
+
 #include "markup.h"
 
-static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
-  ZxValue color;
-  if (color_request(r, request, &color)) {
-    return color;
+static int content_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
+  if (color_request(r, request, result)) {
+    return 1;
   }
   if (request.type == ZX_STRING && request.heap->length >= 5 &&
       request.heap->text[0] == 'h') {
@@ -42,13 +40,25 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
       HtmlDocument *doc = html_document_parse(bytes + 5, length - 5);
       free(bytes);
       if (!doc) {
-        return zx_void();
+        *result = zx_void();
+        return 1;
       }
-      ZxValue result = markup_elements(r, html_document_root(doc), 0);
+      ZxValue elements = markup_elements(r, html_document_root(doc), 0);
       html_document_free(doc);
-      return result.type == ZX_ARRAY ? zx_json_stringify(r, result) : zx_void();
+      *result = elements.type == ZX_ARRAY ? zx_json_stringify(r, elements) : zx_void();
+      return 1;
     }
     free(bytes);
+  }
+  return 0;
+}
+#ifdef __ANDROID__
+#include "android.h"
+
+static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
+  ZxValue result;
+  if (content_request(r, request, &result)) {
+    return result;
   }
   return zx_java_call(r, state, request);
 }
@@ -59,14 +69,76 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
                       zx_java_dispose);
 }
 #else
-#include <stdio.h>
+#include "platform/posix/network.h"
 #include <sys/utsname.h>
+
+static int matches(ZxValue value, const char *name) {
+  if (value.type != ZX_STRING || value.heap->length != strlen(name)) {
+    return 0;
+  }
+  for (size_t i = 0; i < value.heap->length; i++) {
+    if (value.heap->text[i] != (unsigned char)name[i]) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
+  (void)state;
+  if (matches(request, "document")) {
+    return zx_call(r, zx_builtin(r, ZX_BUILTIN_DOCUMENT), NULL, 0);
+  }
+  if (request.type != ZX_OBJECT) {
+    return zx_void();
+  }
+  ZxValue reset = zx_get(r, request, zx_utf8(r, "resetForm"));
+  if (reset.type != ZX_VOID) {
+    return zx_method(r, reset, zx_utf8(r, "reset"), NULL, 0);
+  }
+  ZxValue form = zx_get(r, request, zx_utf8(r, "form"));
+  if (form.type == ZX_VOID) {
+    return zx_void();
+  }
+  ZxValue doc = zx_get(r, form, zx_utf8(r, "ownerDocument"));
+  ZxValue window = zx_get(r, doc, zx_utf8(r, "defaultView"));
+  ZxValue args[] = {form, zx_get(r, request, zx_utf8(r, "submitter"))};
+  return zx_method(r, window, zx_utf8(r, "FormData"), args,
+                   args[1].type == ZX_VOID || args[1].type == ZX_NULL ? 1 : 2);
+}
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   (void)state;
-  ZxValue color;
-  if (color_request(r, request, &color)) {
-    return color;
+  ZxValue result;
+  if (content_request(r, request, &result)) {
+    return result;
+  }
+  if (!matches(request, "metrics")) {
+    ZxValue parsed = zx_json_parse(r, request, 1);
+    ZxValue body = zx_get(r, parsed, zx_utf8(r, "value"));
+    if (body.type != ZX_OBJECT) {
+      return zx_void();
+    }
+    ZxValue op = zx_get(r, body, zx_utf8(r, "op"));
+    if (matches(op, "safeArea")) {
+      /* The desktop viewport is the client area, inside all window decorations. */
+      return zx_utf8(r, "{\"value\":{\"paddingTop\":0,\"paddingBottom\":0,"
+                        "\"paddingLeft\":0,\"paddingRight\":0}}");
+    }
+    if (matches(op, "networkState")) {
+      int connected = zx_network_connected();
+      char data[160];
+      snprintf(data, sizeof data,
+               "{\"value\":{\"type\":\"%s\",\"isConnected\":%s,"
+               "\"isInternetReachable\":%s,\"details\":null}}",
+               connected == 0 ? "none" : "unknown",
+               connected < 0 ? "null"
+               : connected   ? "true"
+                             : "false",
+               connected == 0 ? "false" : "null");
+      return zx_utf8(r, data);
+    }
+    return zx_void();
   }
   struct utsname os;
   if (uname(&os)) {
@@ -91,5 +163,6 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
 void zx_react_prepare(ZxRuntime *r, void *host) {
   (void)host;
   zx_register_service(r, "react", react_service, NULL, NULL);
+  zx_register_value_service(r, "react", react_values, NULL, NULL);
 }
 #endif
