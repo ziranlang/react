@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Align shared UI dependency revisions with the persistent floating surface API.
+
 - Expose the native ZX document and inline HTML parser on Linux. Read network
   state and safe-area insets on Linux and in browsers.
 
