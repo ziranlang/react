@@ -1183,4 +1183,5 @@ export declare const DeviceInfo: {
 };
 export declare const NativeModules: Record<string, any>;
 export declare const TurboModuleRegistry: NativeModuleRegistry;
+
 export declare function react_android_sync(op: unknown, args: unknown): unknown;
