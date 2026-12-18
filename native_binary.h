@@ -47,7 +47,7 @@ static zx_value blob_create(zx_value parts, zx_value id) {
     }
   }
   zxv_set(blobs, id,
-          zxv_call1(zxv_import("../bytes/buffer.c", "zx_buffer_concat"), list));
+          zxv_call1(zxv_import("ziran/bytes/buffer.c", "zx_buffer_concat"), list));
   return zxv_undefined();
 }
 
@@ -248,7 +248,7 @@ static void install_binary(zx_value events) {
   blobs = zxv_object();
   sockets = zxv_object();
   socket_blobs = zxv_object();
-  byte_buffer = zxv_call0(zxv_import("../bytes/buffer.c", "zx_buffer_constructor"));
+  byte_buffer = zxv_call0(zxv_import("ziran/bytes/buffer.c", "zx_buffer_constructor"));
   zx_value api = zxv_record("connect", zxv_bind(socket_open, zxv_null()), "send",
                             zxv_bind(socket_write, zxv_string("text")), "sendBinary",
                             zxv_bind(socket_write, zxv_string("binary")), "ping",

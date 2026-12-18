@@ -1122,7 +1122,7 @@ static void zx_module_init(void) {
       "failure?:(error:Error)=>void):void;prefetch(uri:string,callback?:(id:number)=>"
       "void):Promise<boolean>;abortPrefetch(id:number):void;queryCache(uris:string[]):"
       "Promise<Record<string,string>>;}");
-  scroll_delta = zxv_import("../scroll/client.c", "scroll_by");
+  scroll_delta = zxv_import("ziran/scroll/client.c", "scroll_by");
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   zxv_export("RefreshControl", zxv_callback(refresh_control),
              "(props:RefreshControlProps)=>Element");
