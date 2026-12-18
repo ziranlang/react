@@ -1,15 +1,4 @@
 // Generated from the ZX01 image descriptor table.
-export type JSXNamespace = "React";
-export type FormEvent = {
-  currentTarget: any;
-  target: any;
-  nativeEvent: any;
-  type: string;
-  preventDefault: () => void;
-  stopPropagation: () => void;
-  defaultPrevented: boolean;
-};
-export type JSXFormEvent = FormEvent;
 declare const _kw_default: any;
 export { _kw_default as default };
 export const useFormStatus: any;
