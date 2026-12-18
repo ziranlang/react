@@ -1,21 +1,27 @@
 #include <ziran_value.h>
 
+/* The JSX contract the compiler reads from the view library: JSXNamespace
+   qualifies React.* type names and JSXFormEvent makes intrinsic onSubmit
+   and text onChange handlers receive the form event object instead of the
+   bare value. C's own scalars carry the types: bare zx_value is any, char
+   pointers are strings, _Bool is boolean; C has no word for the rest, so
+   the line annotations stay empty and the shapes speak for themselves. */
+typedef enum { React } JSXNamespace;
+
+typedef struct FormEvent {
+  zx_value currentTarget;
+  zx_value target;
+  zx_value nativeEvent;
+  const char *type;
+  void (*preventDefault)(void);
+  void (*stopPropagation)(void);
+  _Bool defaultPrevented;
+} FormEvent;
+
+typedef FormEvent JSXFormEvent;
+
 static void zx_module_init(void) {
-  /* The JSX contract the compiler reads from the view library, as the
-     previous view declared it: JSXNamespace qualifies React.* type names
-     and JSXFormEvent makes intrinsic onSubmit and text onChange handlers
-     receive the form event object instead of the bare value. */
-  zxv_type_source("export type JSXNamespace = \"React\";\n"
-                  "export type FormEvent = {\n"
-                  "  currentTarget: any;\n"
-                  "  target: any;\n"
-                  "  nativeEvent: any;\n"
-                  "  type: string;\n"
-                  "  preventDefault: () => void;\n"
-                  "  stopPropagation: () => void;\n"
-                  "  defaultPrevented: boolean;\n"
-                  "};\n"
-                  "export type JSXFormEvent = FormEvent;\n");
+  zxv_declared_public();
   zx_value api = zxv_object();
 
   zxv_export("createRoot", zxv_import("./react.c", "react_root"));
