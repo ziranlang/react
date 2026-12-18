@@ -251,25 +251,9 @@ static void zx_module_init(void) {
   nav_back = zxv_import("./native.c", "BackHandler");
   nav_element = zxv_import("./react.c", "react_element");
   nav_component = zxv_import("./react.c", "react_component");
-  zxv_type_source(
-      "import type {Element} from 'ziran';",
-      "export interface Route {name:string;key:string;params?:Record<string,unknown>}",
-      "export interface NavigationState {routes:Route[];index:number;type:string}",
-      "export interface Navigation "
-      "{navigate(name:string,params?:object):void;push(name:string,params?:object):"
-      "void;replace(name:string,params?:object):void;goBack():void;pop(count?:number):"
-      "void;popToTop():void;setParams(params:object):void;canGoBack():boolean;getState("
-      "):NavigationState;getCurrentRoute():Route;isReady():boolean;reset(state:{routes:"
-      "{name:string;params?:object}[]}):void}",
-      "export interface Stack "
-      "{Navigator:(props:{initialRouteName?:string;children:(()=>Element)[]})=>Element;"
-      "Screen:(props:{name:string;initialParams?:object;component:(props:{route:Route;"
-      "navigation:Navigation})=>Element})=>Element}");
   zxv_export("NavigationContainer",
-             zxv_call1(nav_component, zxv_callback(nav_container)),
-             "(props:{ref?:{current:Navigation|null};onReady?:()=>void;onStateChange?:("
-             "state:NavigationState)=>void;children:(()=>Element)[]})=>Element");
-  zxv_export("useNavigation", zxv_callback(nav_hook), "<T=Navigation>()=>T");
-  zxv_export("useRoute", zxv_callback(route_hook), "<T=Route>()=>T");
-  zxv_export("createNativeStackNavigator", zxv_callback(nav_factory), "()=>Stack");
+             zxv_call1(nav_component, zxv_callback(nav_container)));
+  zxv_export("useNavigation", zxv_callback(nav_hook));
+  zxv_export("useRoute", zxv_callback(route_hook));
+  zxv_export("createNativeStackNavigator", zxv_callback(nav_factory));
 }

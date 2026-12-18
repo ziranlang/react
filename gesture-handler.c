@@ -132,28 +132,12 @@ static zx_value gesture_detector(zx_value props) {
 static void zx_module_init(void) {
   gesture_view = zxv_import("./native.c", "View");
   gesture_ref = zxv_import("./react.c", "react_ref");
-  zxv_type_source(
-      "import type {Element} from 'ziran';", "import type {ViewProps} from './native';",
-      "export interface GestureEvent "
-      "{x:number;y:number;absoluteX:number;absoluteY:number;translationX:number;"
-      "translationY:number;velocityX:number;velocityY:number;duration:number;"
-      "numberOfPointers:number}",
-      "export interface GestureBuilder "
-      "{onBegin(fn:(event:GestureEvent)=>void):GestureBuilder;onStart(fn:(event:"
-      "GestureEvent)=>void):GestureBuilder;onUpdate(fn:(event:GestureEvent)=>void):"
-      "GestureBuilder;onEnd(fn:(event:GestureEvent,success:boolean)=>void):"
-      "GestureBuilder;onFinalize(fn:(event:GestureEvent,success:boolean)=>void):"
-      "GestureBuilder;enabled(value:boolean):GestureBuilder;minDistance(value:number):"
-      "GestureBuilder;maxDistance(value:number):GestureBuilder;minDuration(ms:number):"
-      "GestureBuilder;maxDuration(ms:number):GestureBuilder}");
-  zxv_export("GestureHandlerRootView", gesture_view, "(props:ViewProps)=>Element");
+  zxv_export("GestureHandlerRootView", gesture_view);
   zxv_export("GestureDetector",
              zxv_call1(zxv_import("./react.c", "react_component"),
-                       zxv_callback(gesture_detector)),
-             "(props:{gesture:GestureBuilder;children?:unknown})=>Element");
+                       zxv_callback(gesture_detector)));
   zxv_export("Gesture",
              zxv_record("Pan", zxv_bind(gesture_create, zxv_string("Pan")), "Tap",
                         zxv_bind(gesture_create, zxv_string("Tap")), "LongPress",
-                        zxv_bind(gesture_create, zxv_string("LongPress"))),
-             "{Pan():GestureBuilder;Tap():GestureBuilder;LongPress():GestureBuilder}");
+                        zxv_bind(gesture_create, zxv_string("LongPress"))));
 }

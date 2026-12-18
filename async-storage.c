@@ -100,9 +100,6 @@ static zx_value storage_operation(zx_value op, zx_value args) {
 
 static void zx_module_init(void) {
   storage_call = zxv_import("./native.c", "react_android_sync");
-  zxv_type_source("type Result<T> = (error: Error | null, value?: T) => void;",
-                  "type Pair = readonly [string,string];",
-                  "type Entries = [string,string|null][];");
   zx_value api = zxv_object();
   const char *ops[] = {"getItem",    "setItem",  "mergeItem",   "removeItem",
                        "multiGet",   "multiSet", "multiRemove", "multiMerge",
@@ -111,14 +108,5 @@ static void zx_module_init(void) {
     u_set(api, ops[i], zxv_bind(storage_operation, zxv_string(ops[i])));
   }
   zxv_export(
-      "default", api,
-      "{getItem(key:string,callback?:Result<string|null>):Promise<string|null>;setItem("
-      "key:string,value:string,callback?:Result<void>):Promise<void>;mergeItem(key:"
-      "string,value:string,callback?:Result<void>):Promise<void>;removeItem(key:string,"
-      "callback?:Result<void>):Promise<void>;multiGet(keys:readonly "
-      "string[],callback?:Result<Entries>):Promise<Entries>;multiSet(pairs:readonly "
-      "Pair[],callback?:Result<void>):Promise<void>;multiMerge(pairs:readonly "
-      "Pair[],callback?:Result<void>):Promise<void>;multiRemove(keys:readonly "
-      "string[],callback?:Result<void>):Promise<void>;getAllKeys(callback?:Result<"
-      "string[]>):Promise<string[]>;clear(callback?:Result<void>):Promise<void>}");
+      "default", api);
 }

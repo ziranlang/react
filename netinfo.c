@@ -79,18 +79,12 @@ static void zx_module_init(void) {
   listeners = zxv_array();
   last_network = zxv_record("type", zxv_string("unknown"), "isConnected", zxv_null(),
                             "isInternetReachable", zxv_null(), "details", zxv_null());
-  zxv_type_source("export interface NetInfoState "
-                  "{type:string;isConnected:boolean|null;isInternetReachable:boolean|"
-                  "null;details:{isConnectionExpensive:boolean}|null}");
   zx_value fetch = zxv_callback(net_fetch), subscribe = zxv_callback(net_subscribe);
-  zxv_export("fetch", fetch, "()=>Promise<NetInfoState>");
-  zxv_export("refresh", fetch, "()=>Promise<NetInfoState>");
-  zxv_export("addEventListener", subscribe,
-             "(listener:(state:NetInfoState)=>void)=>()=>void");
-  zxv_export("useNetInfo", zxv_callback(net_hook), "()=>NetInfoState");
+  zxv_export("fetch", fetch);
+  zxv_export("refresh", fetch);
+  zxv_export("addEventListener", subscribe);
+  zxv_export("useNetInfo", zxv_callback(net_hook));
   zxv_export(
       "default",
-      zxv_record("fetch", fetch, "refresh", fetch, "addEventListener", subscribe),
-      "{fetch:typeof fetch;refresh:typeof refresh;addEventListener:typeof "
-      "addEventListener}");
+      zxv_record("fetch", fetch, "refresh", fetch, "addEventListener", subscribe));
 }

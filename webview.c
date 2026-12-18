@@ -156,18 +156,6 @@ static void zx_module_init(void) {
   document_state = zxv_import("./react.c", "react_state");
   zx_value component = zxv_call1(zxv_import("./react.c", "react_component"),
                                  zxv_callback(document_render));
-  zxv_type_source("import type {Element} from 'ziran';",
-                  "import type {ViewProps} from './native';",
-                  "export interface WebViewHandle {reload():void;stopLoading():void}",
-                  "type "
-                  "Listener=(event:{nativeEvent:{url:string;loading:boolean;"
-                  "description?:string}})=>void;",
-                  "export interface WebViewProps "
-                  "{source:{html:string;baseUrl?:string}|{uri:string;headers?:Record<"
-                  "string,string>};javaScriptEnabled?:false;style?:ViewProps['style'];"
-                  "ref?:{current:WebViewHandle|null};onLoadStart?:Listener;onLoad?:"
-                  "Listener;onError?:Listener;onLoadEnd?:Listener}",
-                  "type DocumentComponent=(props:WebViewProps)=>Element|null;");
-  zxv_export("WebView", component, "DocumentComponent");
-  zxv_export("default", component, "DocumentComponent");
+  zxv_export("WebView", component);
+  zxv_export("default", component);
 }

@@ -47,16 +47,10 @@ static void zx_module_init(void) {
   screen_view = zxv_import("./native.c", "View");
   screen_effect = zxv_import("./react.c", "react_effect");
   screens_enabled = zxv_boolean(1);
-  zxv_type_source("import type {Element} from 'ziran';",
-                  "import type {ViewProps} from './native';",
-                  "export interface ScreenProps extends ViewProps "
-                  "{activityState?:0|1|2;active?:number;onAppear?:()=>void;onDisappear?"
-                  ":()=>void;onWillAppear?:()=>void;onWillDisappear?:()=>void}");
-  zxv_export("enableScreens", zxv_bind(screen_toggle, zxv_null()),
-             "(enabled?:boolean)=>void");
-  zxv_export("screensEnabled", zxv_callback(screen_status), "()=>boolean");
+  zxv_export("enableScreens", zxv_bind(screen_toggle, zxv_null()));
+  zxv_export("screensEnabled", zxv_callback(screen_status));
   zx_value screen = zxv_call1(zxv_import("./react.c", "react_component"),
                               zxv_callback(screen_render));
-  zxv_export("Screen", screen, "(props:ScreenProps)=>Element");
-  zxv_export("ScreenContainer", screen_view, "(props:ViewProps)=>Element");
+  zxv_export("Screen", screen);
+  zxv_export("ScreenContainer", screen_view);
 }

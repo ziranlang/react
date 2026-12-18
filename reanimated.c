@@ -171,23 +171,11 @@ static void zx_module_init(void) {
   shared_ref = zxv_import("./react.c", "react_ref");
   shared_state = zxv_import("./react.c", "react_state");
   shared_effect = zxv_import("./react.c", "react_effect");
-  zxv_type_source("import type {AnimatedStatic,AnimationConfig} from './native';",
-                  "export interface SharedValue<T> "
-                  "{value:T;get():T;set(next:T|((previous:T)=>T)):void;modify(update:("
-                  "value:T)=>T):void;addListener(id:number,fn:(value:T)=>void):void;"
-                  "removeListener(id:number):void}",
-                  "type "
-                  "Driver=(to:number,config?:Partial<AnimationConfig>,callback?:("
-                  "finished:boolean,current:number)=>void)=>number;");
-  zxv_export("default", animated_api, "AnimatedStatic");
-  zxv_export("useSharedValue", zxv_callback(shared_hook),
-             "<T>(initial:T)=>SharedValue<T>");
-  zxv_export("makeMutable", zxv_callback(shared_make),
-             "<T>(initial:T)=>SharedValue<T>");
-  zxv_export("withTiming", zxv_bind(shared_with, zxv_string("timing")), "Driver");
-  zxv_export("withSpring", zxv_bind(shared_with, zxv_string("spring")), "Driver");
-  zxv_export("cancelAnimation", zxv_callback(shared_stop),
-             "<T>(value:SharedValue<T>)=>void");
-  zxv_export("useAnimatedStyle", zxv_callback(shared_style),
-             "<T>(updater:()=>T,deps?:readonly unknown[])=>T");
+  zxv_export("default", animated_api);
+  zxv_export("useSharedValue", zxv_callback(shared_hook));
+  zxv_export("makeMutable", zxv_callback(shared_make));
+  zxv_export("withTiming", zxv_bind(shared_with, zxv_string("timing")));
+  zxv_export("withSpring", zxv_bind(shared_with, zxv_string("spring")));
+  zxv_export("cancelAnimation", zxv_callback(shared_stop));
+  zxv_export("useAnimatedStyle", zxv_callback(shared_style));
 }

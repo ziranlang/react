@@ -87,11 +87,6 @@ static zx_value area_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "import type {Element} from 'ziran';", "import type {ViewProps} from './native';",
-      "export interface EdgeInsets {top:number;right:number;bottom:number;left:number}",
-      "export interface Rect {x:number;y:number;width:number;height:number}",
-      "export interface Metrics {insets:EdgeInsets;frame:Rect}");
   area_sync = zxv_import("./native.c", "react_android_sync");
   area_view = zxv_import("./native.c", "View");
   area_dimensions = zxv_import("./native.c", "Dimensions");
@@ -103,15 +98,10 @@ static void zx_module_init(void) {
   zxv_export("initialWindowMetrics",
              u_is(u_get(zxv_import("./native.c", "Platform"), "OS"), "android")
                  ? area_metrics()
-                 : zxv_null(),
-             "Metrics|null");
+                 : zxv_null());
   zxv_export(
-      "SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)),
-      "(props:{initialMetrics?:Metrics|null;children:(()=>Element)[]})=>Element");
-  zxv_export("SafeAreaView", zxv_call1(wrap, zxv_callback(area_render)),
-             "(props:ViewProps & {edges?:readonly (keyof "
-             "EdgeInsets)[];mode?:'padding'|'margin'})=>Element");
-  zxv_export("useSafeAreaInsets", zxv_bind(area_hook, zxv_string("insets")),
-             "()=>EdgeInsets");
-  zxv_export("useSafeAreaFrame", zxv_bind(area_hook, zxv_string("frame")), "()=>Rect");
+      "SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)));
+  zxv_export("SafeAreaView", zxv_call1(wrap, zxv_callback(area_render)));
+  zxv_export("useSafeAreaInsets", zxv_bind(area_hook, zxv_string("insets")));
+  zxv_export("useSafeAreaFrame", zxv_bind(area_hook, zxv_string("frame")));
 }

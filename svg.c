@@ -31,34 +31,26 @@ static zx_value svg_element(zx_value tag, zx_value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "import type {Element} from 'ziran';",
-      "export interface SvgProps "
-      "{width?:number|string;height?:number|string;viewBox?:string;fill?:string;stroke?"
-      ":string;strokeWidth?:number|string;children?:unknown;[name:string]:unknown}",
-      "type Shape=(props:SvgProps)=>Element|null;");
   zx_value svg = zxv_bind(svg_element, zxv_string("svg"));
-  zxv_export("default", svg, "Shape");
-  zxv_export("Svg", svg, "Shape");
-  zxv_export("G", zxv_bind(svg_element, zxv_string("g")), "Shape");
-  zxv_export("Path", zxv_bind(svg_element, zxv_string("path")), "Shape");
-  zxv_export("Rect", zxv_bind(svg_element, zxv_string("rect")), "Shape");
-  zxv_export("Circle", zxv_bind(svg_element, zxv_string("circle")), "Shape");
-  zxv_export("Ellipse", zxv_bind(svg_element, zxv_string("ellipse")), "Shape");
-  zxv_export("Line", zxv_bind(svg_element, zxv_string("line")), "Shape");
-  zxv_export("Polyline", zxv_bind(svg_element, zxv_string("polyline")), "Shape");
-  zxv_export("Polygon", zxv_bind(svg_element, zxv_string("polygon")), "Shape");
-  zxv_export("Text", zxv_bind(svg_element, zxv_string("text")), "Shape");
-  zxv_export("TSpan", zxv_bind(svg_element, zxv_string("tspan")), "Shape");
-  zxv_export("Defs", zxv_bind(svg_element, zxv_string("defs")), "Shape");
-  zxv_export("ClipPath", zxv_bind(svg_element, zxv_string("clipPath")), "Shape");
-  zxv_export("LinearGradient", zxv_bind(svg_element, zxv_string("linearGradient")),
-             "Shape");
-  zxv_export("RadialGradient", zxv_bind(svg_element, zxv_string("radialGradient")),
-             "Shape");
-  zxv_export("Stop", zxv_bind(svg_element, zxv_string("stop")), "Shape");
-  zxv_export("Use", zxv_bind(svg_element, zxv_string("use")), "Shape");
-  zxv_export("Symbol", zxv_bind(svg_element, zxv_string("symbol")), "Shape");
-  zxv_export("Image", zxv_bind(svg_element, zxv_string("image")), "Shape");
-  zxv_export("Mask", zxv_bind(svg_element, zxv_string("mask")), "Shape");
+  zxv_export("default", svg);
+  zxv_export("Svg", svg);
+  zxv_export("G", zxv_bind(svg_element, zxv_string("g")));
+  zxv_export("Path", zxv_bind(svg_element, zxv_string("path")));
+  zxv_export("Rect", zxv_bind(svg_element, zxv_string("rect")));
+  zxv_export("Circle", zxv_bind(svg_element, zxv_string("circle")));
+  zxv_export("Ellipse", zxv_bind(svg_element, zxv_string("ellipse")));
+  zxv_export("Line", zxv_bind(svg_element, zxv_string("line")));
+  zxv_export("Polyline", zxv_bind(svg_element, zxv_string("polyline")));
+  zxv_export("Polygon", zxv_bind(svg_element, zxv_string("polygon")));
+  zxv_export("Text", zxv_bind(svg_element, zxv_string("text")));
+  zxv_export("TSpan", zxv_bind(svg_element, zxv_string("tspan")));
+  zxv_export("Defs", zxv_bind(svg_element, zxv_string("defs")));
+  zxv_export("ClipPath", zxv_bind(svg_element, zxv_string("clipPath")));
+  zxv_export("LinearGradient", zxv_bind(svg_element, zxv_string("linearGradient")));
+  zxv_export("RadialGradient", zxv_bind(svg_element, zxv_string("radialGradient")));
+  zxv_export("Stop", zxv_bind(svg_element, zxv_string("stop")));
+  zxv_export("Use", zxv_bind(svg_element, zxv_string("use")));
+  zxv_export("Symbol", zxv_bind(svg_element, zxv_string("symbol")));
+  zxv_export("Image", zxv_bind(svg_element, zxv_string("image")));
+  zxv_export("Mask", zxv_bind(svg_element, zxv_string("mask")));
 }
