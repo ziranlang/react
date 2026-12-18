@@ -18,8 +18,11 @@ export const use: any;
 export const useContext: any;
 export const createContext: any;
 export const Children: any;
-export const Profiler: any;
-export const StrictMode: any;
+
+export declare function Profiler(arg0: any): any;
+
+export declare function StrictMode(arg0: any): any;
+
 export const cacheSignal: any;
 export const cache: any;
 export const useDebugValue: any;
@@ -30,7 +33,9 @@ export const useInsertionEffect: any;
 export const useLayoutEffect: any;
 export const useEffect: any;
 export const memo: any;
-export const Fragment: any;
+
+export declare function Fragment(arg0: any): any;
+
 export const isValidElement: any;
 export const cloneElement: any;
 export const createElement: any;
