@@ -48,7 +48,9 @@ static void zx_module_init(void) {
   zxv_set(api, zxv_string("isValidElement"), isValidElement);
 
   zx_value Fragment = zxv_import("./react.c", "react_fragment");
-  zxv_export("Fragment", Fragment);
+  /* Export through the import call itself so the component's public type
+     is the sibling function's, not the erased local variable's. */
+  zxv_export("Fragment", zxv_import("./react.c", "react_fragment"));
   zxv_set(api, zxv_string("Fragment"), Fragment);
 
   zx_value memo = zxv_import("./react.c", "react_pure");
@@ -93,11 +95,11 @@ static void zx_module_init(void) {
   zxv_set(api, zxv_string("cacheSignal"), cacheSignal);
 
   zx_value StrictMode = zxv_import("./react.c", "react_fragment");
-  zxv_export("StrictMode", StrictMode);
+  zxv_export("StrictMode", zxv_import("./react.c", "react_fragment"));
   zxv_set(api, zxv_string("StrictMode"), StrictMode);
 
   zx_value Profiler = zxv_import("./react.c", "react_fragment");
-  zxv_export("Profiler", Profiler);
+  zxv_export("Profiler", zxv_import("./react.c", "react_fragment"));
   zxv_set(api, zxv_string("Profiler"), Profiler);
 
   zx_value Children = zxv_call0(zxv_import("./react.c", "react_children"));
