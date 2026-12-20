@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the same UI revision as Material controls for text, scrolling and rich editing.
+
 - Align shared UI dependency revisions with the persistent floating surface API.
 
 - Expose the native ZX document and inline HTML parser on Linux. Read network
