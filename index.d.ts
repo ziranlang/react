@@ -12,6 +12,25 @@ export interface Context {
   Consumer: (arg0: any) => any;
 }
 
+export type FunctionComponent = (arg0: any) => any;
+
+export interface FragmentProps {
+  key?: any;
+  children: ContextChild[];
+}
+
+export interface ActivityProps {
+  key?: any;
+  mode?: string;
+  children: ContextChild[];
+}
+
+export interface SuspenseProps {
+  key?: any;
+  fallback?: any;
+  children: ContextChild[];
+}
+
 export interface FormEvent {
   currentTarget: any;
   target: any;
@@ -27,8 +46,11 @@ declare const _kw_default: any;
 export { _kw_default as default };
 export declare const useOptimistic: any;
 export declare const useTransition: any;
-export declare const lazy: any;
-export declare const Suspense: any;
+
+export declare function lazy(arg0: any): FunctionComponent;
+
+export declare function Suspense(arg0: SuspenseProps): any;
+
 export declare const PureComponent: any;
 export declare const Component: any;
 export declare const useActionState: any;
@@ -36,8 +58,11 @@ export declare const useDeferredValue: any;
 export declare const addTransitionType: any;
 export declare const startTransition: any;
 export declare const ViewTransition: any;
-export declare const Activity: any;
-export declare const forwardRef: any;
+
+export declare function Activity(arg0: ActivityProps): any;
+
+export declare function forwardRef(arg0: any): FunctionComponent;
+
 export declare const use: any;
 export declare const useContext: any;
 
@@ -47,7 +72,7 @@ export declare const Children: any;
 
 export declare function Profiler(arg0: any): any;
 
-export declare function StrictMode(arg0: any): any;
+export declare function StrictMode(arg0: FragmentProps): any;
 
 export declare const cacheSignal: any;
 export declare const cache: any;
@@ -60,7 +85,7 @@ export declare const useLayoutEffect: any;
 export declare const useEffect: any;
 export declare const memo: any;
 
-export declare function Fragment(arg0: any): any;
+export declare function Fragment(arg0: FragmentProps): any;
 
 export declare const isValidElement: any;
 export declare const cloneElement: any;
@@ -73,6 +98,6 @@ export declare const useMemo: any;
 export declare const useReducer: any;
 export declare const useState: any;
 
-export declare function component(arg0: any): any;
+export declare function component(arg0: any): FunctionComponent;
 
 export declare function createRoot(arg0: any): any;

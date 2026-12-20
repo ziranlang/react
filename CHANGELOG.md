@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Preserve component props and keys in JSX. Render Fragment, StrictMode, Activity
+  and Suspense children inside their owning boundaries so state and effect
+  lifetimes follow mounting, replacement and visibility changes.
+
 - Defer JSX provider children until their context is active. Nested providers,
   conditional reads and explicit null values now respect the nearest provider.
 

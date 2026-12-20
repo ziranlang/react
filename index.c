@@ -23,6 +23,37 @@ typedef struct Context {
 
 extern Context createContext(zx_value initial);
 
+/* The JSX caller must pass props to the component returned by each factory.
+ * A boundary receives unevaluated children so it owns their hooks and keys. */
+typedef zx_value FunctionComponent(zx_value props);
+extern FunctionComponent *component(zx_value render);
+extern FunctionComponent *forwardRef(zx_value render);
+extern FunctionComponent *lazy(zx_value loader);
+
+typedef struct FragmentProps {
+  ZX_OPTIONAL zx_value key;
+  ZX_ARRAY ContextChild *children;
+} FragmentProps;
+
+extern zx_value Fragment(FragmentProps props);
+extern zx_value StrictMode(FragmentProps props);
+
+typedef struct ActivityProps {
+  ZX_OPTIONAL zx_value key;
+  ZX_OPTIONAL const char *mode;
+  ZX_ARRAY ContextChild *children;
+} ActivityProps;
+
+extern zx_value Activity(ActivityProps props);
+
+typedef struct SuspenseProps {
+  ZX_OPTIONAL zx_value key;
+  ZX_OPTIONAL zx_value fallback;
+  ZX_ARRAY ContextChild *children;
+} SuspenseProps;
+
+extern zx_value Suspense(SuspenseProps props);
+
 typedef struct FormEvent {
   zx_value currentTarget;
   zx_value target;
