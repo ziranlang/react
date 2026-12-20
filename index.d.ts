@@ -54,7 +54,9 @@ export declare function Suspense(arg0: SuspenseProps): any;
 export declare const PureComponent: any;
 export declare const Component: any;
 export declare const useActionState: any;
-export declare const useDeferredValue: any;
+
+export declare function useDeferredValue(arg0: any, arg1?: any): any;
+
 export declare const addTransitionType: any;
 export declare const startTransition: any;
 export declare const ViewTransition: any;
@@ -76,7 +78,9 @@ export declare function StrictMode(arg0: FragmentProps): any;
 
 export declare const cacheSignal: any;
 export declare const cache: any;
-export declare const useDebugValue: any;
+
+export declare function useDebugValue(arg0: any, arg1?: any): void;
+
 export declare const useSyncExternalStore: any;
 export declare const useImperativeHandle: any;
 export declare const useEffectEvent: any;
@@ -95,7 +99,9 @@ export declare const useId: any;
 export declare const useRef: any;
 export declare const useCallback: any;
 export declare const useMemo: any;
-export declare const useReducer: any;
+
+export declare function useReducer(arg0: any, arg1: any, arg2?: any): any;
+
 export declare const useState: any;
 
 export declare function component(arg0: any): FunctionComponent;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Accept calls to `useReducer`, `useDebugValue` and `useDeferredValue` without
+  the optional initializer, formatter or initial value.
+
 - Preserve component props and keys in JSX. Render Fragment, StrictMode, Activity
   and Suspense children inside their owning boundaries so state and effect
   lifetimes follow mounting, replacement and visibility changes.

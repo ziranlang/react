@@ -54,6 +54,16 @@ typedef struct SuspenseProps {
 
 extern zx_value Suspense(SuspenseProps props);
 
+/* ZX_OPTIONAL applies to the first parameter on its source line. */
+// clang-format off
+extern zx_value useReducer(zx_value reducer, zx_value initialArg,
+                           ZX_OPTIONAL zx_value init);
+extern zx_value useDeferredValue(zx_value value,
+                                 ZX_OPTIONAL zx_value initialValue);
+extern void useDebugValue(zx_value value,
+                          ZX_OPTIONAL zx_value format);
+// clang-format on
+
 typedef struct FormEvent {
   zx_value currentTarget;
   zx_value target;
