@@ -8,6 +8,21 @@
    the line annotations stay empty and the shapes speak for themselves. */
 typedef enum { React } JSXNamespace;
 
+/* JSX must defer the subtree until the provider frame owns the render. */
+typedef zx_value ContextChild(void);
+
+typedef struct ContextProviderProps {
+  zx_value value;
+  ZX_ARRAY ContextChild *children;
+} ContextProviderProps;
+
+typedef struct Context {
+  zx_value (*Provider)(ContextProviderProps props);
+  zx_value (*Consumer)(zx_value props);
+} Context;
+
+extern Context createContext(zx_value initial);
+
 typedef struct FormEvent {
   zx_value currentTarget;
   zx_value target;

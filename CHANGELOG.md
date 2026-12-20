@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Defer JSX provider children until their context is active. Nested providers,
+  conditional reads and explicit null values now respect the nearest provider.
+
 - Use the same UI revision as Material controls for text, scrolling and rich editing.
 
 - Align shared UI dependency revisions with the persistent floating surface API.
