@@ -6,6 +6,10 @@
 - Describe Children callbacks with numeric indices in C99 and accept omitted
   cloneElement overrides and children while retaining the original element.
 
+- Preserve generic state, memo, callback and ordered ref signatures in portable
+  images, including the distinct state value and setter positions and nullable
+  or undefined ref values when admitted by the initializer.
+
 - Pin `websocket 2a62bd3c`, `scroll c498650c`, `ui 2d5513a9`.
 
 - Accept calls to `useReducer`, `useDebugValue` and `useDeferredValue` without

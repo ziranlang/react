@@ -108,13 +108,23 @@ export declare function cloneElement(arg0: any, arg1?: any, arg2?: any): any;
 export declare const createElement: any;
 export declare const createRef: any;
 export declare const useId: any;
-export declare const useRef: any;
-export declare const useCallback: any;
-export declare const useMemo: any;
+export declare const useRef: (<HookValue>(arg0: HookValue) => { current: HookValue }) &
+  (<HookValue>(arg0: HookValue | null) => { current: HookValue | null }) &
+  (<HookValue>(arg0: HookValue | undefined) => { current: HookValue | undefined });
+export declare const useCallback: <HookValue>(
+  arg0: HookValue,
+  arg1?: any[]
+) => HookValue;
+export declare const useMemo: <HookValue>(
+  arg0: () => HookValue,
+  arg1?: any[]
+) => HookValue;
 
 export declare function useReducer(arg0: any, arg1: any, arg2?: any): any;
 
-export declare const useState: any;
+export declare const useState: <HookValue>(
+  arg0?: HookValue | (() => HookValue)
+) => [HookValue, (arg0: HookValue | ((arg0: HookValue) => HookValue)) => void];
 
 export declare function component(arg0: any): FunctionComponent;
 

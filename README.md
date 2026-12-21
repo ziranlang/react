@@ -2,9 +2,22 @@
 
 React, React DOM, the DOM client and React Native use C99 entries compiled to
 portable ZX. They share the renderer and hook state in `react.c`. Public names
-come from `zxv_export`. The C entries supply type metadata with `zxv_type_source`.
+come from `zxv_export`. The C entries publish their declaration shapes with
+`zxv_declared_public`.
 Run `npm run bindings -- modules/react` in the SDK to
 regenerate the editor interfaces after changing a signature.
+
+`useState`, `useMemo`, `useCallback` and `useRef` retain their type variable in
+the portable image. State preserves the ordered value/setter tuple, including
+the initializer and updater callback types. Ordered ref overloads retain a
+nonnull `current` for a nonnull initializer and preserve null or undefined when
+either is admitted by the initializer, including with an explicit type argument.
+These declarations reuse the
+existing hook implementations in `react.c`; they add no provider or runtime.
+The contracts follow React's [state](https://react.dev/reference/react/useState)
+and [memo](https://react.dev/reference/react/useMemo) documentation and the
+installed React declaration overloads. No upstream
+code is copied; the existing BSD-3-Clause implementation remains in use.
 
 ## React Native views
 

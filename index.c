@@ -76,6 +76,64 @@ extern zx_value cloneElement(zx_value element,
                               ZX_OPTIONAL zx_value children);
 // clang-format on
 
+/* These are declaration shapes, not another hook implementation. Each
+   exported signature binds HookValue independently; react.c owns execution. */
+ZX_PARAMETER typedef struct HookValue {
+  zx_value opaque;
+} HookValue;
+
+typedef union HookInitial {
+  HookValue value;
+  HookValue (*initializer)(void);
+} HookInitial;
+
+typedef union HookUpdate {
+  HookValue value;
+  HookValue (*updater)(HookValue previous);
+} HookUpdate;
+
+ZX_TUPLE typedef struct HookState {
+  HookValue value;
+  void (*set)(HookUpdate next);
+} HookState;
+
+extern HookState useState(ZX_OPTIONAL HookInitial initial);
+
+typedef union HookRefValue {
+  HookValue value;
+  ZX_NULL zx_value null_value;
+} HookRefValue;
+
+typedef struct HookNullableRef {
+  HookRefValue current;
+} HookNullableRef;
+
+typedef struct HookRef {
+  HookValue current;
+} HookRef;
+
+typedef union HookUndefinedValue {
+  HookValue value;
+  ZX_UNDEFINED zx_value undefined_value;
+} HookUndefinedValue;
+
+typedef struct HookUndefinedRef {
+  HookUndefinedValue current;
+} HookUndefinedRef;
+
+ZX_OVERLOAD typedef union HookRefOverloads {
+  HookRef (*present)(HookValue initial);
+  HookNullableRef (*nullable)(HookRefValue initial);
+  HookUndefinedRef (*undefined)(HookUndefinedValue initial);
+} HookRefOverloads;
+
+extern HookRefOverloads useRef;
+// clang-format off
+extern HookValue useMemo(HookValue (*factory)(void),
+                         ZX_OPTIONAL ZX_ARRAY zx_value dependencies);
+extern HookValue useCallback(HookValue callback,
+                             ZX_OPTIONAL ZX_ARRAY zx_value dependencies);
+// clang-format on
 /* ZX_OPTIONAL applies to the first parameter on its source line. */
 // clang-format off
 extern zx_value useReducer(zx_value reducer, zx_value initialArg,
