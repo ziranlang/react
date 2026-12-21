@@ -59,9 +59,9 @@
   },
   "dependencies": {
     "ziran/bytes": "088119b7cfea01cd8d94c22e28276c6c62181f70",
-    "ziran/websocket": "2a62bd3ce9a0ed28aace73acd9fc73922fe7b460",
-    "ziran/scroll": "c498650c70f6119c0abf3728a2b7226f91cb6621",
-    "ziran/ui": "2d5513a95089277e0438723b010bd0f0653ffc9d"
+    "ziran/websocket": "937a38c7555f4d37aa016d20eb8de14b109fa60c",
+    "ziran/scroll": "f74fd184fe00d6be9b4d106ae86397e3a35f4fa4",
+    "ziran/ui": "b7a9c34dc8463c04b6a94fce94613e02ebb4e023"
   },
   "assets": [
     "LICENSE"
