@@ -60,9 +60,9 @@
   "dependencies": {
     "ziran/json": "0890d78c32989858f2f476e1795db29efd615ce8",
     "ziran/bytes": "088119b7cfea01cd8d94c22e28276c6c62181f70",
-    "ziran/websocket": "937a38c7555f4d37aa016d20eb8de14b109fa60c",
-    "ziran/scroll": "f74fd184fe00d6be9b4d106ae86397e3a35f4fa4",
-    "ziran/ui": "b7a9c34dc8463c04b6a94fce94613e02ebb4e023"
+    "ziran/websocket": "bc25c13ce3fc0f6df04dfd44e8281246a0d3d78f",
+    "ziran/scroll": "31ce3c00b35e1417c53c4eec5d5df8eddab50032",
+    "ziran/ui": "81e5105fd675dabb12bf5ac36bc260f5ac1c56a8"
   },
   "assets": [
     "LICENSE"
