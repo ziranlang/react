@@ -54,6 +54,28 @@ typedef struct SuspenseProps {
 
 extern zx_value Suspense(SuspenseProps props);
 
+typedef union ChildrenMap {
+  zx_value items[1];
+  ZX_NULL zx_value null_value;
+  ZX_UNDEFINED zx_value undefined_value;
+} ChildrenMap;
+
+typedef struct ChildrenAPI {
+  double (*count)(zx_value children);
+  zx_value (*only)(zx_value children);
+  ZX_ARRAY zx_value (*toArray)(zx_value children);
+  void (*forEach)(zx_value children, void (*visit)(zx_value child, double index));
+  ChildrenMap (*map)(zx_value children,
+                     zx_value (*visit)(zx_value child, double index));
+} ChildrenAPI;
+
+extern const ChildrenAPI Children;
+// clang-format off
+extern zx_value cloneElement(zx_value element,
+                              ZX_OPTIONAL zx_value props,
+                              ZX_OPTIONAL zx_value children);
+// clang-format on
+
 /* ZX_OPTIONAL applies to the first parameter on its source line. */
 // clang-format off
 extern zx_value useReducer(zx_value reducer, zx_value initialArg,
@@ -75,6 +97,12 @@ typedef struct FormEvent {
 } FormEvent;
 
 typedef FormEvent JSXFormEvent;
+
+/* Missing overrides and children retain the original element's values. */
+static zx_value clone_args(zx_value clone, zx_value args) {
+  return zxv_call3(clone, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
+                   zxv_get(args, zxv_number(2)));
+}
 
 static void zx_module_init(void) {
   zxv_declared_public();
@@ -116,7 +144,7 @@ static void zx_module_init(void) {
   zxv_export("createElement", createElement);
   zxv_set(api, zxv_string("createElement"), createElement);
 
-  zx_value cloneElement = zxv_import("./react.c", "react_clone");
+  zx_value cloneElement = zxv_bind(clone_args, zxv_import("./react.c", "react_clone"));
   zxv_export("cloneElement", cloneElement);
   zxv_set(api, zxv_string("cloneElement"), cloneElement);
 

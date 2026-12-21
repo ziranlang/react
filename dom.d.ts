@@ -1,6 +1,16 @@
 // Generated from the ZX01 image descriptor table.
 export type JSXNamespace = "React";
 
+export type ChildrenMap = any[] | null | undefined;
+
+export interface ChildrenAPI {
+  count: (arg0: any) => number;
+  only: (arg0: any) => any;
+  toArray: (arg0: any) => any[];
+  forEach: (arg0: any, arg1: (arg0: any, arg1: number) => void) => void;
+  map: (arg0: any, arg1: (arg0: any, arg1: number) => any) => ChildrenMap;
+}
+
 export interface FormEvent {
   currentTarget: any;
   target: any;

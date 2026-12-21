@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Describe Children callbacks with numeric indices in C99 and accept omitted
+  cloneElement overrides and children while retaining the original element.
+
 - Pin `websocket 2a62bd3c`, `scroll c498650c`, `ui 2d5513a9`.
 
 - Accept calls to `useReducer`, `useDebugValue` and `useDeferredValue` without

@@ -31,6 +31,16 @@ export interface SuspenseProps {
   children: ContextChild[];
 }
 
+export type ChildrenMap = any[] | null | undefined;
+
+export interface ChildrenAPI {
+  count: (arg0: any) => number;
+  only: (arg0: any) => any;
+  toArray: (arg0: any) => any[];
+  forEach: (arg0: any, arg1: (arg0: any, arg1: number) => void) => void;
+  map: (arg0: any, arg1: (arg0: any, arg1: number) => any) => ChildrenMap;
+}
+
 export interface FormEvent {
   currentTarget: any;
   target: any;
@@ -70,7 +80,7 @@ export declare const useContext: any;
 
 export declare function createContext(arg0: any): Context;
 
-export declare const Children: any;
+export declare const Children: ChildrenAPI;
 
 export declare function Profiler(arg0: any): any;
 
@@ -92,7 +102,9 @@ export declare const memo: any;
 export declare function Fragment(arg0: FragmentProps): any;
 
 export declare const isValidElement: any;
-export declare const cloneElement: any;
+
+export declare function cloneElement(arg0: any, arg1?: any, arg2?: any): any;
+
 export declare const createElement: any;
 export declare const createRef: any;
 export declare const useId: any;
