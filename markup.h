@@ -1,5 +1,4 @@
 #include "ui/html/document.h"
-#include "zx/json.h"
 
 /* Emit only document content. A page cannot create a ZX window, dispatch
  * commands or install event handlers by spelling an app tag in its markup. */

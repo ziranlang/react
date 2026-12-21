@@ -1,4 +1,5 @@
 #include "services.h"
+#include "../json/host.h"
 #include "ui/css/color.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -45,7 +46,15 @@ static int content_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
       }
       ZxValue elements = markup_elements(r, html_document_root(doc), 0);
       html_document_free(doc);
-      *result = elements.type == ZX_ARRAY ? zx_json_stringify(r, elements) : zx_void();
+      if (elements.type != ZX_ARRAY) {
+        *result = zx_void();
+      } else {
+        ZiranJsonHostResult encoded = ziran_json_host_write(r, elements);
+        if (encoded.error) {
+          zx_error("Cannot encode parsed HTML elements: %s", encoded.error);
+        }
+        *result = encoded.value;
+      }
       return 1;
     }
     free(bytes);
@@ -114,8 +123,11 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
     return result;
   }
   if (!matches(request, "metrics")) {
-    ZxValue parsed = zx_json_parse(r, request, 1);
-    ZxValue body = zx_get(r, parsed, zx_utf8(r, "value"));
+    ZiranJsonHostResult parsed = ziran_json_host_read(r, request);
+    if (parsed.error) {
+      return zx_void();
+    }
+    ZxValue body = parsed.value;
     if (body.type != ZX_OBJECT) {
       return zx_void();
     }

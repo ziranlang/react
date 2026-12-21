@@ -58,6 +58,7 @@
     }
   },
   "dependencies": {
+    "ziran/json": "0890d78c32989858f2f476e1795db29efd615ce8",
     "ziran/bytes": "088119b7cfea01cd8d94c22e28276c6c62181f70",
     "ziran/websocket": "937a38c7555f4d37aa016d20eb8de14b109fa60c",
     "ziran/scroll": "f74fd184fe00d6be9b4d106ae86397e3a35f4fa4",
