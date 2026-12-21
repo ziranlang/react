@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pin `websocket 2a62bd3c`, `scroll c498650c`, `ui 2d5513a9`.
+
 - Accept calls to `useReducer`, `useDebugValue` and `useDeferredValue` without
   the optional initializer, formatter or initial value.
 
