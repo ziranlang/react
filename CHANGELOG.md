@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Forward explicit successful form submission callbacks to React form handlers.
+
 - Use the shared raw JSON codec for native HTML and platform messages.
 - Describe Children callbacks with numeric indices in C99 and accept omitted
   cloneElement overrides and children while retaining the original element.

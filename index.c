@@ -151,6 +151,7 @@ typedef struct FormEvent {
   const char *type;
   void (*preventDefault)(void);
   void (*stopPropagation)(void);
+  void (*submitted)(void);
   _Bool defaultPrevented;
 } FormEvent;
 

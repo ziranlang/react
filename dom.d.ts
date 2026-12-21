@@ -18,6 +18,7 @@ export interface FormEvent {
   type: string;
   preventDefault: () => void;
   stopPropagation: () => void;
+  submitted: () => void;
   defaultPrevented: boolean;
 }
 

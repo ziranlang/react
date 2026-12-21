@@ -28,6 +28,9 @@ static zx_value form_event(zx_value binding, zx_value args) {
   u_set(event, "defaultPrevented", zxv_boolean(u_is(type, "submit")));
   u_set(event, "preventDefault", zxv_bind(prevent_event, event));
   u_set(event, "stopPropagation", zxv_bind(ignore_event, event));
+  if (u_is(type, "submit")) {
+    u_set(event, "submitted", u_get(u_at(args, 0), "submitted"));
+  }
   return zxv_call1(u_get(binding, "handler"), event);
 }
 
