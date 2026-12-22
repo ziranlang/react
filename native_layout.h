@@ -251,8 +251,9 @@ static zx_value layout_animation(void) {
   zxv_call1(zxv_import("./react.c", "react_layout_queue"), layout_requests);
   zx_value types = zxv_object(), properties = zxv_object(), presets = zxv_object(),
            api = zxv_record("Types", types, "Properties", properties, "Presets",
-                            presets, "create", zxv_callback(layout_create),
-                            "configureNext", zxv_callback(configure_layout));
+                            presets, "create",
+                            optional_args(zxv_callback(layout_create)), "configureNext",
+                            optional_args(zxv_callback(configure_layout)));
   const char *names[] = {"linear", "easeInEaseOut", "spring",
                          "easeIn", "easeOut",       "keyboard"},
              *props[] = {"opacity", "scaleX", "scaleY", "scaleXY"};

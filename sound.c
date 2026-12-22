@@ -194,7 +194,10 @@ static zx_value sound_prepare(zx_value sound, zx_value ignored) {
                                                     zxv_string("resource not found")));
 }
 
-static zx_value sound_new(zx_value filename, zx_value base, zx_value ready) {
+/* The base path and the callback are both optional. */
+static zx_value sound_new(zx_value ignored, zx_value args) {
+  (void)ignored;
+  zx_value filename = u_at(args, 0), base = u_at(args, 1), ready = u_at(args, 2);
   if (u_is_function(base)) {
     ready = base;
   }
@@ -240,26 +243,27 @@ static zx_value sound_new(zx_value filename, zx_value base, zx_value ready) {
 
 /* These choose a platform audio session. The mixer has a single output, so
  * there is nothing to select. */
-static zx_value sound_session(zx_value value) {
-  (void)value;
+static zx_value sound_session(zx_value ignored, zx_value args) {
+  (void)ignored;
+  (void)args;
   return zxv_undefined();
 }
 
 static void zx_module_init(void) {
   find_resource = zxv_import("./native.c", "react_resource");
-  mixer_play = zxv_import("ziran/audio/audio.ts", "play");
-  mixer_sequence = zxv_import("ziran/audio/audio.ts", "playSequence");
-  mixer_stop = zxv_import("ziran/audio/audio.ts", "stop");
-  mixer_pause = zxv_import("ziran/audio/audio.ts", "pause");
-  mixer_resume = zxv_import("ziran/audio/audio.ts", "resume");
-  mixer_playing = zxv_import("ziran/audio/audio.ts", "isPlaying");
-  mixer_volume = zxv_import("ziran/audio/audio.ts", "setVolume");
-  mixer_duration = zxv_import("ziran/audio/audio.ts", "duration");
-  zx_value sound = zxv_callback(sound_new);
+  mixer_play = zxv_import("ziran/audio/audio", "play");
+  mixer_sequence = zxv_import("ziran/audio/audio", "playSequence");
+  mixer_stop = zxv_import("ziran/audio/audio", "stop");
+  mixer_pause = zxv_import("ziran/audio/audio", "pause");
+  mixer_resume = zxv_import("ziran/audio/audio", "resume");
+  mixer_playing = zxv_import("ziran/audio/audio", "isPlaying");
+  mixer_volume = zxv_import("ziran/audio/audio", "setVolume");
+  mixer_duration = zxv_import("ziran/audio/audio", "duration");
+  zx_value sound = zxv_bind(sound_new, zxv_null());
   const char *session[] = {"setCategory", "enableInSilenceMode", "setActive", "setMode",
                            "enable",      "setSpeakerPhone"};
   for (size_t i = 0; i < u_count(session); i++) {
-    u_set(sound, session[i], zxv_callback(sound_session));
+    u_set(sound, session[i], zxv_bind(sound_session, zxv_null()));
   }
   const char *folders[] = {"MAIN_BUNDLE", "DOCUMENT", "LIBRARY", "CACHES"};
   for (size_t i = 0; i < u_count(folders); i++) {

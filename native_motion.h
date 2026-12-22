@@ -177,6 +177,6 @@ static zx_value motion_api(void) {
   u_set(api, "stagger", zxv_callback(motion_stagger));
   u_set(api, "delay", zxv_callback(motion_delay));
   u_set(api, "decay", zxv_callback(motion_decay));
-  u_set(api, "event", zxv_callback(motion_event));
+  u_set(api, "event", optional_args(zxv_callback(motion_event)));
   return api;
 }

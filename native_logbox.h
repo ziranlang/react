@@ -97,8 +97,8 @@ static zx_value log_box(void) {
   return zxv_record("install", zxv_callback(log_install), "uninstall",
                     zxv_callback(log_uninstall), "isInstalled",
                     zxv_callback(log_installed), "ignoreLogs", zxv_callback(log_ignore),
-                    "ignoreAllLogs", zxv_callback(log_ignore_all), "clearAllLogs",
-                    zxv_callback(log_clear), "addConsoleLog",
+                    "ignoreAllLogs", optional_args(zxv_callback(log_ignore_all)),
+                    "clearAllLogs", zxv_callback(log_clear), "addConsoleLog",
                     zxv_bind(log_console, zxv_undefined()), "addLog",
                     zxv_callback(log_item), "addException", zxv_callback(log_item));
 }

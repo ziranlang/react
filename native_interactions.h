@@ -164,7 +164,7 @@ static zx_value ripple_view(zx_value props) {
 
 static zx_value touch_native(void) {
   zx_value api = zxv_call1(wrap_component, zxv_callback(ripple_view));
-  u_set(api, "Ripple", zxv_callback(ripple_spec));
+  u_set(api, "Ripple", optional_args(zxv_callback(ripple_spec)));
   u_set(api, "SelectableBackground", zxv_bind(selectable, zxv_boolean(0)));
   u_set(api, "SelectableBackgroundBorderless", zxv_bind(selectable, zxv_boolean(1)));
   u_set(api, "canUseNativeForeground", zxv_callback(foreground_available));

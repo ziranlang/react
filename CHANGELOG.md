@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Accept calls that leave out optional arguments, such as `new Sound(file)`,
+  `Easing.back()`, `new Animated.ValueXY()` and
+  `LayoutAnimation.configureNext(config)`.
+- Import `ziran/bytes`, `ziran/scroll` and `ziran/audio` through their package
+  entries, so apps with locked packages and no local links build.
+- Export the `ReactNode` type.
 - Give plain React Native views, text, pressables, switches, scroll views and
   modals the defaults of React Native 0.88.1 on Android. Views are border-box
   columns, text starts at 14 px black, and line heights are pixels. Elements

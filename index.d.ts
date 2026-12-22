@@ -53,6 +53,7 @@ export interface FormEvent {
 }
 
 export type JSXFormEvent = FormEvent;
+export type ReactNode = any;
 declare const _kw_default: any;
 export { _kw_default as default };
 export declare const __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: any;

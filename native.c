@@ -17,6 +17,15 @@ static void merge(zx_value target, zx_value style) {
   }
 }
 
+/* React Native callers may leave out trailing arguments. */
+static zx_value call_padded(zx_value function, zx_value args) {
+  return zxv_call3(function, u_at(args, 0), u_at(args, 1), u_at(args, 2));
+}
+
+static zx_value optional_args(zx_value function) {
+  return zxv_bind(call_padded, function);
+}
+
 static zx_value create(zx_value styles) {
   return styles;
 }
@@ -701,7 +710,7 @@ static void zx_module_init(void) {
   zxv_export("AssetRegistry", asset_registry());
   zx_value image_component = image_static();
   zxv_export("Image", image_component);
-  scroll_delta = zxv_import("ziran/scroll/client.c", "scroll_by");
+  scroll_delta = zxv_import("ziran/scroll", "scrollBy");
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
   zxv_export("TouchableNativeFeedback", touch_native());
@@ -738,8 +747,9 @@ static void zx_module_init(void) {
   zxv_export("InputAccessoryView", zxv_callback(input_accessory));
   zxv_export("DynamicColorIOS", zxv_callback(dynamic_color));
   developer_items = zxv_object();
-  zxv_export("DevSettings", zxv_record("reload", zxv_callback(developer_reload),
-                                       "addMenuItem", zxv_callback(developer_item)));
+  zxv_export("DevSettings",
+             zxv_record("reload", optional_args(zxv_callback(developer_reload)),
+                        "addMenuItem", zxv_callback(developer_item)));
   zxv_export("DevMenu", zxv_record("show", zxv_callback(developer_menu)));
   zxv_export("StatusBar", status_bar());
   zxv_export("Systrace", systrace());

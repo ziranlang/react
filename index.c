@@ -160,6 +160,9 @@ typedef struct FormEvent {
 
 typedef FormEvent JSXFormEvent;
 
+/* Anything a component can render. */
+ZX_ANY typedef zx_value ReactNode;
+
 /* React.memo has an optional comparator; bound calls accept either arity. */
 static zx_value memo_args(zx_value pure, zx_value args) {
   return zxv_call2(pure, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)));

@@ -306,15 +306,16 @@ static void install_android(zx_value events, zx_value linking, zx_value toast,
   u_set(native_modules, "DevLoadingView",
         zxv_record("showMessage", host_method("loading"), "hide",
                    host_method("loadingHide")));
-  zx_value dev = zxv_record(
-      "reload", zxv_callback(developer_reload), "reloadWithReason",
-      zxv_callback(developer_reload), "addMenuItem", zxv_callback(android_menu_item),
-      "onFastRefresh", zxv_bind(android_dev_action, zxv_string("fastRefresh")),
-      "setProfilingEnabled", host_method("profiling"));
+  zx_value dev =
+      zxv_record("reload", optional_args(zxv_callback(developer_reload)),
+                 "reloadWithReason", optional_args(zxv_callback(developer_reload)),
+                 "addMenuItem", zxv_callback(android_menu_item), "onFastRefresh",
+                 zxv_bind(android_dev_action, zxv_string("fastRefresh")),
+                 "setProfilingEnabled", host_method("profiling"));
   event_module("DevSettings", dev);
   u_set(native_modules, "DevMenu",
         zxv_record("show", zxv_callback(developer_menu), "reload",
-                   zxv_callback(developer_reload), "setProfilingEnabled",
+                   optional_args(zxv_callback(developer_reload)), "setProfilingEnabled",
                    host_method("profiling")));
   zx_value settings = zxv_bind(dev_preference, zxv_string("globalHook"));
   u_set(

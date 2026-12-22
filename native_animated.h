@@ -610,8 +610,9 @@ static zx_value anim_component(zx_value component) {
 }
 
 static zx_value animated(void) {
-  zx_value api = zxv_record("Value", zxv_callback(anim_value), "ValueXY",
-                            zxv_callback(anim_xy), "Color", zxv_callback(anim_color),
+  zx_value api = zxv_record("Value", optional_args(zxv_callback(anim_value)), "ValueXY",
+                            optional_args(zxv_callback(anim_xy)), "Color",
+                            optional_args(zxv_callback(anim_color)),
                             "createAnimatedComponent", zxv_callback(anim_component),
                             "timing", zxv_bind(anim_driver, zxv_boolean(0)), "spring",
                             zxv_bind(anim_driver, zxv_boolean(1)));

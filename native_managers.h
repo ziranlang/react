@@ -264,7 +264,7 @@ static zx_value manager_api(void) {
                     zxv_bind(measure_relative, zxv_undefined()), "getViewManagerConfig",
                     zxv_callback(view_config), "hasViewManagerConfig",
                     zxv_callback(has_view), "dispatchViewManagerCommand",
-                    zxv_callback(dispatch_command));
+                    optional_args(zxv_callback(dispatch_command)));
 }
 
 /* Callable modules are invoked from an embedding ZX host, independently of

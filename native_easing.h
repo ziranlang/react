@@ -154,8 +154,8 @@ static zx_value easing(void) {
   u_set(curves, "exp", zxv_callback(easing_exp));
   u_set(curves, "bounce", zxv_callback(easing_bounce));
   u_set(curves, "poly", zxv_callback(easing_poly));
-  u_set(curves, "back", zxv_callback(easing_back));
-  u_set(curves, "elastic", zxv_callback(easing_elastic));
+  u_set(curves, "back", optional_args(zxv_callback(easing_back)));
+  u_set(curves, "elastic", optional_args(zxv_callback(easing_elastic)));
   u_set(curves, "bezier", zxv_callback(easing_bezier));
   u_set(curves, "in", zxv_callback(easing_in));
   u_set(curves, "out", zxv_callback(easing_out));
