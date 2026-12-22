@@ -37,6 +37,10 @@
   flex-shrink: 1;
 }
 
+:where(.rn-field) {
+  box-sizing: border-box;
+}
+
 /* Placeholder color is independent of the text entered in the field. */
 .rn-input::placeholder {
   color: var(--rn-placeholder-color);

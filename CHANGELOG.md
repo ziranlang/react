@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `onLayout` runs when a view mounts and when its place or size changes, on Linux, Windows and Android. Browsers follow.
+- A `TextInput` keeps its styled width and height, with the padding inside.
 - Registered apps initialize window dimensions against the real surface before mounting their hooks.
 - TextInput draws its placeholder in `placeholderTextColor`, independently of entered text.
 - React Native programs start again on Linux; React now loads the HTML reader it uses.

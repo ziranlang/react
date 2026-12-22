@@ -77,6 +77,10 @@ static zx_value touch_without_feedback(zx_value props) {
   merge(node, child);
   merge(out, u_get(child, "props"));
   merge(out, attributes(props, BOX_OTHER));
+  /* A component child reports its own place; the host only knows elements. */
+  if (u_is_function(u_get(props, "onLayout")) && !zxv_is_string(u_get(child, "tag"))) {
+    u_set(out, "onLayout", u_get(props, "onLayout"));
+  }
   press_handlers(out, props);
   u_set(node, "props", out);
   return node;

@@ -110,6 +110,10 @@ static zx_value attributes(zx_value props, int box) {
   if (!u_is_undefined(key) && !u_is_null(key)) {
     u_set(out, "key", key);
   }
+  zx_value place = u_get(props, "placeHandler");
+  if (u_is_function(place)) {
+    u_set(out, "onLayout", place);
+  }
   /* className is a ZX extension. The app's stylesheet then decides the look, and
    * the element brings nothing but the column of a view. */
   zx_value names = u_get(props, "className"), column = zxv_undefined();
@@ -256,11 +260,14 @@ static zx_value text_input(zx_value props) {
     u_set(out, "disabled", zxv_boolean(1));
   }
   u_set(out, "placeholder", u_get(props, "placeholder"));
+  zx_value names = u_get(out, "className");
+  if (!zxv_is_string(names)) {
+    names = zxv_string("rn-field");
+    u_set(out, "className", names);
+  }
   zx_value placeholder = color_css(u_read(props, "placeholderTextColor"));
   if (!u_is_undefined(placeholder) && !u_is_null(placeholder)) {
-    zx_value names = u_get(out, "className");
-    u_set(out, "className",
-          zxv_is_string(names) ? u_suffix(names, " rn-input") : zxv_string("rn-input"));
+    u_set(out, "className", u_suffix(names, " rn-input"));
     add_style(out, zxv_record("--rn-placeholder-color", placeholder));
   }
   if (zxv_truth(u_read(props, "secureTextEntry"))) {
@@ -1624,10 +1631,11 @@ static void zx_module_init(void) {
   zxv_export("ReactNativeVersion", rn_version());
   zxv_export("UTFSequence", utf_sequences());
   zxv_export("VirtualViewMode", view_modes());
-  zx_value sections = zxv_call1(wrap_component, zxv_callback(section_list));
+  zx_value sections =
+      with_layout(zxv_call1(wrap_component, zxv_callback(section_list)));
   zxv_export("SectionList", sections);
   zxv_export("VirtualizedSectionList",
-             zxv_call1(wrap_component, zxv_callback(virtual_sections)));
+             with_layout(zxv_call1(wrap_component, zxv_callback(virtual_sections))));
   zxv_export("AppRegistry", app_registry());
   zxv_export("renderApplication", zxv_callback(app_view));
   gesture_ref = zxv_import("./react.c", "react_ref");
@@ -1665,14 +1673,14 @@ static void zx_module_init(void) {
   zxv_export("View", view_component);
   zxv_export("Text", text_component);
   zxv_export("TouchableOpacity",
-             zxv_call1(wrap_component, zxv_callback(touch_opacity)));
+             with_layout(zxv_call1(wrap_component, zxv_callback(touch_opacity))));
   zxv_export("TouchableHighlight",
-             zxv_call1(wrap_component, zxv_callback(touch_highlight)));
+             with_layout(zxv_call1(wrap_component, zxv_callback(touch_highlight))));
   captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
   captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
-  zxv_export("TouchableWithoutFeedback", zxv_callback(touch_child));
+  zxv_export("TouchableWithoutFeedback", with_layout(zxv_callback(touch_child)));
   feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));
-  zxv_export("Pressable", zxv_callback(touch_pressable));
+  zxv_export("Pressable", with_layout(zxv_callback(touch_pressable)));
   zxv_export("Button", zxv_callback(touch_button));
   zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)));
   zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(switch_view)));
@@ -1694,14 +1702,14 @@ static void zx_module_init(void) {
   anim_hosts =
       zxv_list(view_component, text_component, image_component, scroll_component);
   zx_value animated_api = motion_api(),
-           flat = zxv_call1(wrap_component, zxv_callback(flat_list));
+           flat = with_layout(zxv_call1(wrap_component, zxv_callback(flat_list)));
   u_set(animated_api, "FlatList", anim_component(flat));
   u_set(animated_api, "SectionList", anim_component(sections));
   zxv_export("Animated", animated_api);
   zxv_export("FlatList", flat);
   zxv_export("VirtualizedList",
-             zxv_call1(wrap_component, zxv_callback(virtualized_list)));
-  zxv_export("ImageBackground", zxv_callback(image_background));
+             with_layout(zxv_call1(wrap_component, zxv_callback(virtualized_list))));
+  zxv_export("ImageBackground", with_layout(zxv_callback(image_background)));
   zxv_export("Easing", easing());
   zx_value events = device_events();
   zxv_export("EventEmitter", zxv_callback(new_emitter));

@@ -124,6 +124,8 @@ static zx_value animated_input(zx_value binding, zx_value args) {
   return u_is_function(fn) ? zxv_call(fn, args) : zxv_undefined();
 }
 
+#include "native_onlayout.h"
+
 static zx_value render_handle(zx_value component, zx_value args) {
   zx_value props = u_at(args, 0), ref = u_get(props, "ref"),
            slot = zxv_call1(gesture_ref, zxv_null()), handle = u_get(slot, "current");
@@ -157,6 +159,7 @@ static zx_value render_handle(zx_value component, zx_value args) {
     merge(style, u_get(animated_props, "style"));
     u_set(input, "style", style);
   }
+  watch_layout(input, handle);
   u_set(input, "ref", zxv_undefined());
   zx_value id = u_read(props, "nativeID");
   if (!zxv_is_string(id)) {
@@ -175,9 +178,9 @@ static zx_value render_handle(zx_value component, zx_value args) {
 
 static zx_value render_managed(zx_value entry, zx_value args) {
   zx_value props = u_at(args, 0), ref = u_get(props, "ref");
-  return zxv_call1(
-      u_get(entry, u_is_function(ref) || u_is_object(ref) ? "withRef" : "render"),
-      props);
+  int mounted =
+      u_is_function(ref) || u_is_object(ref) || u_is_function(u_get(props, "onLayout"));
+  return zxv_call1(u_get(entry, mounted ? "withRef" : "render"), props);
 }
 
 static zx_value register_view(const char *name, zx_value component) {
