@@ -166,6 +166,18 @@ static zx_value set_dimensions(zx_value dims) {
   return zxv_undefined();
 }
 
+/* Android restarts the activity for a new font size or density. Every other change
+ * of the window reaches the viewport first, which costs no call into Java. */
+static zx_value dimension_watch(zx_value state) {
+  zx_value viewport =
+      zxv_truth(android_host) ? zxv_json_stringify(zxv_viewport()) : zxv_undefined();
+  if (zxv_is_string(viewport) && zxv_equal(viewport, u_get(state, "viewport"))) {
+    return zxv_undefined();
+  }
+  u_set(state, "viewport", viewport);
+  return dimension_sample(state);
+}
+
 static zx_value dimension_sample(zx_value state) {
   zx_value next = android_read_dimensions(), serialized = zxv_json_stringify(next);
   if (!zxv_equal(serialized, u_get(state, "previous"))) {
@@ -183,7 +195,7 @@ static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
   zx_value state = zxv_record("listener", listener, "previous",
                               zxv_json_stringify(android_read_dimensions()),
                               "dimensions", zxv_boolean(1));
-  return observe(state, zxv_callback(dimension_sample), 150);
+  return observe(state, zxv_callback(dimension_watch), 150);
 }
 
 static zx_value size_changed(zx_value setter, zx_value args) {
