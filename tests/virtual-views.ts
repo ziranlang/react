@@ -32,7 +32,8 @@ export function probe() {
     { rootTag: 3, initialProps: { title: "Shown" } },
     1
   );
-  if (renderApplication(3) !== "Shown") throw new Error("The root was not drawn");
+  const root = renderApplication(3) as any;
+  if (root.children[0] !== "Shown") throw new Error("The root was not drawn");
   AppRegistry.unmountApplicationComponentAtRootTag(3);
   return 43;
 }

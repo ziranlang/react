@@ -31,7 +31,21 @@ static zx_value unmount_app(zx_value tag) {
 
 static zx_value app_view(zx_value tag) {
   zx_value state = zxv_get(mounted_apps, zxv_to_string(tag));
-  return u_is_object(state) ? zxv_call0(u_get(state, "root")) : zxv_null();
+  if (!u_is_object(state)) {
+    return zxv_null();
+  }
+  /* React Native mounts an app inside a root view that fills its surface. */
+  zx_value view = zxv_call0(u_get(state, "root"));
+  if (u_is_object(view) && u_is(u_get(view, "tag"), "window")) {
+    return view;
+  }
+  /* A key reaches the document handler even when nothing has the focus. */
+  return u_element(zxv_string("div"),
+                   zxv_record("onDocumentKeyDown", back_callback, "style",
+                              zxv_string("display:flex;flex-direction:column;"
+                                         "width:100%;height:100%;"
+                                         "min-width:0;min-height:0")),
+                   zxv_list(view));
 }
 
 static zx_value mount_app(zx_value provider, zx_value args) {

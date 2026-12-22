@@ -1,4 +1,34 @@
 #include "../ui/components.h"
+
+/* The provider receives its children as functions, so they render inside it and
+ * can read the insets. */
+typedef zx_value SafeAreaChild(void);
+
+typedef struct SafeAreaProviderProps {
+  ZX_OPTIONAL zx_value initialMetrics;
+  ZX_OPTIONAL zx_value style;
+  ZX_OPTIONAL zx_value key;
+  ZX_ARRAY SafeAreaChild *children;
+} SafeAreaProviderProps;
+
+typedef struct EdgeInsets {
+  double top;
+  double right;
+  double bottom;
+  double left;
+} EdgeInsets;
+
+typedef struct Rect {
+  double x;
+  double y;
+  double width;
+  double height;
+} Rect;
+
+extern zx_value SafeAreaProvider(SafeAreaProviderProps props);
+extern EdgeInsets useSafeAreaInsets(void);
+extern Rect useSafeAreaFrame(void);
+
 static zx_value area_sync, area_view, area_dimensions, area_state, area_effect,
     area_context, area_read;
 
@@ -15,9 +45,30 @@ static zx_value area_metrics(void) {
                                u_get(window, "height")));
 }
 
+/* Unchanged metrics keep their object, so nothing renders for them. */
+static zx_value area_next(zx_value previous) {
+  static const char *insets[] = {"top", "right", "bottom", "left"},
+                    *frame[] = {"x", "y", "width", "height"};
+  zx_value next = area_metrics(), old = u_get(previous, "insets"),
+           new = u_get(next, "insets");
+  for (size_t i = 0; i < u_count(insets); i++) {
+    if (u_num(old, insets[i]) != u_num(new, insets[i])) {
+      return next;
+    }
+  }
+  old = u_get(previous, "frame");
+  new = u_get(next, "frame");
+  for (size_t i = 0; i < u_count(frame); i++) {
+    if (u_num(old, frame[i]) != u_num(new, frame[i])) {
+      return next;
+    }
+  }
+  return previous;
+}
+
 static zx_value area_update(zx_value setter, zx_value args) {
   (void)args;
-  return zxv_call1(setter, area_metrics());
+  return zxv_call1(setter, zxv_callback(area_next));
 }
 
 static zx_value area_watch(zx_value setter, zx_value args) {
@@ -30,8 +81,8 @@ static zx_value area_watch(zx_value setter, zx_value args) {
 
 static zx_value area_provider(zx_value props) {
   zx_value initial = u_get(props, "initialMetrics"),
-           pair =
-               zxv_call1(area_state, u_is_object(initial) ? initial : area_metrics());
+           pair = zxv_call1(
+               area_state, u_is_object(initial) ? initial : zxv_callback(area_metrics));
   zxv_call2(area_effect, zxv_bind(area_watch, u_at(pair, 1)), zxv_array());
   return zxv_call1(
       u_get(area_context, "Provider"),
@@ -87,19 +138,7 @@ static zx_value area_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface EdgeInsets { top: number; right: number; bottom: number; "
-      "left: number; }\n"
-      "export interface Rect { x: number; y: number; width: number; height: number; "
-      "}\n"
-      "export interface Metrics { insets: EdgeInsets; frame: Rect; }\n"
-      "export declare const initialWindowMetrics: Metrics | null;\n"
-      "export declare const SafeAreaProvider: (props: { initialMetrics?: Metrics | "
-      "null; children?: any; style?: any }) => any;\n"
-      "export declare const SafeAreaView: (props: { edges?: any; mode?: \"padding\" "
-      "| \"margin\"; children?: any; style?: any; testID?: string }) => any;\n"
-      "export declare const useSafeAreaInsets: () => EdgeInsets;\n"
-      "export declare const useSafeAreaFrame: () => Rect;\n");
+  zxv_declared_public();
   area_sync = zxv_import("./native.c", "react_android_sync");
   area_view = zxv_import("./native.c", "View");
   area_dimensions = zxv_import("./native.c", "Dimensions");
@@ -112,8 +151,7 @@ static void zx_module_init(void) {
              u_is(u_get(zxv_import("./native.c", "Platform"), "OS"), "android")
                  ? area_metrics()
                  : zxv_null());
-  zxv_export(
-      "SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)));
+  zxv_export("SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)));
   zxv_export("SafeAreaView", zxv_call1(wrap, zxv_callback(area_render)));
   zxv_export("useSafeAreaInsets", zxv_bind(area_hook, zxv_string("insets")));
   zxv_export("useSafeAreaFrame", zxv_bind(area_hook, zxv_string("frame")));

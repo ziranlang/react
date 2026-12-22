@@ -13,27 +13,21 @@ export interface EdgeInsets {
   left: number;
 }
 
-export interface Metrics {
-  insets: EdgeInsets;
-  frame: Rect;
+export interface SafeAreaProviderProps {
+  initialMetrics?: any;
+  style?: any;
+  key?: any;
+  children: SafeAreaChild[];
 }
+
+export type SafeAreaChild = () => any;
 
 export declare function useSafeAreaFrame(): Rect;
 
 export declare function useSafeAreaInsets(): EdgeInsets;
 
-export declare function SafeAreaView(arg0: {
-  edges?: any;
-  mode?: "padding" | "margin";
-  children?: any;
-  style?: any;
-  testID?: string;
-}): any;
+export declare const SafeAreaView: any;
 
-export declare function SafeAreaProvider(arg0: {
-  initialMetrics?: Metrics | null;
-  children?: any;
-  style?: any;
-}): any;
+export declare function SafeAreaProvider(arg0: SafeAreaProviderProps): any;
 
-export declare const initialWindowMetrics: Metrics | null;
+export declare const initialWindowMetrics: any | any;

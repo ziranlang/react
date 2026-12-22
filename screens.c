@@ -44,19 +44,6 @@ static zx_value screen_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface ScreenProps { key?: string | number | null; children?: any; "
-      "style?: any; testID?: string; nativeID?: string; accessibilityLabel?: "
-      "string; pointerEvents?: \"auto\" | \"none\" | \"box-none\" | \"box-only\"; "
-      "onLayout?: (event: any) => any; activityState?: 0 | 1 | 2; active?: number; "
-      "enabled?: boolean; onAppear?: (event: any) => any; onDisappear?: (event: "
-      "any) => any; onWillAppear?: (event: any) => any; onWillDisappear?: (event: "
-      "any) => any; }\n"
-      "export declare const enableScreens: (enabled?: boolean) => void;\n"
-      "export declare const screensEnabled: () => boolean;\n"
-      "export declare const Screen: (props: ScreenProps) => any;\n"
-      "export declare const ScreenContainer: (props: { children?: any; style?: any; "
-      "testID?: string }) => any;\n");
   screen_view = zxv_import("./native.c", "View");
   screen_effect = zxv_import("./react.c", "react_effect");
   screens_enabled = zxv_boolean(1);

@@ -2,6 +2,9 @@
  * Providers receive only the serializable arguments of the requested operation. */
 static zx_value system_effect, layout_api;
 
+/* The device emitter carries what the platform reports, under React Native's names. */
+static zx_value system_events;
+
 /* Desktops and browsers have no vibration motor or on-screen keyboard, and a color
  * scheme that the application chose lasts as long as the application. */
 static zx_value chosen_scheme;
@@ -11,7 +14,8 @@ static zx_value desktop_reply(zx_value op, zx_value args) {
       u_is(op, "listenState")) {
     return zxv_object();
   }
-  if (u_is(op, "keyboard")) {
+  /* No link opened a desktop program. */
+  if (u_is(op, "keyboard") || u_is(op, "getInitialURL")) {
     return zxv_record("value", zxv_null());
   }
   if (u_is(op, "currentState")) {
@@ -23,9 +27,10 @@ static zx_value desktop_reply(zx_value op, zx_value args) {
   if (u_is(op, "getRecommendedTimeoutMillis")) {
     return zxv_record("value", u_at(args, 0));
   }
-  const char *settings[] = {"isScreenReaderEnabled", "isReduceMotionEnabled",
-                            "isGrayscaleEnabled", "isInvertColorsEnabled",
-                            "isHighTextContrastEnabled"};
+  const char *settings[] = {
+      "isScreenReaderEnabled",     "isReduceMotionEnabled",
+      "isGrayscaleEnabled",        "isInvertColorsEnabled",
+      "isHighTextContrastEnabled", "isAccessibilityServiceEnabled"};
   for (size_t i = 0; i < u_count(settings); i++) {
     if (u_is(op, settings[i])) {
       return zxv_record("value", zxv_boolean(0));
@@ -43,6 +48,12 @@ static zx_value desktop_reply(zx_value op, zx_value args) {
   return zxv_undefined();
 }
 
+/* The provider's answer as text, or undefined when this host has none. */
+static zx_value host_answer(zx_value request) {
+  zx_value answer = zxv_call1(zxv_service("react"), request);
+  return zxv_is_string(answer) ? answer : zxv_undefined();
+}
+
 static zx_value host_reply(zx_value op, zx_value args) {
   if (!zxv_truth(android_host)) {
     zx_value reply = desktop_reply(op, args);
@@ -53,9 +64,9 @@ static zx_value host_reply(zx_value op, zx_value args) {
   if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea") ||
       u_is(op, "getColorScheme") || u_is(op, "isRTL") || u_is(op, "localeIdentifier") ||
       u_is(op, "doLeftAndRightSwapInRTL")) {
-    zx_value request = zxv_json_stringify(zxv_record("op", op, "args", args));
-    zx_value result = zxv_call1(zxv_service("react"), request);
-    if (zxv_is_string(result)) {
+    zx_value result =
+        host_answer(zxv_json_stringify(zxv_record("op", op, "args", args)));
+    if (!u_is_undefined(result)) {
       zx_value parsed = zxv_json_parse_safe(result);
       if (zxv_truth(u_get(parsed, "ok"))) {
         return u_get(parsed, "value");
@@ -205,7 +216,27 @@ static zx_value observe(zx_value state, zx_value sample, double period) {
   return zxv_record("remove", zxv_bind(end_observation, state));
 }
 
+/* An observed state rarely changes, so compare Android's answer before reading it. */
+static int same_answer(zx_value state) {
+  if (!zxv_truth(android_host)) {
+    return 0;
+  }
+  zx_value request = u_get(state, "request"), answer = zxv_get(observed, request);
+  if (u_is_undefined(answer)) {
+    answer = host_answer(request);
+    zxv_set(observed, request, answer);
+  }
+  if (!u_is_undefined(answer) && zxv_equal(answer, u_get(state, "answer"))) {
+    return 1;
+  }
+  u_set(state, "answer", answer);
+  return 0;
+}
+
 static zx_value sample_system(zx_value state) {
+  if (same_answer(state)) {
+    return zxv_undefined();
+  }
   zx_value listener = u_get(state, "listener"), op = u_get(state, "op"),
            value = zxv_get(observed, op);
   if (u_is_undefined(value)) {
@@ -239,20 +270,73 @@ static zx_value observe_system(zx_value op, zx_value args) {
   if (u_is(op, "getColorScheme")) {
     listener = event;
   }
-  if (u_is(op, "accessibility")) {
-    if (u_is(event, "screenReaderChanged")) {
-      op = zxv_string("isScreenReaderEnabled");
-    } else if (u_is(event, "reduceMotionChanged")) {
-      op = zxv_string("isReduceMotionEnabled");
-    } else if (u_is(event, "accessibilityServiceChanged")) {
-      op = zxv_string("isAccessibilityServiceEnabled");
-    } else {
-      zxv_throw(zxv_error(zxv_string("Unknown accessibility event")));
+  zx_value state =
+      zxv_record("op", op, "event", event, "listener", listener, "previous",
+                 host_sync(op, zxv_array()), "request",
+                 zxv_json_stringify(zxv_record("op", op, "args", zxv_array())));
+  return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
+}
+
+static zx_value nothing(void) {
+  return zxv_undefined();
+}
+
+static zx_value accessibility_changed(zx_value event, zx_value args) {
+  return zxv_method2(system_events, "emit", event, u_at(args, 0));
+}
+
+static zx_value accessibility_remove(zx_value binding, zx_value ignored) {
+  (void)ignored;
+  zx_value subscription = u_get(binding, "subscription"),
+           watch = u_get(binding, "watch");
+  if (u_is_object(subscription)) {
+    u_set(binding, "subscription", zxv_undefined());
+    zxv_method0(subscription, "remove");
+    u_number(watch, "listeners", u_num(watch, "listeners") - 1);
+    if (!u_num(watch, "listeners")) {
+      zxv_method0(u_get(watch, "observation"), "remove");
     }
   }
-  zx_value state = zxv_record("op", op, "event", event, "listener", listener,
-                              "previous", host_sync(op, zxv_array()));
-  return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
+  return zxv_undefined();
+}
+
+/* Listeners for one setting share one observation, which reports each change once. */
+static zx_value accessibility_watches;
+
+static zx_value accessibility_add(zx_value name, zx_value handler) {
+  static const char *const events[][3] = {
+      {"change", "touchExplorationDidChange", "isScreenReaderEnabled"},
+      {"screenReaderChanged", "touchExplorationDidChange", "isScreenReaderEnabled"},
+      {"reduceMotionChanged", "reduceMotionDidChange", "isReduceMotionEnabled"},
+      {"highTextContrastChanged", "highTextContrastDidChange",
+       "isHighTextContrastEnabled"},
+      {"accessibilityServiceChanged", "accessibilityServiceDidChange",
+       "isAccessibilityServiceEnabled"},
+      {"invertColorsChanged", "invertColorDidChange", "isInvertColorsEnabled"},
+      {"grayscaleChanged", "grayscaleModeDidChange", "isGrayscaleEnabled"}};
+  for (size_t i = 0; i < u_count(events); i++) {
+    if (!u_is(name, events[i][0])) {
+      continue;
+    }
+    zx_value event = zxv_string(events[i][1]);
+    zx_value subscription = zxv_method2(system_events, "addListener", event, handler);
+    zx_value watch = zxv_get(accessibility_watches, event);
+    if (u_is_undefined(watch)) {
+      watch = zxv_record("listeners", zxv_number(0));
+      zxv_set(accessibility_watches, event, watch);
+    }
+    if (!u_num(watch, "listeners")) {
+      zx_value changed = zxv_bind(accessibility_changed, event);
+      u_set(watch, "observation",
+            observe_system(zxv_string(events[i][2]), zxv_list(event, changed)));
+    }
+    u_number(watch, "listeners", u_num(watch, "listeners") + 1);
+    return zxv_record(
+        "remove", zxv_bind(accessibility_remove,
+                           zxv_record("subscription", subscription, "watch", watch)));
+  }
+  /* React Native ignores the events that this platform does not have. */
+  return zxv_record("remove", zxv_callback(nothing));
 }
 
 /* Stop every keyboard subscription, or those for EVENT. */
@@ -407,58 +491,87 @@ static zx_value permission_names(void) {
 
 /* Queue pause/resume on the Android side. A suspended renderer must deliver
  * both transitions even when it resumes in its original state. */
-static zx_value lifecycle_events, lifecycle_watch;
-
-static int lifecycle_count(void) {
-  zx_value count = u_get(lifecycle_events, "listenerCount");
-  return (int)(u_value_number(zxv_call1(count, zxv_string("change"))) +
-               u_value_number(zxv_call1(count, zxv_string("focus"))) +
-               u_value_number(zxv_call1(count, zxv_string("blur"))));
-}
+static zx_value lifecycle_watch;
+static int lifecycle_holds;
 
 static zx_value lifecycle_tick(zx_value state) {
   (void)state;
   zx_value changes = host_sync(zxv_string("stateEvents"), zxv_array());
   for (size_t i = 0; i < u_length(changes); i++) {
     zx_value change = u_at(changes, i), event = u_at(zxv_keys(change), 0);
-    zx_value emit = u_get(lifecycle_events, "emit");
     if (u_is(event, "change")) {
-      zxv_call2(emit, event, zxv_get(change, event));
+      zxv_method2(system_events, "emit", zxv_string("appStateDidChange"),
+                  zxv_record("app_state", zxv_get(change, event)));
     } else {
-      zxv_call1(emit, event);
+      zxv_method2(system_events, "emit", zxv_string("appStateFocusChange"),
+                  zxv_boolean(u_is(event, "focus")));
     }
   }
   return zxv_undefined();
 }
 
-static zx_value lifecycle_remove(zx_value subscription, zx_value ignored) {
-  (void)ignored;
-  zxv_call0(u_get(subscription, "remove"));
-  if (!lifecycle_count() && u_is_object(lifecycle_watch)) {
+/* The host reports state changes while anything holds the watch. */
+static void lifecycle_hold(void) {
+  if (!lifecycle_holds++) {
+    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(1)));
+    lifecycle_watch = observe(zxv_record("listener", zxv_callback(lifecycle_tick)),
+                              zxv_callback(lifecycle_tick), 150);
+  }
+}
+
+static void lifecycle_release(void) {
+  if (!--lifecycle_holds) {
     zxv_method0(lifecycle_watch, "remove");
     lifecycle_watch = zxv_undefined();
     host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(0)));
+  }
+}
+
+static zx_value lifecycle_remove(zx_value binding, zx_value ignored) {
+  (void)ignored;
+  zx_value subscription = u_get(binding, "subscription");
+  if (u_is_object(subscription)) {
+    u_set(binding, "subscription", zxv_undefined());
+    zxv_method0(subscription, "remove");
+    lifecycle_release();
+  }
+  return zxv_undefined();
+}
+
+static zx_value lifecycle_call(zx_value listener, zx_value args) {
+  zx_value name = u_get(listener, "name"), handler = u_get(listener, "handler");
+  zx_value value = u_at(args, 0);
+  if (u_is(name, "change")) {
+    zxv_call1(handler, u_get(value, "app_state"));
+  } else if (zxv_truth(value) == u_is(name, "focus")) {
+    call_listener(handler, zxv_array());
   }
   return zxv_undefined();
 }
 
 static zx_value lifecycle_add(zx_value name, zx_value handler) {
-  if (!(u_is(name, "change") || u_is(name, "focus") || u_is(name, "blur")) ||
-      !u_is_function(handler)) {
-    zxv_throw(zxv_error(zxv_string("Invalid AppState subscription")));
+  const char *event = NULL;
+  if (u_is(name, "change")) {
+    event = "appStateDidChange";
+  } else if (u_is(name, "focus") || u_is(name, "blur")) {
+    event = "appStateFocusChange";
+  } else if (!u_is(name, "memoryWarning")) {
+    zxv_throw(zxv_error(zxv_concat(zxv_string("Trying to subscribe to unknown event: "),
+                                   zxv_to_string(name))));
   }
-  if (!lifecycle_count()) {
-    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(1)));
-    lifecycle_watch = observe(zxv_record("listener", zxv_callback(lifecycle_tick)),
-                              zxv_callback(lifecycle_tick), 150);
+  if (event) {
+    handler = zxv_bind(lifecycle_call, zxv_record("name", name, "handler", handler));
+  } else {
+    event = "memoryWarning";
   }
   zx_value subscription =
-      zxv_call2(u_get(lifecycle_events, "addListener"), name, handler);
-  return zxv_record("remove", zxv_bind(lifecycle_remove, subscription));
+      zxv_method2(system_events, "addListener", zxv_string(event), handler);
+  lifecycle_hold();
+  return zxv_record(
+      "remove", zxv_bind(lifecycle_remove, zxv_record("subscription", subscription)));
 }
 
 static zx_value app_state(void) {
-  lifecycle_events = device_events();
   zx_value api = zxv_record("addEventListener", zxv_callback(lifecycle_add),
                             "isAvailable", zxv_boolean(1));
   zxv_define_property(api, zxv_string("currentState"),

@@ -26,13 +26,6 @@ static zx_value state_read(zx_value success, zx_value failure) {
 
 static zx_value forward_android_event(zx_value event, zx_value args) {
   zx_value value = u_at(args, 0);
-  if (u_is(event, "appStateDidChange")) {
-    value = zxv_record("app_state", value);
-  }
-  if (u_is(event, "focus") || u_is(event, "blur")) {
-    value = zxv_boolean(u_is(event, "focus"));
-    event = zxv_string("appStateFocusChange");
-  }
   return zxv_method2(android_events, "emit", event, value);
 }
 
@@ -41,13 +34,8 @@ static zx_value subscribe_android(zx_value owner, zx_value args) {
            entry = zxv_array();
   if (!u_length(subscriptions)) {
     if (u_is(u_get(owner, "name"), "AppState")) {
-      u_push(entry, lifecycle_add(zxv_string("change"),
-                                  zxv_bind(forward_android_event,
-                                           zxv_string("appStateDidChange"))));
-      u_push(entry, lifecycle_add(zxv_string("focus"), zxv_bind(forward_android_event,
-                                                                zxv_string("focus"))));
-      u_push(entry, lifecycle_add(zxv_string("blur"),
-                                  zxv_bind(forward_android_event, zxv_string("blur"))));
+      /* AppState already sends its events to this emitter. */
+      lifecycle_hold();
     } else if (u_is(u_get(owner, "name"), "Appearance")) {
       u_push(entry,
              observe_system(zxv_string("getColorScheme"),
@@ -66,8 +54,11 @@ static zx_value unsubscribe_android(zx_value owner, zx_value args) {
   while (n-- > 0 && u_length(subscriptions)) {
     zxv_method0(subscriptions, "pop");
   }
-  if (!u_length(subscriptions)) {
-    zx_value active = u_get(owner, "active");
+  zx_value active = u_get(owner, "active");
+  if (!u_length(subscriptions) && zxv_is_array(active)) {
+    if (u_is(u_get(owner, "name"), "AppState")) {
+      lifecycle_release();
+    }
     for (size_t i = 0; i < u_length(active); i++) {
       zxv_method0(u_at(active, i), "remove");
     }
@@ -166,6 +157,22 @@ static zx_value set_dimensions(zx_value dims) {
   return zxv_undefined();
 }
 
+/* Android restarts the activity for a new font size or density. Every other change
+ * of the window reaches the viewport first, which costs no call into Java. */
+static zx_value dimension_watch(zx_value state) {
+  if (zxv_truth(android_host)) {
+    zx_value size = zxv_viewport(), width = u_get(size, "width"),
+             height = u_get(size, "height");
+    if (zxv_equal(width, u_get(state, "width")) &&
+        zxv_equal(height, u_get(state, "height"))) {
+      return zxv_undefined();
+    }
+    u_set(state, "width", width);
+    u_set(state, "height", height);
+  }
+  return dimension_sample(state);
+}
+
 static zx_value dimension_sample(zx_value state) {
   zx_value next = android_read_dimensions(), serialized = zxv_json_stringify(next);
   if (!zxv_equal(serialized, u_get(state, "previous"))) {
@@ -183,7 +190,32 @@ static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
   zx_value state = zxv_record("listener", listener, "previous",
                               zxv_json_stringify(android_read_dimensions()),
                               "dimensions", zxv_boolean(1));
-  return observe(state, zxv_callback(dimension_sample), 150);
+  return observe(state, zxv_callback(dimension_watch), 150);
+}
+
+static zx_value size_changed(zx_value setter, zx_value args) {
+  return zxv_call1(setter, u_get(u_at(args, 0), "window"));
+}
+
+/* The window can open or change between the render and its effect. */
+static zx_value watch_size(zx_value state, zx_value ignored) {
+  (void)ignored;
+  zx_value setter = u_get(state, "set"), next = window_size();
+  if (!zxv_equal(zxv_json_stringify(next), zxv_json_stringify(u_get(state, "size")))) {
+    zxv_call1(setter, next);
+  }
+  return u_get(
+      subscribe_dimensions(zxv_string("change"), zxv_bind(size_changed, setter)),
+      "remove");
+}
+
+static zx_value use_window_size(void) {
+  zx_value state = zxv_call1(state_hook, zxv_callback(window_size));
+  zx_value size = u_at(state, 0);
+  zxv_call2(system_effect,
+            zxv_bind(watch_size, zxv_record("set", u_at(state, 1), "size", size)),
+            zxv_array());
+  return size;
 }
 
 static zx_value android_dev_action(zx_value action, zx_value args) {

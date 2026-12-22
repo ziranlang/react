@@ -167,17 +167,6 @@ static zx_value shared_style(zx_value updater) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface SharedValue<T = any> { value: T; get(): T; set(next: any): "
-      "void; modify(update: (value: T) => T): void; addListener(id: number, fn: "
-      "(value: T) => void): void; removeListener(id: number): void; }\n"
-      "export declare const useSharedValue: (initial: any) => SharedValue;\n"
-      "export declare const makeMutable: (initial: any) => SharedValue;\n"
-      "export declare const withTiming: (to: any, config?: any, callback?: "
-      "(finished: boolean, current: any) => any) => any;\n"
-      "export declare const withSpring: (to: any, config?: any, callback?: "
-      "(finished: boolean, current: any) => any) => any;\n"
-      "export declare const cancelAnimation: (value: SharedValue) => void;\n");
   animated_api = zxv_import("./native.c", "Animated");
   shared_ref = zxv_import("./react.c", "react_ref");
   shared_state = zxv_import("./react.c", "react_state");

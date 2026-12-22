@@ -72,8 +72,11 @@ static zx_value modal(zx_value props) {
   } else if (u_is_undefined(color) || u_is_null(color)) {
     color = zxv_string("white");
   }
-  add_style(attrs, zxv_record("width", u_get(screen, "width"), "height",
-                              u_get(screen, "height"), "backgroundColor", color));
+  /* A native dialog keeps a margin around it unless its limits say otherwise. */
+  add_style(attrs,
+            zxv_record("width", u_get(screen, "width"), "maxWidth",
+                       u_get(screen, "width"), "height", u_get(screen, "height"),
+                       "maxHeight", u_get(screen, "height"), "backgroundColor", color));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));

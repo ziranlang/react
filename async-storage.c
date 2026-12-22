@@ -129,7 +129,44 @@ static zx_value storage_operation(zx_value op, zx_value args) {
   return u_get(promise, "promise");
 }
 
+typedef union StorageText {
+  const char *text;
+  ZX_NULL zx_value missing;
+} StorageText;
+
+typedef struct StorageItems {
+  ZX_STRING_INDEX StorageText item;
+} StorageItems;
+
+typedef struct StorageEntries {
+  ZX_STRING_INDEX const char *entry;
+} StorageEntries;
+
+/* The current methods, then the older ones that take pairs and a callback. */
+// clang-format off
+ZX_TYPE_NAME("AsyncStorage") typedef struct AsyncStorage {
+  ZX_PROMISE StorageText (*getItem)(const char *key);
+  ZX_PROMISE void (*setItem)(const char *key, const char *value);
+  ZX_PROMISE void (*removeItem)(const char *key);
+  ZX_PROMISE StorageItems (*getMany)(
+      ZX_ARRAY const char *keys);
+  ZX_PROMISE void (*setMany)(StorageEntries entries);
+  ZX_PROMISE void (*removeMany)(
+      ZX_ARRAY const char *keys);
+  ZX_PROMISE ZX_ARRAY const char *(*getAllKeys)(void);
+  ZX_PROMISE void (*clear)(void);
+  zx_value mergeItem;
+  zx_value multiGet;
+  zx_value multiSet;
+  zx_value multiRemove;
+  zx_value multiMerge;
+} AsyncStorage;
+
+ZX_NAME("default") extern const AsyncStorage storage_api;
+// clang-format on
+
 static void zx_module_init(void) {
+  zxv_declared_public();
   storage_call = zxv_import("./native.c", "react_android_sync");
   zx_value api = zxv_object();
   const char *ops[] = {"getItem",  "setItem",  "mergeItem",   "removeItem",

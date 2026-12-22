@@ -56,33 +56,6 @@ static zx_value batched(zx_value context, zx_value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface ResourceOptions { as?: string; crossOrigin?: string; "
-      "integrity?: string; nonce?: string; fetchPriority?: string; precedence?: "
-      "string; type?: string; media?: string; referrerPolicy?: string; "
-      "imageSrcSet?: string; imageSizes?: string; }\n"
-      "export interface FormData { get(name: string): any; getAll(name: string): "
-      "any[]; has(name: string): boolean; append(name: string, value: any): void; "
-      "set(name: string, value: any): void; delete(name: string): void; }\n"
-      "export type FormStatus = { pending: false; data: null; method: null; action: "
-      "null } | { pending: true; data: FormData; method: string; action: any };\n"
-      "export declare const createPortal: (children: any, container: any, key?: "
-      "string | number | null) => any;\n"
-      "export declare const flushSync: (callback: () => any) => any;\n"
-      "export declare const browser: (reason?: any) => any;\n"
-      "export declare const preconnect: (href: string, options?: { crossOrigin?: "
-      "string }) => void;\n"
-      "export declare const prefetchDNS: (href: string) => void;\n"
-      "export declare const preload: (href: string, options: ResourceOptions) => "
-      "void;\n"
-      "export declare const preloadModule: (href: string, options?: "
-      "ResourceOptions) => void;\n"
-      "export declare const preinit: (href: string, options: ResourceOptions) => "
-      "void;\n"
-      "export declare const preinitModule: (href: string, options?: "
-      "ResourceOptions) => void;\n"
-      "export declare const requestFormReset: (form: any) => void;\n"
-      "export declare const useFormStatus: () => FormStatus;\n");
   zx_value api = zxv_object();
 
   zx_value createPortal =

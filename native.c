@@ -127,7 +127,7 @@ static zx_value attributes(zx_value props, int box) {
     u_set(style, "backgroundColor", u_read(props, "color"));
   }
   if (u_length(zxv_keys(style))) {
-    zx_value text = style_text(ranked_style(style));
+    zx_value text = style_text(style);
     u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
   } else if (!u_is_undefined(column)) {
     u_set(out, "style", column);
@@ -282,7 +282,8 @@ static zx_value image(zx_value props) {
                                   : zxv_string("cover"));
   }
   u_set(input, "style", style);
-  zx_value out = attributes(input, BOX_OTHER), source = u_read(props, "source");
+  zx_value out = attributes(input, BOX_OTHER),
+           source = numbered_resource(u_read(props, "source"));
   if (zxv_is_number(source)) {
     source = get_asset(source);
     if (!u_is_object(source)) {
@@ -616,6 +617,11 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_managers.h"
 
 /* Public signatures share the C99 descriptor used by every frontend. */
+
+/* The compiler reads this name: in a program that imports AppRegistry, component
+ * tags make React elements. */
+typedef enum { ZX_NAME("AppRegistry") app_root } JSXRoot;
+
 enum BackEvent { hardwareBackPress };
 
 typedef union BackResult {
@@ -636,6 +642,271 @@ typedef struct BackHandlerAPI {
 
 extern const BackHandlerAPI BackHandler;
 
+typedef struct ScaledSize {
+  double width;
+  double height;
+  double scale;
+  double fontScale;
+} ScaledSize;
+
+typedef struct DimensionSizes {
+  ScaledSize window;
+  ScaledSize screen;
+} DimensionSizes;
+
+enum DimensionName { window, screen };
+
+enum DimensionEvent { change };
+
+typedef struct EmitterSubscription {
+  void (*remove)(void);
+} EmitterSubscription;
+
+typedef struct DimensionsAPI {
+  ScaledSize (*get)(enum DimensionName dim);
+  EmitterSubscription (*addEventListener)(enum DimensionEvent type,
+                                          void (*handler)(DimensionSizes sizes));
+  void (*set)(zx_value dims);
+} DimensionsAPI;
+
+extern const DimensionsAPI Dimensions;
+extern ScaledSize useWindowDimensions(void);
+
+typedef struct AlertButton {
+  ZX_OPTIONAL const char *text;
+  ZX_OPTIONAL const char *style;
+  ZX_OPTIONAL void (*onPress)(void);
+} AlertButton;
+
+typedef struct AlertOptions {
+  ZX_OPTIONAL _Bool cancelable;
+  ZX_OPTIONAL void (*onDismiss)(void);
+} AlertOptions;
+
+/* An annotation applies to the first declaration on its source line. */
+// clang-format off
+typedef struct AlertStatic {
+  void (*alert)(const char *title,
+                ZX_OPTIONAL const char *message,
+                ZX_OPTIONAL ZX_ARRAY AlertButton buttons,
+                ZX_OPTIONAL AlertOptions options);
+} AlertStatic;
+
+// clang-format on
+
+extern const AlertStatic Alert;
+
+/* These props type the callbacks that applications pass. Every other view prop
+ * is accepted without a check. */
+typedef struct PressableStateCallbackType {
+  _Bool pressed;
+} PressableStateCallbackType;
+
+typedef struct StyleRecord {
+  ZX_STRING_INDEX zx_value field;
+} StyleRecord;
+
+typedef union PressableStyle {
+  StyleRecord style;
+  zx_value list[1];
+  zx_value (*pressed)(PressableStateCallbackType state);
+  ZX_NULL zx_value null_style;
+  ZX_UNDEFINED zx_value undefined_style;
+} PressableStyle;
+
+typedef struct PressableProps {
+  ZX_OPTIONAL PressableStyle style;
+  ZX_OPTIONAL void (*onPress)(zx_value event);
+  ZX_STRING_INDEX zx_value prop;
+} PressableProps;
+
+extern zx_value Pressable(PressableProps props);
+
+typedef struct SwitchProps {
+  ZX_OPTIONAL _Bool value;
+  ZX_OPTIONAL void (*onValueChange)(_Bool value);
+  ZX_STRING_INDEX zx_value prop;
+} SwitchProps;
+
+extern zx_value Switch(SwitchProps props);
+
+/* Animated names both an object and a namespace of types. Numbers, colors and
+ * props of the animated components are accepted without a check. */
+// clang-format off
+typedef struct AnimatedEndResult {
+  _Bool finished;
+} AnimatedEndResult;
+
+typedef struct AnimatedValueState {
+  double value;
+} AnimatedValueState;
+
+ZX_TYPE_NAME("Animated.InterpolationConfigType") typedef struct AnimatedInterpolationConfig {
+  ZX_ARRAY double inputRange;
+  ZX_ARRAY zx_value outputRange;
+  ZX_OPTIONAL double (*easing)(double input);
+  ZX_OPTIONAL const char *extrapolate;
+  ZX_OPTIONAL const char *extrapolateLeft;
+  ZX_OPTIONAL const char *extrapolateRight;
+} AnimatedInterpolationConfig;
+
+ZX_TYPE_NAME("Animated.AnimatedInterpolation") typedef struct AnimatedInterpolation {
+  struct AnimatedInterpolation (*interpolate)(AnimatedInterpolationConfig config);
+  const char *(*addListener)(void (*callback)(AnimatedValueState state));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  _Bool (*hasListeners)(void);
+} AnimatedInterpolation;
+
+ZX_TYPE_NAME("Animated.Value") typedef struct AnimatedValue {
+  void (*setValue)(double value);
+  void (*setOffset)(double offset);
+  void (*flattenOffset)(void);
+  void (*extractOffset)(void);
+  const char *(*addListener)(void (*callback)(AnimatedValueState state));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  _Bool (*hasListeners)(void);
+  void (*stopAnimation)(
+      ZX_OPTIONAL void (*callback)(double value));
+  void (*resetAnimation)(
+      ZX_OPTIONAL void (*callback)(double value));
+  AnimatedInterpolation (*interpolate)(AnimatedInterpolationConfig config);
+} AnimatedValue;
+
+typedef struct AnimatedPoint {
+  double x;
+  double y;
+} AnimatedPoint;
+
+ZX_TYPE_NAME("Animated.ValueXY") typedef struct AnimatedValueXY {
+  AnimatedValue x;
+  AnimatedValue y;
+  void (*setValue)(AnimatedPoint value);
+  void (*setOffset)(AnimatedPoint offset);
+  void (*flattenOffset)(void);
+  void (*extractOffset)(void);
+  const char *(*addListener)(void (*callback)(AnimatedPoint value));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  void (*stopAnimation)(
+      ZX_OPTIONAL void (*callback)(AnimatedPoint value));
+  void (*resetAnimation)(
+      ZX_OPTIONAL void (*callback)(AnimatedPoint value));
+  zx_value (*getLayout)(void);
+  zx_value (*getTranslateTransform)(void);
+} AnimatedValueXY;
+
+ZX_TYPE_NAME("Animated.CompositeAnimation") typedef struct AnimatedComposite {
+  void (*start)(
+      ZX_OPTIONAL void (*callback)(AnimatedEndResult result));
+  void (*stop)(void);
+  void (*reset)(void);
+} AnimatedComposite;
+
+ZX_TYPE_NAME("Animated.TimingAnimationConfig") typedef struct AnimatedTimingConfig {
+  zx_value toValue;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL double (*easing)(double value);
+  ZX_OPTIONAL double duration;
+  ZX_OPTIONAL double delay;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedTimingConfig;
+
+ZX_TYPE_NAME("Animated.SpringAnimationConfig") typedef struct AnimatedSpringConfig {
+  zx_value toValue;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL _Bool overshootClamping;
+  ZX_OPTIONAL double restDisplacementThreshold;
+  ZX_OPTIONAL double restSpeedThreshold;
+  ZX_OPTIONAL zx_value velocity;
+  ZX_OPTIONAL double bounciness;
+  ZX_OPTIONAL double speed;
+  ZX_OPTIONAL double tension;
+  ZX_OPTIONAL double friction;
+  ZX_OPTIONAL double stiffness;
+  ZX_OPTIONAL double mass;
+  ZX_OPTIONAL double damping;
+  ZX_OPTIONAL double delay;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedSpringConfig;
+
+ZX_TYPE_NAME("Animated.DecayAnimationConfig") typedef struct AnimatedDecayConfig {
+  zx_value velocity;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL double deceleration;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedDecayConfig;
+
+ZX_TYPE_NAME("Animated.LoopAnimationConfig") typedef struct AnimatedLoopConfig {
+  ZX_OPTIONAL double iterations;
+  ZX_OPTIONAL _Bool resetBeforeIteration;
+} AnimatedLoopConfig;
+
+typedef struct AnimatedParallelConfig {
+  ZX_OPTIONAL _Bool stopTogether;
+} AnimatedParallelConfig;
+
+typedef struct AnimatedNativeConfig {
+  _Bool useNativeDriver;
+} AnimatedNativeConfig;
+
+typedef struct AnimatedValueClass {
+  ZX_NAME("new") AnimatedValue (*create)(double value,
+                                         ZX_OPTIONAL AnimatedNativeConfig config);
+} AnimatedValueClass;
+
+typedef struct AnimatedValueXYClass {
+  ZX_NAME("new") AnimatedValueXY (*create)(
+      ZX_OPTIONAL zx_value value,
+      ZX_OPTIONAL AnimatedNativeConfig config);
+} AnimatedValueXYClass;
+
+typedef struct AnimatedAPI {
+  AnimatedValueClass Value;
+  AnimatedValueXYClass ValueXY;
+  zx_value Color;
+  zx_value View;
+  zx_value Text;
+  zx_value Image;
+  zx_value ScrollView;
+  zx_value FlatList;
+  zx_value SectionList;
+  zx_value Event;
+  zx_value Interpolation;
+  zx_value Node;
+  zx_value (*createAnimatedComponent)(zx_value component);
+  AnimatedComposite (*timing)(zx_value value, AnimatedTimingConfig config);
+  AnimatedComposite (*spring)(zx_value value, AnimatedSpringConfig config);
+  AnimatedComposite (*decay)(zx_value value, AnimatedDecayConfig config);
+  AnimatedInterpolation (*add)(zx_value a, zx_value b);
+  AnimatedInterpolation (*subtract)(zx_value a, zx_value b);
+  AnimatedInterpolation (*multiply)(zx_value a, zx_value b);
+  AnimatedInterpolation (*divide)(zx_value a, zx_value b);
+  AnimatedInterpolation (*modulo)(zx_value a, double modulus);
+  AnimatedInterpolation (*diffClamp)(zx_value a, double min, double max);
+  AnimatedComposite (*delay)(double time);
+  AnimatedComposite (*sequence)(
+      ZX_ARRAY AnimatedComposite animations);
+  AnimatedComposite (*parallel)(
+      ZX_ARRAY AnimatedComposite animations,
+      ZX_OPTIONAL AnimatedParallelConfig config);
+  AnimatedComposite (*stagger)(double time,
+                               ZX_ARRAY AnimatedComposite animations);
+  AnimatedComposite (*loop)(AnimatedComposite animation,
+                            ZX_OPTIONAL AnimatedLoopConfig config);
+  zx_value (*event)(
+      ZX_ARRAY zx_value argMapping,
+      ZX_OPTIONAL zx_value config);
+  zx_value (*forkEvent)(zx_value event, zx_value listener);
+  void (*unforkEvent)(zx_value event, zx_value listener);
+} AnimatedAPI;
+
+// clang-format on
+
+extern const AnimatedAPI Animated;
+extern AnimatedValue useAnimatedValue(double initialValue);
+
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"
@@ -654,768 +925,6 @@ zx_value react_android_sync(zx_value op, zx_value args) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export type PushNotificationEventName = \"notification\" | "
-      "\"localNotification\" | \"register\" | \"registrationError\";\n"
-      "export interface PushNotificationPermissions { alert: boolean; badge: "
-      "boolean; sound: boolean; }\n"
-      "export interface PushNotificationIOS { getAlert(): any; getMessage(): any; "
-      "getData(): Record<string, any> | undefined; getSound(): string | undefined; "
-      "getBadgeCount(): number | undefined; getCategory(): string | undefined; "
-      "getThreadID(): string | undefined; getContentAvailable(): number | "
-      "undefined; finish(result: string): void; }\n"
-      "export interface PushNotificationIOSStatic { new (payload: object): "
-      "PushNotificationIOS; FetchResult: { NewData: string; NoData: string; "
-      "ResultFailed: string }; addEventListener(type: PushNotificationEventName, "
-      "handler: (value: any) => void): void; removeEventListener(type: "
-      "PushNotificationEventName): void; presentLocalNotification(details: object): "
-      "void; scheduleLocalNotification(details: object): void; "
-      "cancelAllLocalNotifications(): void; removeAllDeliveredNotifications(): "
-      "void; getDeliveredNotifications(callback: (items: object[]) => void): void; "
-      "removeDeliveredNotifications(ids: string[]): void; "
-      "setApplicationIconBadgeNumber(number: number): void; "
-      "getApplicationIconBadgeNumber(callback: (count: number) => void): void; "
-      "cancelLocalNotifications(userInfo: object): void; "
-      "getScheduledLocalNotifications(callback: (items: object[]) => void): void; "
-      "requestPermissions(permissions?: { alert?: boolean; badge?: boolean; sound?: "
-      "boolean }): Promise<PushNotificationPermissions>; abandonPermissions(): "
-      "void; checkPermissions(callback: (permissions: PushNotificationPermissions) "
-      "=> void): void; getInitialNotification(): Promise<PushNotificationIOS | "
-      "null>; getAuthorizationStatus(callback: (status: number) => void): void; }\n"
-      "export interface ActionSheetIOSOptions { options: string[]; "
-      "cancelButtonIndex?: number; destructiveButtonIndex?: number | number[] | "
-      "null; title?: string; message?: string; anchor?: number; tintColor?: string; "
-      "cancelButtonTintColor?: string; disabledButtonTintColor?: string; "
-      "disabledButtonIndices?: number[]; userInterfaceStyle?: string; }\n"
-      "export interface DynamicColorIOSTuple { light: string; dark: string; "
-      "highContrastLight?: string; highContrastDark?: string; }\n"
-      "type ColorValue = string | { dynamic: DynamicColorIOSTuple };\n"
-      "export type AppStateStatus = \"active\" | \"background\" | \"inactive\" | "
-      "\"unknown\" | \"extension\";\n"
-      "export type StatusBarStyle = \"default\" | \"auto\" | \"dark-content\" | "
-      "\"light-content\";\n"
-      "export interface StatusBarProps { hidden?: boolean; barStyle?: "
-      "StatusBarStyle | null; animated?: boolean; showHideTransition?: \"fade\" | "
-      "\"slide\" | \"none\" | null; }\n"
-      "export type PermissionStatus = \"granted\" | \"denied\" | "
-      "\"never_ask_again\";\n"
-      "export type Permission = string;\n"
-      "export interface Rationale { title: string; message: string; "
-      "buttonPositive?: string; buttonNegative?: string; buttonNeutral?: string; }\n"
-      "export interface AlertButton { text?: string; onPress?: (value?: any) => "
-      "any; style?: \"default\" | \"cancel\" | \"destructive\"; isPreferred?: "
-      "boolean; }\n"
-      "export interface AlertOptions { cancelable?: boolean; userInterfaceStyle?: "
-      "\"unspecified\" | \"light\" | \"dark\"; onDismiss?: () => void; }\n"
-      "export type ColorSchemeName = \"light\" | \"dark\" | null;\n"
-      "export interface KeyboardMetrics { screenX: number; screenY: number; width: "
-      "number; height: number; }\n"
-      "export interface KeyboardEvent { endCoordinates: KeyboardMetrics; duration: "
-      "number; easing: string; }\n"
-      "export interface NativeEventSubscription { remove: () => void; }\n"
-      "export type StyleProp<T> = T | ReadonlyArray<T | false | null | undefined | "
-      "ReadonlyArray<T | false | null | undefined>> | null | undefined | false | "
-      "\"\";\n"
-      "export interface BlobData { blobId: string; offset: number; size: number; "
-      "type?: string; }\n"
-      "export interface NetworkPart { headers: "
-      "ReadonlyArray<ReadonlyArray<string>>; string?: string; uri?: string; blob?: "
-      "BlobData; base64?: string; }\n"
-      "export type EasingFunction = (time: number) => number;\n"
-      "export interface AnimatedConfig { useNativeDriver?: boolean; }\n"
-      "export interface InterpolationConfig { inputRange: ReadonlyArray<number>; "
-      "outputRange: ReadonlyArray<number> | ReadonlyArray<string>; easing?: "
-      "EasingFunction; extrapolate?: \"clamp\" | \"extend\" | \"identity\"; "
-      "extrapolateLeft?: \"clamp\" | \"extend\" | \"identity\"; extrapolateRight?: "
-      "\"clamp\" | \"extend\" | \"identity\"; }\n"
-      "export interface AnimatedInterpolation { __getValue(): any; "
-      "interpolate(config: InterpolationConfig): AnimatedInterpolation; "
-      "addListener(listener: (event: { value: any }) => any): string; "
-      "removeListener(id: string): void; removeAllListeners(): void; "
-      "hasListeners(): boolean; }\n"
-      "export interface AnimatedChannel<T = any, L = any> { __getValue(): T; "
-      "setValue(value: T): void; setOffset(value: T): void; flattenOffset(): void; "
-      "extractOffset(): void; stopAnimation(callback?: (value: T) => any): void; "
-      "resetAnimation(callback?: (value: T) => any): void; addListener(listener: "
-      "(event: L) => any): string; removeListener(id: string): void; "
-      "removeAllListeners(): void; hasListeners(): boolean; }\n"
-      "export interface AnimatedValue { __getValue(): number; setValue(value: "
-      "number): void; setOffset(value: number): void; flattenOffset(): void; "
-      "extractOffset(): void; stopAnimation(callback?: (value: number) => any): "
-      "void; resetAnimation(callback?: (value: number) => any): void; "
-      "addListener(listener: (event: { value: number }) => any): string; "
-      "removeListener(id: string): void; removeAllListeners(): void; "
-      "hasListeners(): boolean; interpolate(config: InterpolationConfig): "
-      "AnimatedInterpolation; }\n"
-      "export interface AnimatedPoint { x: number; y: number; }\n"
-      "export interface AnimatedValueXY { x: AnimatedValue; y: AnimatedValue; "
-      "__getValue(): AnimatedPoint; setValue(value: AnimatedPoint): void; "
-      "setOffset(value: AnimatedPoint): void; flattenOffset(): void; "
-      "extractOffset(): void; stopAnimation(callback?: (value: AnimatedPoint) => "
-      "any): void; resetAnimation(callback?: (value: AnimatedPoint) => any): void; "
-      "addListener(listener: (value: AnimatedPoint) => any): string; "
-      "removeListener(id: string): void; removeAllListeners(): void; "
-      "hasListeners(): boolean; getLayout(): { left: AnimatedValue; top: "
-      "AnimatedValue }; getTranslateTransform(): { translateX?: AnimatedValue; "
-      "translateY?: AnimatedValue }[]; }\n"
-      "export interface AnimatedColor { r: AnimatedValue; g: AnimatedValue; b: "
-      "AnimatedValue; a: AnimatedValue; __getValue(): string; setValue(value: any): "
-      "void; setOffset(value: any): void; flattenOffset(): void; extractOffset(): "
-      "void; stopAnimation(callback?: (value: string) => any): void; "
-      "resetAnimation(callback?: (value: string) => any): void; "
-      "addListener(listener: (event: { value: string }) => any): string; "
-      "removeListener(id: string): void; removeAllListeners(): void; "
-      "hasListeners(): boolean; }\n"
-      "export interface AnimatedComposite { start(callback?: (result: { finished: "
-      "boolean }) => any): void; stop(): void; reset(): void; }\n"
-      "export interface AnimationConfig extends AnimatedConfig { toValue: number | "
-      "AnimatedPoint | string | AnimatedValue | AnimatedValueXY | AnimatedColor | "
-      "AnimatedInterpolation | { r: number; g: number; b: number; a: number }; "
-      "isInteraction?: boolean; delay?: number; duration?: number; easing?: "
-      "EasingFunction; stiffness?: number; damping?: number; mass?: number; "
-      "velocity?: number | AnimatedPoint; bounciness?: number; speed?: number; "
-      "tension?: number; friction?: number; overshootClamping?: boolean; "
-      "restDisplacementThreshold?: number; restSpeedThreshold?: number; }\n"
-      "interface TransformItem { perspective?: any; rotate?: any; rotateX?: any; "
-      "rotateY?: any; rotateZ?: any; scale?: any; scaleX?: any; scaleY?: any; "
-      "translate?: any; translateX?: any; translateY?: any; skewX?: any; skewY?: "
-      "any; matrix?: any; }\n"
-      "export interface ViewStyle { [name: string]: any; shadowColor?: ColorValue; "
-      "shadowOffset?: { width?: number; height?: number; }; shadowOpacity?: number; "
-      "shadowRadius?: number; transform?: string | ReadonlyArray<TransformItem>; "
-      "transformOrigin?: string | ReadonlyArray<string | number>; "
-      "backfaceVisibility?: string; backgroundColor?: ColorValue; borderColor?: "
-      "ColorValue; borderCurve?: string; borderBottomColor?: ColorValue; "
-      "borderEndColor?: ColorValue; borderLeftColor?: ColorValue; "
-      "borderRightColor?: ColorValue; borderStartColor?: ColorValue; "
-      "borderTopColor?: ColorValue; borderBlockColor?: ColorValue; "
-      "borderBlockEndColor?: ColorValue; borderBlockStartColor?: ColorValue; "
-      "borderRadius?: string | number; borderBottomEndRadius?: string | number; "
-      "borderBottomLeftRadius?: string | number; borderBottomRightRadius?: string | "
-      "number; borderBottomStartRadius?: string | number; borderEndEndRadius?: "
-      "string | number; borderEndStartRadius?: string | number; "
-      "borderStartEndRadius?: string | number; borderStartStartRadius?: string | "
-      "number; borderTopEndRadius?: string | number; borderTopLeftRadius?: string | "
-      "number; borderTopRightRadius?: string | number; borderTopStartRadius?: "
-      "string | number; borderStyle?: string; borderWidth?: number; "
-      "borderBottomWidth?: number; borderEndWidth?: number; borderLeftWidth?: "
-      "number; borderRightWidth?: number; borderStartWidth?: number; "
-      "borderTopWidth?: number; opacity?: number; outlineColor?: ColorValue; "
-      "outlineOffset?: number; outlineStyle?: string; outlineWidth?: number; "
-      "elevation?: number; pointerEvents?: string; cursor?: string; boxShadow?: "
-      "string | ReadonlyArray<any>; filter?: string | ReadonlyArray<any>; "
-      "mixBlendMode?: string; backgroundImage?: string | ReadonlyArray<any>; "
-      "experimental_backgroundImage?: string | ReadonlyArray<any>; backgroundSize?: "
-      "string | ReadonlyArray<any>; experimental_backgroundSize?: string | "
-      "ReadonlyArray<any>; backgroundPosition?: string | ReadonlyArray<any>; "
-      "experimental_backgroundPosition?: string | ReadonlyArray<any>; "
-      "backgroundRepeat?: string | ReadonlyArray<any>; "
-      "experimental_backgroundRepeat?: string | ReadonlyArray<any>; isolation?: "
-      "string; display?: string; width?: number | string | null; height?: number | "
-      "string | null; bottom?: number | string | null; end?: number | string | "
-      "null; left?: number | string | null; right?: number | string | null; start?: "
-      "number | string | null; top?: number | string | null; inset?: number | "
-      "string | null; insetBlock?: number | string | null; insetBlockEnd?: number | "
-      "string | null; insetBlockStart?: number | string | null; insetInline?: "
-      "number | string | null; insetInlineEnd?: number | string | null; "
-      "insetInlineStart?: number | string | null; minWidth?: number | string | "
-      "null; maxWidth?: number | string | null; minHeight?: number | string | null; "
-      "maxHeight?: number | string | null; margin?: number | string | null; "
-      "marginBlock?: number | string | null; marginBlockEnd?: number | string | "
-      "null; marginBlockStart?: number | string | null; marginBottom?: number | "
-      "string | null; marginEnd?: number | string | null; marginHorizontal?: number "
-      "| string | null; marginInline?: number | string | null; marginInlineEnd?: "
-      "number | string | null; marginInlineStart?: number | string | null; "
-      "marginLeft?: number | string | null; marginRight?: number | string | null; "
-      "marginStart?: number | string | null; marginTop?: number | string | null; "
-      "marginVertical?: number | string | null; padding?: number | string | null; "
-      "paddingBlock?: number | string | null; paddingBlockEnd?: number | string | "
-      "null; paddingBlockStart?: number | string | null; paddingBottom?: number | "
-      "string | null; paddingEnd?: number | string | null; paddingHorizontal?: "
-      "number | string | null; paddingInline?: number | string | null; "
-      "paddingInlineEnd?: number | string | null; paddingInlineStart?: number | "
-      "string | null; paddingLeft?: number | string | null; paddingRight?: number | "
-      "string | null; paddingStart?: number | string | null; paddingTop?: number | "
-      "string | null; paddingVertical?: number | string | null; position?: string; "
-      "flexDirection?: string; flexWrap?: string; justifyContent?: string; "
-      "alignItems?: string; alignSelf?: string; alignContent?: string; overflow?: "
-      "string; flex?: number; flexGrow?: number; flexShrink?: number; flexBasis?: "
-      "string | number; aspectRatio?: string | number; boxSizing?: string; zIndex?: "
-      "number; direction?: string; rowGap?: string | number; columnGap?: string | "
-      "number; gap?: string | number; }\n"
-      "export interface TextStyle extends ViewStyle { color?: ColorValue; "
-      "fontFamily?: string; fontSize?: number; fontStyle?: string; fontWeight?: "
-      "string | number; fontVariant?: string | ReadonlyArray<string>; "
-      "fontVariationSettings?: any; textShadowOffset?: { width: number; height: "
-      "number; }; textShadowRadius?: number; textShadowColor?: ColorValue; "
-      "letterSpacing?: number; lineHeight?: number; textAlign?: string; "
-      "textAlignVertical?: string; includeFontPadding?: boolean; "
-      "textDecorationLine?: string; textDecorationStyle?: string; "
-      "textDecorationColor?: ColorValue; textTransform?: string; userSelect?: "
-      "string; verticalAlign?: string; writingDirection?: string; }\n"
-      "export interface ImageStyle extends ViewStyle { resizeMode?: string; "
-      "objectFit?: string; tintColor?: ColorValue; overlayColor?: ColorValue; }\n"
-      "export interface NativeTouchEvent { pageX: number; pageY: number; "
-      "identifier: number; timestamp: number; }\n"
-      "export interface GestureResponderEvent { nativeEvent: { pageX: number; "
-      "pageY: number; identifier: number; timestamp: number; touches: "
-      "NativeTouchEvent[]; changedTouches: NativeTouchEvent[] }; }\n"
-      "export interface PanResponderGestureState { stateID: number; moveX: number; "
-      "moveY: number; x0: number; y0: number; dx: number; dy: number; vx: number; "
-      "vy: number; numberActiveTouches: number; }\n"
-      "export interface GestureResponderHandlers { "
-      "onStartShouldSetResponderCapture?: (event: GestureResponderEvent) => "
-      "boolean; onStartShouldSetResponder?: (event: GestureResponderEvent) => "
-      "boolean; onMoveShouldSetResponderCapture?: (event: GestureResponderEvent) => "
-      "boolean; onMoveShouldSetResponder?: (event: GestureResponderEvent) => "
-      "boolean; onResponderStart?: (event: GestureResponderEvent) => void; "
-      "onResponderMove?: (event: GestureResponderEvent) => void; onResponderGrant?: "
-      "(event: GestureResponderEvent) => any; onResponderEnd?: (event: "
-      "GestureResponderEvent) => void; onResponderRelease?: (event: "
-      "GestureResponderEvent) => void; onResponderReject?: (event: "
-      "GestureResponderEvent) => void; onResponderTerminate?: (event: "
-      "GestureResponderEvent) => void; onResponderTerminationRequest?: (event: "
-      "GestureResponderEvent) => boolean; onShouldBlockNativeResponder?: (event: "
-      "GestureResponderEvent) => boolean; }\n"
-      "export interface PanResponderCallbacks { "
-      "onStartShouldSetPanResponderCapture?: (event: GestureResponderEvent, "
-      "gesture: PanResponderGestureState) => boolean; "
-      "onStartShouldSetPanResponder?: (event: GestureResponderEvent, gesture: "
-      "PanResponderGestureState) => boolean; onMoveShouldSetPanResponderCapture?: "
-      "(event: GestureResponderEvent, gesture: PanResponderGestureState) => "
-      "boolean; onMoveShouldSetPanResponder?: (event: GestureResponderEvent, "
-      "gesture: PanResponderGestureState) => boolean; onPanResponderStart?: (event: "
-      "GestureResponderEvent, gesture: PanResponderGestureState) => any; "
-      "onPanResponderMove?: (event: GestureResponderEvent, gesture: "
-      "PanResponderGestureState) => any; onPanResponderGrant?: (event: "
-      "GestureResponderEvent, gesture: PanResponderGestureState) => any; "
-      "onPanResponderEnd?: (event: GestureResponderEvent, gesture: "
-      "PanResponderGestureState) => any; onPanResponderRelease?: (event: "
-      "GestureResponderEvent, gesture: PanResponderGestureState) => any; "
-      "onPanResponderReject?: (event: GestureResponderEvent, gesture: "
-      "PanResponderGestureState) => any; onPanResponderTerminate?: (event: "
-      "GestureResponderEvent, gesture: PanResponderGestureState) => any; "
-      "onPanResponderTerminationRequest?: (event: GestureResponderEvent, gesture: "
-      "PanResponderGestureState) => boolean; onShouldBlockNativeResponder?: (event: "
-      "GestureResponderEvent, gesture: PanResponderGestureState) => boolean; }\n"
-      "export type MeasureOnSuccessCallback = (x: number, y: number, width: number, "
-      "height: number, pageX: number, pageY: number) => void;\n"
-      "export type MeasureInWindowOnSuccessCallback = (x: number, y: number, width: "
-      "number, height: number) => void;\n"
-      "export interface NativeMethods { focus(): void; blur(): void; "
-      "measure(callback: MeasureOnSuccessCallback): void; measureInWindow(callback: "
-      "MeasureInWindowOnSuccessCallback): void; }\n"
-      "export type HostComponent<P = any> = (props: P) => any;\n"
-      "export interface ViewManagerConfig { uiViewClassName: string; Commands: "
-      "Record<string, number | string>; validAttributes?: Record<string, unknown>; "
-      "}\n"
-      "export interface UIManagerStatic { measure(tag: number, callback: "
-      "MeasureOnSuccessCallback): void; measureInWindow(tag: number, callback: "
-      "MeasureInWindowOnSuccessCallback): void; measureLayout(tag: number, "
-      "relativeTo: number, onFail: (error: any) => void, onSuccess: "
-      "MeasureInWindowOnSuccessCallback): void; getViewManagerConfig(name: string): "
-      "ViewManagerConfig | null; hasViewManagerConfig(name: string): boolean; "
-      "dispatchViewManagerCommand(target: any, command: string | number, args?: "
-      "ReadonlyArray<any>): void; }\n"
-      "type Insets = number | { top?: number; left?: number; bottom?: number; "
-      "right?: number };\n"
-      "type LayoutHandler = (event: { nativeEvent: { layout: { x: number; y: "
-      "number; width: number; height: number } } }) => any;\n"
-      "interface ViewBase extends GestureResponderHandlers { [name: string]: any; "
-      "key?: string | number | null; children?: any; id?: string; nativeID?: "
-      "string; testID?: string; className?: string; onLayout?: LayoutHandler; "
-      "hitSlop?: Insets | null; pointerEvents?: \"auto\" | \"none\" | \"box-none\" "
-      "| \"box-only\"; collapsable?: boolean; removeClippedSubviews?: boolean; "
-      "focusable?: boolean; tabIndex?: number; onFocus?: ((event: any) => void) | "
-      "null; onBlur?: ((event: any) => void) | null; onTouchStart?: (event: "
-      "GestureResponderEvent) => void; onTouchMove?: (event: GestureResponderEvent) "
-      "=> void; onTouchEnd?: (event: GestureResponderEvent) => void; "
-      "onTouchCancel?: (event: GestureResponderEvent) => void; accessible?: "
-      "boolean; accessibilityLabel?: string; accessibilityHint?: string; "
-      "accessibilityRole?: string; role?: string; accessibilityState?: { disabled?: "
-      "boolean; selected?: boolean; checked?: boolean | \"mixed\"; busy?: boolean; "
-      "expanded?: boolean }; accessibilityValue?: { min?: number; max?: number; "
-      "now?: number; text?: string }; accessibilityActions?: ReadonlyArray<{ name: "
-      "string; label?: string }>; onAccessibilityAction?: (event: any) => any; "
-      "accessibilityLiveRegion?: \"none\" | \"polite\" | \"assertive\"; "
-      "accessibilityViewIsModal?: boolean; accessibilityElementsHidden?: boolean; "
-      "importantForAccessibility?: \"auto\" | \"yes\" | \"no\" | "
-      "\"no-hide-descendants\"; }\n"
-      "export interface ViewProps extends ViewBase { style?: StyleProp<ViewStyle>; "
-      "ref?: { current: any } | ((instance: any) => any) | null; }\n"
-      "export type LayoutAnimationType = \"linear\" | \"easeIn\" | \"easeOut\" | "
-      "\"easeInEaseOut\" | \"keyboard\" | \"spring\";\n"
-      "export type LayoutAnimationProperty = \"opacity\" | \"scaleX\" | \"scaleY\" "
-      "| \"scaleXY\";\n"
-      "export interface LayoutAnimationAnim { type?: LayoutAnimationType; "
-      "property?: LayoutAnimationProperty; duration?: number; delay?: number; "
-      "springDamping?: number; initialVelocity?: number; }\n"
-      "export interface LayoutAnimationConfig { duration: number; create?: "
-      "LayoutAnimationAnim; update?: LayoutAnimationAnim; delete?: "
-      "LayoutAnimationAnim; }\n"
-      "export interface LayoutAnimationStatic { Types: { linear: \"linear\"; "
-      "easeIn: \"easeIn\"; easeOut: \"easeOut\"; easeInEaseOut: \"easeInEaseOut\"; "
-      "keyboard: \"keyboard\"; spring: \"spring\" }; Properties: { opacity: "
-      "\"opacity\"; scaleX: \"scaleX\"; scaleY: \"scaleY\"; scaleXY: \"scaleXY\" }; "
-      "Presets: { linear: LayoutAnimationConfig; spring: LayoutAnimationConfig; "
-      "easeInEaseOut: LayoutAnimationConfig }; configureNext(config: "
-      "LayoutAnimationConfig, onAnimationDidEnd?: () => void, onAnimationDidFail?: "
-      "() => void): void; create(duration: number, type?: LayoutAnimationType, "
-      "property?: LayoutAnimationProperty): LayoutAnimationConfig; linear(onEnd?: "
-      "() => void): void; easeInEaseOut(onEnd?: () => void): void; spring(onEnd?: "
-      "() => void): void; setEnabled(value: boolean): void; checkConfig(...args: "
-      "any[]): void; }\n"
-      "export interface DrawerLayoutAndroid { openDrawer(): void; closeDrawer(): "
-      "void; }\n"
-      "export interface DrawerLayoutAndroidProps extends ViewProps { drawerWidth?: "
-      "number; drawerPosition?: \"left\" | \"right\"; drawerBackgroundColor?: "
-      "ColorValue; drawerLockMode?: \"unlocked\" | \"locked-open\" | "
-      "\"locked-closed\"; keyboardDismissMode?: \"none\" | \"on-drag\"; "
-      "statusBarBackgroundColor?: ColorValue; renderNavigationView: () => any; "
-      "onDrawerSlide?: (event: { nativeEvent: { offset: number } }) => any; "
-      "onDrawerOpen?: () => any; onDrawerClose?: () => any; onDrawerStateChanged?: "
-      "(state: \"Idle\" | \"Dragging\" | \"Settling\") => any; }\n"
-      "export interface PressableProps extends ViewBase { style?: any; ref?: any; "
-      "disabled?: boolean | null; cancelable?: boolean; delayLongPress?: number | "
-      "null; delayHoverIn?: number | null; delayHoverOut?: number | null; onPress?: "
-      "((event: GestureResponderEvent) => any) | null; onLongPress?: ((event: "
-      "GestureResponderEvent) => any) | null; onPressIn?: ((event: "
-      "GestureResponderEvent) => any) | null; onPressOut?: ((event: "
-      "GestureResponderEvent) => any) | null; onPressMove?: ((event: "
-      "GestureResponderEvent) => any) | null; onHoverIn?: ((event: any) => any) | "
-      "null; onHoverOut?: ((event: any) => any) | null; pressRetentionOffset?: "
-      "Insets | null; android_disableSound?: boolean | null; android_ripple?: { "
-      "color?: ColorValue; borderless?: boolean; radius?: number; foreground?: "
-      "boolean } | null; unstable_pressDelay?: number | null; }\n"
-      "export interface PressabilityConfig extends PressableProps { "
-      "blockNativeResponder?: boolean | null; delayPressIn?: number | null; "
-      "delayPressOut?: number | null; }\n"
-      "export interface TouchableProps extends PressableProps { activeOpacity?: "
-      "number; underlayColor?: ColorValue | null; delayPressIn?: number | null; "
-      "delayPressOut?: number | null; onShowUnderlay?: (() => any) | null; "
-      "onHideUnderlay?: (() => any) | null; }\n"
-      "export interface ButtonProps extends PressableProps { title: string; color?: "
-      "ColorValue; touchSoundDisabled?: boolean; }\n"
-      "interface TextProps extends PressableProps { numberOfLines?: number; "
-      "ellipsizeMode?: \"clip\" | \"head\" | \"middle\" | \"tail\"; "
-      "allowFontScaling?: boolean; maxFontSizeMultiplier?: number | null; "
-      "adjustsFontSizeToFit?: boolean; minimumFontScale?: number; selectable?: "
-      "boolean; selectionColor?: ColorValue; textBreakStrategy?: \"simple\" | "
-      "\"highQuality\" | \"balanced\"; onTextLayout?: (event: any) => any; }\n"
-      "export interface TextInputProps extends ViewBase { style?: "
-      "StyleProp<TextStyle>; ref?: any; value?: string; defaultValue?: string; "
-      "placeholder?: string; placeholderTextColor?: ColorValue; editable?: boolean; "
-      "readOnly?: boolean; secureTextEntry?: boolean; multiline?: boolean; "
-      "numberOfLines?: number; rows?: number; maxLength?: number; autoFocus?: "
-      "boolean; autoCapitalize?: \"none\" | \"sentences\" | \"words\" | "
-      "\"characters\"; autoComplete?: string; autoCorrect?: boolean; keyboardType?: "
-      "string; inputMode?: string; enterKeyHint?: string; returnKeyType?: string; "
-      "returnKeyLabel?: string; blurOnSubmit?: boolean; submitBehavior?: \"submit\" "
-      "| \"blurAndSubmit\" | \"newline\"; selectTextOnFocus?: boolean; "
-      "caretHidden?: boolean; allowFontScaling?: boolean; textAlign?: \"start\" | "
-      "\"center\" | \"end\" | \"left\" | \"right\"; textAlignVertical?: \"auto\" | "
-      "\"top\" | \"bottom\" | \"center\"; scrollEnabled?: boolean; "
-      "showSoftInputOnFocus?: boolean; selection?: { start: number; end?: number }; "
-      "selectionColor?: ColorValue; cursorColor?: ColorValue | null; "
-      "underlineColorAndroid?: ColorValue | null; onChange?: (event: { nativeEvent: "
-      "{ text: string } }) => any; onChangeText?: (value: string) => any; "
-      "onSubmitEditing?: (event: { nativeEvent: { text: string } }) => any; "
-      "onEndEditing?: (event: any) => any; onKeyPress?: (event: any) => any; "
-      "onSelectionChange?: (event: any) => any; onContentSizeChange?: (event: any) "
-      "=> any; }\n"
-      "export interface ModalProps extends ViewProps { visible?: boolean; "
-      "transparent?: boolean; animationType?: \"none\" | \"slide\" | \"fade\"; "
-      "backdropColor?: ColorValue; hardwareAccelerated?: boolean; "
-      "statusBarTranslucent?: boolean; navigationBarTranslucent?: boolean; "
-      "presentationStyle?: \"fullScreen\" | \"pageSheet\" | \"formSheet\" | "
-      "\"overFullScreen\"; onShow?: (event: any) => any; onRequestClose?: (event: "
-      "any) => any; onDismiss?: () => any; }\n"
-      "export interface KeyboardAvoidingViewProps extends ViewProps { enabled?: "
-      "boolean; behavior?: \"height\" | \"position\" | \"padding\"; "
-      "keyboardVerticalOffset?: number; contentContainerStyle?: "
-      "StyleProp<ViewStyle>; }\n"
-      "export interface ActivityIndicatorProps extends ViewProps { animating?: "
-      "boolean; size?: \"small\" | \"large\" | number; color?: ColorValue; "
-      "hidesWhenStopped?: boolean; }\n"
-      "export interface ProgressBarAndroidProps extends ViewProps { animating?: "
-      "boolean; color?: ColorValue; indeterminate?: boolean; progress?: number; "
-      "styleAttr?: \"Normal\" | \"Small\" | \"Large\" | \"Inverse\" | "
-      "\"SmallInverse\" | \"LargeInverse\" | \"Horizontal\"; }\n"
-      "export interface RippleBackground { type: \"RippleAndroid\" | "
-      "\"ThemeAttrAndroid\"; borderless?: boolean; color?: any; rippleRadius?: "
-      "number | null; attribute?: string; }\n"
-      "export interface TouchableNativeFeedbackProps extends TouchableProps { "
-      "background?: RippleBackground; useForeground?: boolean; }\n"
-      "export interface RefreshControlProps extends ViewProps { refreshing: "
-      "boolean; onRefresh?: () => any; colors?: ReadonlyArray<ColorValue>; "
-      "enabled?: boolean; tintColor?: ColorValue; progressBackgroundColor?: "
-      "ColorValue; progressViewOffset?: number; size?: \"default\" | \"large\"; "
-      "title?: string; titleColor?: ColorValue; }\n"
-      "export interface NativeSyntheticEvent<T = any> { nativeEvent: T; }\n"
-      "export interface NativeScrollEvent { contentOffset: { x: number; y: number "
-      "}; contentSize: { width: number; height: number }; layoutMeasurement: { "
-      "width: number; height: number }; }\n"
-      "type ScrollHandler = (event: { nativeEvent: NativeScrollEvent }) => any;\n"
-      "export interface ScrollViewProps extends ViewProps { refreshControl?: any; "
-      "horizontal?: boolean | null; contentContainerStyle?: StyleProp<ViewStyle>; "
-      "contentOffset?: { x: number; y: number }; onScroll?: ScrollHandler; "
-      "onScrollBeginDrag?: ScrollHandler; onScrollEndDrag?: ScrollHandler; "
-      "onMomentumScrollBegin?: ScrollHandler; onMomentumScrollEnd?: ScrollHandler; "
-      "onContentSizeChange?: (width: number, height: number) => any; "
-      "scrollEnabled?: boolean; scrollEventThrottle?: number; pagingEnabled?: "
-      "boolean; decelerationRate?: \"fast\" | \"normal\" | number; "
-      "showsHorizontalScrollIndicator?: boolean; showsVerticalScrollIndicator?: "
-      "boolean; keyboardDismissMode?: \"none\" | \"on-drag\" | \"interactive\"; "
-      "keyboardShouldPersistTaps?: \"always\" | \"never\" | \"handled\" | boolean; "
-      "nestedScrollEnabled?: boolean; overScrollMode?: \"auto\" | \"always\" | "
-      "\"never\"; persistentScrollbar?: boolean; snapToAlignment?: \"start\" | "
-      "\"center\" | \"end\"; snapToInterval?: number; snapToOffsets?: "
-      "ReadonlyArray<number>; snapToStart?: boolean; snapToEnd?: boolean; "
-      "stickyHeaderIndices?: ReadonlyArray<number>; }\n"
-      "export interface ItemLayout { length: number; offset: number; index: number; "
-      "}\n"
-      "export interface SwitchProps extends ViewProps { value?: boolean; disabled?: "
-      "boolean; thumbColor?: ColorValue; trackColor?: { false?: ColorValue | null; "
-      "true?: ColorValue | null }; ios_backgroundColor?: ColorValue; "
-      "onValueChange?: ((value: boolean) => any) | null; onChange?: ((event: { "
-      "nativeEvent: { value: boolean } }) => any) | null; }\n"
-      "export interface ImageProps extends ViewBase { source?: any; src?: string; "
-      "style?: StyleProp<ImageStyle>; ref?: any; width?: number; height?: number; "
-      "alt?: string; blurRadius?: number; defaultSource?: any; fadeDuration?: "
-      "number; resizeMode?: \"cover\" | \"contain\" | \"stretch\" | \"repeat\" | "
-      "\"center\" | \"none\"; tintColor?: ColorValue; onLoad?: (event: any) => any; "
-      "onLoadStart?: () => any; onLoadEnd?: () => any; onError?: (event: any) => "
-      "any; onProgress?: (event: any) => any; }\n"
-      "export interface ImageBackgroundProps extends ImageProps { imageStyle?: "
-      "StyleProp<ImageStyle>; imageRef?: any; }\n"
-      "export interface DeviceEventEmitterStatic { addListener(type: string, "
-      "listener: (...args: any[]) => any, context?: any): { remove: () => void }; "
-      "emit(type: string, ...args: any[]): void; listenerCount(type: string): "
-      "number; removeAllListeners(type?: string | null): void; }\n"
-      "export interface FlatListHandle { scrollToIndex(options: { index: number; "
-      "viewOffset?: number; viewPosition?: number; animated?: boolean | null }): "
-      "void; scrollToOffset(options: { offset: number; animated?: boolean | null "
-      "}): void; scrollToEnd(options?: { animated?: boolean | null } | null): void; "
-      "scrollToItem(options: { item: any; animated?: boolean | null; viewOffset?: "
-      "number; viewPosition?: number }): void; }\n"
-      "export interface ViewToken<T = any> { item: T; key: string; index: number | "
-      "null; isViewable: boolean; section?: any; }\n"
-      "interface ListBase<T = any> extends ScrollViewProps { ref?: any; extraData?: "
-      "any; onEndReached?: ((info: { distanceFromEnd: number }) => any) | null; "
-      "onEndReachedThreshold?: number | null; onScrollToIndexFailed?: (info: { "
-      "index: number; highestMeasuredFrameIndex: number; averageItemLength: number "
-      "}) => any; onViewableItemsChanged?: ((info: { viewableItems: ViewToken<T>[]; "
-      "changed: ViewToken<T>[] }) => any) | null; viewabilityConfig?: any; "
-      "onRefresh?: (() => any) | null; refreshing?: boolean | null; inverted?: "
-      "boolean | null; keyExtractor?: ((item: T, index: number) => string) | null; "
-      "ItemSeparatorComponent?: any; ListEmptyComponent?: any; "
-      "ListHeaderComponent?: any; ListFooterComponent?: any; "
-      "ListHeaderComponentStyle?: StyleProp<ViewStyle>; ListFooterComponentStyle?: "
-      "StyleProp<ViewStyle>; initialNumToRender?: number; initialScrollIndex?: "
-      "number | null; maxToRenderPerBatch?: number; updateCellsBatchingPeriod?: "
-      "number; windowSize?: number; }\n"
-      "export interface ListProps<T = any> extends ListBase<T> { renderItem?: "
-      "((info: { item: T; index: number; separators: any }) => any) | null; }\n"
-      "export interface FlatListProps<T = any> extends ListProps<T> { data: "
-      "ReadonlyArray<T> | null | undefined; getItemLayout?: (data: any, index: "
-      "number) => ItemLayout; numColumns?: number; columnWrapperStyle?: "
-      "StyleProp<ViewStyle>; }\n"
-      "export interface VirtualizedListProps<T = any> extends ListProps<T> { data?: "
-      "any; getItemLayout?: (data: any, index: number) => ItemLayout; getItem: "
-      "(data: any, index: number) => T; getItemCount: (data: any) => number; }\n"
-      "export interface Section<T = any> { key?: string; title?: string; data: "
-      "ReadonlyArray<T>; keyExtractor?: ((item: T, index: number) => string) | "
-      "null; renderItem?: ((info: { item: T; index: number; section: any; "
-      "separators: any }) => any) | null; ItemSeparatorComponent?: any; }\n"
-      "export interface SectionListProps<T = any> extends ListBase<T> { sections: "
-      "ReadonlyArray<any>; renderSectionHeader?: ((info: { section: any }) => any) "
-      "| null; renderSectionFooter?: ((info: { section: any }) => any) | null; "
-      "renderItem?: ((info: { item: T; index: number; section: any; separators: any "
-      "}) => any) | null; getItemLayout?: (data: any, index: number) => ItemLayout; "
-      "SectionSeparatorComponent?: any; stickySectionHeadersEnabled?: boolean; }\n"
-      "interface VirtualizedSectionListProps extends SectionListProps { getItem: "
-      "(data: any, index: number) => any; getItemCount: (data: any) => number; }\n"
-      "interface AnimatedProps extends PressableProps { source?: any; onScroll?: "
-      "any; contentContainerStyle?: any; horizontal?: boolean | null; }\n"
-      "type AnimatedTarget = AnimatedValue | AnimatedValueXY | AnimatedColor;\n"
-      "type AnimatedOperand = number | AnimatedValue | AnimatedInterpolation;\n"
-      "export interface AnimatedStatic { Value: { new (initial: number, config?: "
-      "AnimatedConfig | null): AnimatedValue }; ValueXY: { new (initial?: { x: "
-      "number | AnimatedValue; y: number | AnimatedValue } | null, config?: "
-      "AnimatedConfig | null): AnimatedValueXY }; Color: { new (initial?: any, "
-      "config?: AnimatedConfig | null): AnimatedColor }; Interpolation: any; Node: "
-      "any; Event: any; View: (props: AnimatedProps) => any; Text: (props: "
-      "AnimatedProps) => any; Image: (props: AnimatedProps) => any; ScrollView: "
-      "(props: AnimatedProps) => any; FlatList: (props: any) => any; SectionList: "
-      "(props: any) => any; createAnimatedComponent<T>(component: (props: T) => "
-      "any): (props: any) => any; timing(value: AnimatedTarget, config: "
-      "AnimationConfig): AnimatedComposite; spring(value: AnimatedTarget, config: "
-      "AnimationConfig): AnimatedComposite; decay(value: AnimatedTarget, config: { "
-      "velocity: number | AnimatedPoint; deceleration?: number; isInteraction?: "
-      "boolean; useNativeDriver?: boolean }): AnimatedComposite; add(a: "
-      "AnimatedOperand, b: AnimatedOperand): AnimatedInterpolation; subtract(a: "
-      "AnimatedOperand, b: AnimatedOperand): AnimatedInterpolation; multiply(a: "
-      "AnimatedOperand, b: AnimatedOperand): AnimatedInterpolation; divide(a: "
-      "AnimatedOperand, b: AnimatedOperand): AnimatedInterpolation; modulo(a: "
-      "AnimatedOperand, modulus: number): AnimatedInterpolation; diffClamp(a: "
-      "AnimatedOperand, min: number, max: number): AnimatedInterpolation; "
-      "sequence(items: AnimatedComposite[]): AnimatedComposite; parallel(items: "
-      "AnimatedComposite[], options?: { stopTogether?: boolean } | null): "
-      "AnimatedComposite; loop(item: AnimatedComposite, options?: { iterations?: "
-      "number; resetBeforeIteration?: boolean }): AnimatedComposite; stagger(ms: "
-      "number, items: AnimatedComposite[]): AnimatedComposite; delay(ms: number): "
-      "AnimatedComposite; event(mapping: ReadonlyArray<any>, config?: { "
-      "useNativeDriver?: boolean; listener?: (...args: any[]) => any }): (...args: "
-      "any[]) => void; forkEvent(event: any, listener: any): any; "
-      "unforkEvent(event: any, listener: any): void; }\n"
-      "export interface StyleSheetStatic { readonly hairlineWidth: number; "
-      "create<T>(styles: T): T; flatten(styles: any): any; compose(a: any, b: any): "
-      "any; setStyleAttributePreprocessor(property: string, process: (value: any) "
-      "=> any): void; absoluteFill: ViewStyle; absoluteFillObject: ViewStyle; }\n"
-      "export interface PlatformStatic { OS: string; Version: number | string; "
-      "isTesting: boolean; isDisableAnimations: boolean; isTV: boolean; select<T = "
-      "any>(values: { [platform: string]: any }): T; constants: { Version: number | "
-      "string; isTesting: boolean; isDisableAnimations?: boolean; "
-      "reactNativeVersion: { major: number; minor: number; patch: number; "
-      "prerelease: string | null } }; }\n"
-      "export interface ScaledSize { width: number; height: number; scale: number; "
-      "fontScale: number; }\n"
-      "export interface NativeModuleRegistry { get<T>(name: string): T | null; "
-      "getEnforcing<T>(name: string): T; }\n"
-      "export type ComponentProvider = () => any;\n"
-      "export interface AppParameters { rootTag: any; initialProps?: any; fabric?: "
-      "boolean; }\n"
-      "export type Runnable = (parameters: AppParameters, displayMode: number) => "
-      "any;\n"
-      "export type TaskProvider = () => (data: any) => Promise<any>;\n"
-      "export type Runnables = Record<string, Runnable>;\n"
-      "export interface Registry { sections: ReadonlyArray<string>; runnables: "
-      "Runnables; }\n"
-      "export interface AppConfig { appKey: string; component?: ComponentProvider; "
-      "run?: Runnable; section?: boolean; }\n"
-      "export interface AppRegistryStatic { registerComponent(key: string, "
-      "provider: ComponentProvider, section?: boolean): string; "
-      "registerSection(key: string, provider: ComponentProvider): any; "
-      "registerRunnable(key: string, run: Runnable): string; registerConfig(items: "
-      "AppConfig[]): void; getAppKeys(): string[]; getRunnable(key: string): "
-      "Runnable | null | undefined; getSectionKeys(): string[]; getSections(): "
-      "Runnables; getRegistry(): Registry; runApplication(key: string, parameters: "
-      "AppParameters, displayMode?: number): void; setSurfaceProps(key: string, "
-      "parameters: AppParameters, displayMode?: number): void; "
-      "registerHeadlessTask(key: string, provider: TaskProvider): void; "
-      "registerCancellableHeadlessTask(key: string, provider: TaskProvider, cancel: "
-      "() => () => void): void; startHeadlessTask(id: number, key: string, data: "
-      "any): void; cancelHeadlessTask(id: number, key: string): void; "
-      "unmountApplicationComponentAtRootTag(tag: any): void; }\n"
-      "export interface EasingStatic { step0: EasingFunction; step1: "
-      "EasingFunction; linear: EasingFunction; ease: EasingFunction; quad: "
-      "EasingFunction; cubic: EasingFunction; sin: EasingFunction; circle: "
-      "EasingFunction; exp: EasingFunction; bounce: EasingFunction; poly: (power: "
-      "number) => EasingFunction; back: (amount?: number) => EasingFunction; "
-      "elastic: (bounciness?: number) => EasingFunction; bezier: (x1: number, y1: "
-      "number, x2: number, y2: number) => EasingFunction; in: (fn: EasingFunction) "
-      "=> EasingFunction; out: (fn: EasingFunction) => EasingFunction; inOut: (fn: "
-      "EasingFunction) => EasingFunction; }\n"
-      "export declare const RootTagContext: { Provider: (props: { value: any; "
-      "children?: any }) => any; Consumer: (props: { children: (value: any) => any "
-      "}) => any };\n"
-      "export declare const ReactNativeVersion: { major: number; minor: number; "
-      "patch: number; prerelease: string | null; getVersionString: () => string };\n"
-      "export declare const UTFSequence: Record<string, string>;\n"
-      "export declare const VirtualViewMode: { Visible: 0; Prerender: 1; Hidden: 2 "
-      "};\n"
-      "export declare const SectionList: (props: SectionListProps) => any;\n"
-      "export declare const VirtualizedSectionList: (props: "
-      "VirtualizedSectionListProps) => any;\n"
-      "export declare const AppRegistry: AppRegistryStatic;\n"
-      "export declare const renderApplication: (rootTag: any) => any;\n"
-      "export declare const Animated: AnimatedStatic;\n"
-      "export declare const LayoutAnimation: LayoutAnimationStatic;\n"
-      "export declare const useAnimatedValue: (initialValue: number, config?: "
-      "AnimatedConfig | null) => AnimatedValue;\n"
-      "export declare const useAnimatedValueXY: (initialValue?: AnimatedPoint | "
-      "null, config?: AnimatedConfig | null) => AnimatedValueXY;\n"
-      "export declare const useAnimatedColor: (initialValue?: any, config?: "
-      "AnimatedConfig | null) => AnimatedColor;\n"
-      "export declare const PanResponder: { create(config: PanResponderCallbacks): "
-      "{ panHandlers: GestureResponderHandlers } };\n"
-      "export declare const usePressability: (config: PressabilityConfig | null) => "
-      "any;\n"
-      "export declare const findNodeHandle: (component: any) => number | null;\n"
-      "export declare const requireNativeComponent: (name: string) => (props: any) "
-      "=> any;\n"
-      "export declare const codegenNativeComponent: (name: string, options?: { "
-      "paperComponentName?: string; interfaceOnly?: boolean; excludedPlatforms?: "
-      "string[] }) => (props: any) => any;\n"
-      "export declare const codegenNativeCommands: (options: { supportedCommands: "
-      "ReadonlyArray<string> }) => any;\n"
-      "export declare const NativeComponentRegistry: { get(name: string, provider: "
-      "() => any): (props: any) => any; unstable_hasStaticViewConfig(name: string): "
-      "boolean };\n"
-      "export declare const UIManager: UIManagerStatic;\n"
-      "export declare const registerCallableModule: (name: string, factory: any) => "
-      "void;\n"
-      "export declare const callRegisteredModule: (name: string, method: string, "
-      "args: ReadonlyArray<any>) => any;\n"
-      "export declare const View: (props: ViewProps) => any;\n"
-      "export declare const Text: (props: TextProps) => any;\n"
-      "export declare const TouchableOpacity: (props: TouchableProps) => any;\n"
-      "export declare const TouchableHighlight: (props: TouchableProps) => any;\n"
-      "export declare const TouchableWithoutFeedback: (props: PressableProps) => "
-      "any;\n"
-      "export declare const Pressable: (props: PressableProps) => any;\n"
-      "export declare const Button: (props: ButtonProps) => any;\n"
-      "export declare const TextInput: (props: TextInputProps) => any;\n"
-      "export declare const Switch: (props: SwitchProps) => any;\n"
-      "export declare const AssetRegistry: { registerAsset: (asset: any) => number; "
-      "getAssetByID: (id: number) => any };\n"
-      "export declare const RefreshControl: (props: RefreshControlProps) => any;\n"
-      "export declare const ScrollView: (props: ScrollViewProps) => any;\n"
-      "export declare const FlatList: (props: FlatListProps) => any;\n"
-      "export declare const VirtualizedList: (props: VirtualizedListProps) => any;\n"
-      "export declare const ImageBackground: (props: ImageBackgroundProps) => any;\n"
-      "export declare const Easing: EasingStatic;\n"
-      "export declare const EventEmitter: { new (): DeviceEventEmitterStatic };\n"
-      "export declare const NativeEventEmitter: { new (module?: any): "
-      "DeviceEventEmitterStatic };\n"
-      "export declare const DeviceEventEmitter: DeviceEventEmitterStatic;\n"
-      "export declare const NativeAppEventEmitter: DeviceEventEmitterStatic;\n"
-      "export declare const StyleSheet: StyleSheetStatic;\n"
-      "export declare const Platform: PlatformStatic;\n"
-      "export declare const LogBox: { install(): void; uninstall(): void; "
-      "isInstalled(): boolean; ignoreLogs(patterns: ReadonlyArray<any>): void; "
-      "ignoreAllLogs(value?: boolean): void; clearAllLogs(): void; addLog(log: "
-      "any): void; addConsoleLog(level: \"warn\" | \"error\", ...args: any[]): "
-      "void; addException(error: any): void; };\n"
-      "export declare const Settings: { get(key: string): any; set(values: object): "
-      "void; watchKeys(keys: string | string[], callback: () => void): number; "
-      "clearWatch(id: number): void };\n"
-      "export declare const ActionSheetIOS: { showActionSheetWithOptions(options: "
-      "ActionSheetIOSOptions, callback: (index: number) => void): void; "
-      "showShareActionSheetWithOptions(options: { message?: string; url?: string; "
-      "subject?: string; anchor?: number; tintColor?: string; "
-      "excludedActivityTypes?: string[] }, failureCallback: (error: any) => void, "
-      "successCallback: (success: boolean, method?: string | null) => void): void; "
-      "dismissActionSheet(): void; };\n"
-      "export declare const PushNotificationIOS: PushNotificationIOSStatic;\n"
-      "interface InputAccessoryViewProps extends ViewProps { backgroundColor?: "
-      "ColorValue; }\n"
-      "export declare const InputAccessoryView: (props: InputAccessoryViewProps) => "
-      "any;\n"
-      "export declare const DynamicColorIOS: (colors: DynamicColorIOSTuple) => { "
-      "dynamic: DynamicColorIOSTuple };\n"
-      "export declare const DevSettings: { reload(reason?: string): void; "
-      "addMenuItem(title: string, handler: () => any): void };\n"
-      "export declare const DevMenu: { show(): void };\n"
-      "export declare const Systrace: { isEnabled(): boolean; setEnabled(value: "
-      "boolean): void; trace<T>(name: string | (() => string), fn: () => T, args?: "
-      "any): T; beginEvent(name: string | (() => string), args?: any): void; "
-      "endEvent(args?: any): void; beginAsyncEvent(name: string | (() => string), "
-      "args?: any): number; endAsyncEvent(name: string | (() => string), cookie: "
-      "number, args?: any): void; counterEvent(name: string | (() => string), "
-      "value: number): void; };\n"
-      "export declare const DrawerLayoutAndroid: (props: DrawerLayoutAndroidProps) "
-      "=> any;\n"
-      "export declare const Modal: (props: ModalProps) => any;\n"
-      "export declare const SafeAreaView: (props: ViewProps) => any;\n"
-      "export declare const KeyboardAvoidingView: (props: "
-      "KeyboardAvoidingViewProps) => any;\n"
-      "export declare const ActivityIndicator: (props: ActivityIndicatorProps) => "
-      "any;\n"
-      "export declare const ProgressBarAndroid: (props: ProgressBarAndroidProps) => "
-      "any;\n"
-      "export declare const Networking: { addListener(event: string, listener: "
-      "(args: any) => void, context?: any): NativeEventSubscription; "
-      "sendRequest(method: string, trackingName: string | undefined, url: string, "
-      "headers: any, data: any, responseType: \"text\" | \"base64\" | \"blob\", "
-      "incrementalUpdates: boolean, timeout: number, callback: (requestId: number) "
-      "=> void, withCredentials: boolean): void; abortRequest(requestId: number): "
-      "void; clearCookies(callback: (cleared: boolean) => void): void; };\n"
-      "export declare const PermissionsAndroid: { PERMISSIONS: Record<string, "
-      "Permission>; RESULTS: { GRANTED: \"granted\"; DENIED: \"denied\"; "
-      "NEVER_ASK_AGAIN: \"never_ask_again\" }; check(permission: Permission): "
-      "Promise<boolean>; request(permission: Permission, rationale?: Rationale): "
-      "Promise<PermissionStatus>; requestMultiple(permissions: Permission[]): "
-      "Promise<Record<Permission, PermissionStatus>>; };\n"
-      "export declare const Alert: { alert(title: string | null | undefined, "
-      "message?: string | null, buttons?: AlertButton[], options?: AlertOptions): "
-      "void; prompt(title: string | null | undefined, message?: string | null, "
-      "callbackOrButtons?: AlertButton[] | ((text: string) => void) | null, type?: "
-      "string | null, defaultValue?: string, keyboardType?: string, options?: "
-      "AlertOptions): void; };\n"
-      "export declare const ToastAndroid: { SHORT: number; LONG: number; TOP: "
-      "number; BOTTOM: number; CENTER: number; show(message: string, duration: "
-      "number): void; showWithGravity(message: string, duration: number, gravity: "
-      "number): void; showWithGravityAndOffset(message: string, duration: number, "
-      "gravity: number, xOffset: number, yOffset: number): void; };\n"
-      "export declare const Vibration: { vibrate(pattern?: number | number[], "
-      "repeat?: boolean): void; cancel(): void };\n"
-      "export declare const Clipboard: { getString(): Promise<string>; "
-      "setString(content: string): void };\n"
-      "export declare const Linking: { getInitialURL(): Promise<string | null>; "
-      "canOpenURL(url: string): Promise<boolean>; openURL(url: string): "
-      "Promise<any>; openSettings(): Promise<void>; sendIntent(action: string, "
-      "extras?: { key: string; value: string | number | boolean }[]): "
-      "Promise<void>; addEventListener(type: \"url\", listener: (event: { url: "
-      "string }) => any): NativeEventSubscription; addListener(type: \"url\", "
-      "listener: (event: { url: string }) => any, context?: any): "
-      "NativeEventSubscription; emit(type: \"url\", ...args: any[]): void; "
-      "listenerCount(type: \"url\"): number; removeAllListeners(type?: \"url\" | "
-      "null): void; };\n"
-      "export declare const Share: { sharedAction: \"sharedAction\"; "
-      "dismissedAction: \"dismissedAction\"; share(content: { title?: string; "
-      "message?: string; url?: string }, options?: { dialogTitle?: string; "
-      "subject?: string; tintColor?: string; excludedActivityTypes?: string[]; "
-      "anchor?: number }): Promise<{ action: string; activityType?: string | null "
-      "}>; };\n"
-      "export declare const Keyboard: { dismiss(): void; isVisible(): boolean; "
-      "metrics(): KeyboardMetrics | null | undefined; addListener(name: string, "
-      "listener: (event: KeyboardEvent) => any, context?: any): "
-      "NativeEventSubscription; removeAllListeners(name?: string | null): void; "
-      "scheduleLayoutAnimation(event: KeyboardEvent): void; };\n"
-      "export declare const Appearance: { setColorScheme(scheme: \"light\" | "
-      "\"dark\" | \"auto\" | \"unspecified\" | null | undefined): void; "
-      "getColorScheme(): ColorSchemeName; addChangeListener(listener: (event: { "
-      "colorScheme: ColorSchemeName }) => any): NativeEventSubscription; };\n"
-      "export declare const useColorScheme: () => ColorSchemeName;\n"
-      "export declare const AccessibilityInfo: { isScreenReaderEnabled(): "
-      "Promise<boolean>; isAccessibilityServiceEnabled(): Promise<boolean>; "
-      "isReduceMotionEnabled(): Promise<boolean>; isGrayscaleEnabled(): "
-      "Promise<boolean>; isInvertColorsEnabled(): Promise<boolean>; "
-      "isHighTextContrastEnabled(): Promise<boolean>; isBoldTextEnabled(): "
-      "Promise<boolean>; isReduceTransparencyEnabled(): Promise<boolean>; "
-      "isDarkerSystemColorsEnabled(): Promise<boolean>; "
-      "prefersCrossFadeTransitions(): Promise<boolean>; "
-      "getRecommendedTimeoutMillis(originalTimeout: number): Promise<number>; "
-      "announceForAccessibility(message: string): void; "
-      "announceForAccessibilityWithOptions(message: string, options: { queue?: "
-      "boolean; priority?: \"low\" | \"default\" | \"high\" }): void; "
-      "setAccessibilityFocus(tag: number): void; sendAccessibilityEvent(handle: "
-      "any, type: string): void; addEventListener(name: string, listener: (value: "
-      "any) => any): NativeEventSubscription; };\n"
-      "export declare const AppState: { readonly currentState: AppStateStatus; "
-      "isAvailable: boolean; addEventListener(name: \"change\" | \"memoryWarning\" "
-      "| \"blur\" | \"focus\", handler: (state: any) => any): "
-      "NativeEventSubscription };\n"
-      "export declare const I18nManager: { readonly isRTL: boolean; readonly "
-      "doLeftAndRightSwapInRTL: boolean; allowRTL(enabled: boolean): void; "
-      "forceRTL(enabled: boolean): void; swapLeftAndRightInRTL(enabled: boolean): "
-      "void; getConstants(): { isRTL: boolean; doLeftAndRightSwapInRTL: boolean; "
-      "localeIdentifier?: string | null }; };\n"
-      "export declare const processColor: (color: any) => any;\n"
-      "export declare const PlatformColor: (...names: string[]) => string;\n"
-      "export declare const Dimensions: { get(name: \"window\" | \"screen\"): "
-      "ScaledSize; set(dims: any): void; addEventListener(event: \"change\", "
-      "listener: (dims: { window: ScaledSize; screen: ScaledSize }) => any): "
-      "NativeEventSubscription; };\n"
-      "export declare const useWindowDimensions: () => ScaledSize;\n"
-      "export declare const PixelRatio: { get(): number; getFontScale(): number; "
-      "getPixelSizeForLayoutSize(size: number): number; roundToNearestPixel(size: "
-      "number): number; startDetecting(): void };\n"
-      "export declare const DeviceInfo: { getConstants(): { Dimensions: { window: "
-      "ScaledSize; screen: ScaledSize } } };\n"
-      "export declare const NativeModules: Record<string, any>;\n"
-      "export declare const TurboModuleRegistry: NativeModuleRegistry;\n");
   zxv_declared_public();
   zxv_load("./native.css");
   make_root = zxv_import("./react.c", "react_native_root");
@@ -1435,6 +944,7 @@ static void zx_module_init(void) {
   zxv_export("renderApplication", zxv_callback(app_view));
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
+  ahead_host = zxv_undefined();
   list_ref_hook = gesture_ref;
   zxv_export("LayoutAnimation", layout_animation());
   zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)));
@@ -1517,6 +1027,7 @@ static void zx_module_init(void) {
   zxv_export("Platform", platform_api);
   zxv_export("LogBox", log_box());
   apple_events = events;
+  system_events = events;
   zxv_export("Settings", preference_api());
   zxv_export("ActionSheetIOS", sheet_api());
   zxv_export("PushNotificationIOS", notification_api());
@@ -1555,7 +1066,7 @@ static void zx_module_init(void) {
   zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions), "set",
                                       zxv_callback(set_dimensions), "addEventListener",
                                       zxv_callback(subscribe_dimensions)));
-  zxv_export("useWindowDimensions", zxv_callback(window_size));
+  zxv_export("useWindowDimensions", zxv_callback(use_window_size));
   zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
   u_set(native_modules, "DeviceInfo", device);

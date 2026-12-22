@@ -42,6 +42,7 @@ zx_value appearance =
                zxv_bind(observe_system, zxv_string("getColorScheme")));
 zxv_export("Appearance", appearance);
 zxv_export("useColorScheme", zxv_callback(use_color_scheme));
+accessibility_watches = zxv_object();
 zx_value accessibility = zxv_record(
     "isScreenReaderEnabled", async_method("isScreenReaderEnabled"),
     "isAccessibilityServiceEnabled", async_method("isAccessibilityServiceEnabled"),
@@ -51,7 +52,7 @@ zx_value accessibility = zxv_record(
     "announceForAccessibilityWithOptions", zxv_callback(announce_with_options),
     "setAccessibilityFocus", zxv_callback(accessibility_focus),
     "sendAccessibilityEvent", zxv_callback(accessibility_event), "addEventListener",
-    zxv_bind(observe_system, zxv_string("accessibility")));
+    zxv_callback(accessibility_add));
 const char *display_settings[] = {"isGrayscaleEnabled", "isInvertColorsEnabled",
                                   "isHighTextContrastEnabled"};
 for (size_t i = 0; i < u_count(display_settings); i++) {

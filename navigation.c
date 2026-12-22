@@ -242,26 +242,6 @@ static zx_value nav_factory(void) {
 }
 
 static void zx_module_init(void) {
-  zxv_type_source(
-      "export interface Route { name: string; key: string; params?: any; }\n"
-      "export interface NavigationState { routes: Route[]; index: number; type: "
-      "string; }\n"
-      "export interface Navigation { navigate(name: string, params?: any): void; "
-      "push(name: string, params?: any): void; replace(name: string, params?: any): "
-      "void; goBack(): void; pop(count?: number): void; popToTop(): void; "
-      "setParams(params: any): void; canGoBack(): boolean; getState(): "
-      "NavigationState; getCurrentRoute(): Route; isReady(): boolean; reset(state: "
-      "{ index?: number; routes: { name: string; params?: any }[] }): void; }\n"
-      "export interface Stack { Navigator: (props: { initialRouteName?: string; "
-      "screenOptions?: any; children?: any }) => any; Screen: (props: { name: "
-      "string; initialParams?: any; options?: any; component: (props: any) => any "
-      "}) => any; }\n"
-      "export declare const NavigationContainer: (props: { ref?: any; onReady?: () "
-      "=> any; onStateChange?: (state: NavigationState) => any; children?: any }) "
-      "=> any;\n"
-      "export declare const useNavigation: () => any;\n"
-      "export declare const useRoute: () => any;\n"
-      "export declare const createNativeStackNavigator: () => Stack;\n");
   nav_context = zxv_call1(zxv_import("./react.c", "react_context"), zxv_null());
   route_context = zxv_call1(zxv_import("./react.c", "react_context"), zxv_null());
   nav_read = zxv_import("./react.c", "react_read_context");

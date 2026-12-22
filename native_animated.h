@@ -16,6 +16,8 @@ static double anim_num(zx_value record, const char *name, double initial) {
 
 static zx_value anim_listeners(zx_value node);
 static zx_value motion_group(zx_value kind, zx_value args);
+static zx_value motion_finished(void);
+static zx_value loop_next(zx_value binding, zx_value args);
 
 #include "native_interpolation.h"
 
@@ -75,10 +77,15 @@ static void anim_tell(zx_value node, zx_value value) {
   }
 }
 
+/* Views draw again only for a new value. Listeners hear every step. */
 static void anim_notify(zx_value node) {
-  u_number(node, "revision", u_num(node, "revision") + 1);
+  zx_value value = anim_read(node);
+  if (!zxv_equal(value, u_get(node, "seen"))) {
+    u_set(node, "seen", value);
+    u_number(node, "revision", u_num(node, "revision") + 1);
+  }
   if (u_length(u_get(node, "listeners"))) {
-    anim_tell(node, zxv_record("value", anim_read(node)));
+    anim_tell(node, zxv_record("value", value));
   }
 }
 
@@ -167,6 +174,8 @@ static void anim_finish(zx_value node, int finished) {
   }
 }
 
+static void anim_catch_up(zx_value node);
+
 static zx_value anim_set(zx_value input) {
   if (u_is_undefined(input)) {
     zxv_throw(
@@ -217,6 +226,7 @@ static zx_value anim_change(zx_value binding, zx_value args) {
     u_set(node, "offset", input);
   } else if (stop || reset) {
     anim_untrack(node);
+    anim_catch_up(node);
     anim_finish(node, 0);
     if (u_is_function(input)) {
       zxv_call1(input, anim_read(node));
@@ -293,6 +303,54 @@ static zx_value anim_hook(zx_value construct, zx_value args) {
   return u_get(ref, "current");
 }
 
+/* The time from one start of a looping animation to the next. */
+static double timing_period(zx_value run) {
+  zx_value config = u_get(run, "config");
+  return anim_num(config, "duration", 500) + anim_num(config, "delay", 0);
+}
+
+/* When a timing ends. A loop without a last round has no end. */
+static double timing_length(zx_value run) {
+  double rounds = u_num(run, "rounds"), period = timing_period(run);
+  return rounds < 0 && period > 0 ? ANIM_IDLE
+                                  : anim_num(u_get(run, "config"), "duration", 500) +
+                                        fmax(0, rounds - 1) * period;
+}
+
+static double timing_at(zx_value run, double elapsed) {
+  zx_value config = u_get(run, "config"), curve = u_get(config, "easing");
+  double from = u_num(run, "from"), to = u_num(run, "to"),
+         duration = anim_num(config, "duration", 500), length = timing_length(run);
+  if (elapsed < length && length > duration) {
+    elapsed = fmod(elapsed, timing_period(run));
+    if (elapsed > duration) {
+      return from; /* the delay before the next round */
+    }
+  }
+  double t = elapsed >= duration ? 1 : elapsed / duration;
+  if (duration > 0) {
+    t = u_is_function(curve)
+            ? u_value_number(zxv_call1(curve, zxv_number(t)))
+            : (t < 0.5 ? easing_ease(t * 2) / 2 : 1 - easing_ease((1 - t) * 2) / 2);
+  }
+  return from + t * (to - from);
+}
+
+static double decay_at(zx_value run, double elapsed) {
+  zx_value config = u_get(run, "config");
+  double rate = 1 - anim_num(config, "deceleration", 0.998);
+  return u_num(run, "from") +
+         u_num(config, "velocity") / rate * (1 - exp(-rate * elapsed));
+}
+
+/* Animations with useNativeDriver keep moving on the render thread while the
+ * program is busy, on hosts that have one. */
+static int anim_ahead_host(void);
+
+static int anim_native(zx_value run) {
+  return zxv_truth(u_get(u_get(run, "config"), "useNativeDriver")) && anim_ahead_host();
+}
+
 /* Move RUN to ELAPSED milliseconds after its start. */
 static void anim_advance(zx_value run, double elapsed) {
   zx_value node = u_get(run, "node"), config = u_get(run, "config"),
@@ -308,13 +366,14 @@ static void anim_advance(zx_value run, double elapsed) {
     if (elapsed - last < 4) {
       return;
     }
-    double rate = 1 - anim_num(config, "deceleration", 0.998);
-    value = from + u_num(config, "velocity") / rate * (1 - exp(-rate * elapsed));
+    value = decay_at(run, elapsed);
     done = fabs(u_num(run, "value") - value) < 0.1;
     u_number(run, "value", value);
   } else if (u_is(kind, "spring")) {
     double passed = elapsed - last, velocity = 0;
-    double time = u_num(run, "time") + (passed > 64 ? 64 : passed) / 1000;
+    /* A spring that the window kept moving goes on where it is seen. */
+    double time =
+        u_num(run, "time") + (passed > 64 && !anim_native(run) ? 64 : passed) / 1000;
     value = to - spring_position(u_get(run, "spring"), to - from, u_num(run, "speed"),
                                  time, &velocity);
     u_number(run, "time", time);
@@ -325,16 +384,8 @@ static void anim_advance(zx_value run, double elapsed) {
             fabs(to - value) <= anim_num(config, "restDisplacementThreshold", 0.001));
     u_number(run, "velocity", done ? 0 : velocity);
   } else {
-    double duration = anim_num(config, "duration", 500);
-    zx_value curve = u_get(config, "easing");
-    done = elapsed >= duration;
-    double t = done ? 1 : elapsed / duration;
-    if (duration > 0) {
-      t = u_is_function(curve)
-              ? u_value_number(zxv_call1(curve, zxv_number(t)))
-              : (t < 0.5 ? easing_ease(t * 2) / 2 : 1 - easing_ease((1 - t) * 2) / 2);
-    }
-    value = from + t * (to - from);
+    done = elapsed >= timing_length(run);
+    value = timing_at(run, elapsed);
   }
   u_number(run, "last", elapsed);
   u_number(node, "base", value);
@@ -350,6 +401,8 @@ static void anim_advance(zx_value run, double elapsed) {
     anim_finish(node, 1);
   }
 }
+
+#include "native_ahead.h"
 
 /* A value that no mounted view draws still has to reach its end, for example
  * the pause of a sequence. A view takes over as soon as it draws the value. */
@@ -368,7 +421,45 @@ static zx_value anim_tick(zx_value run, zx_value ignored) {
   return zxv_undefined();
 }
 
+/* As in React Native, a native animation takes along every value that is drawn with
+ * its own: from then on they accept no other kind of animation. */
+static void anim_make_native(zx_value node) {
+  zx_value groups = u_get(node, "groups");
+  if (zxv_truth(u_get(node, "native"))) {
+    return;
+  }
+  u_set(node, "native", zxv_boolean(1));
+  for (size_t i = 0; i < u_length(groups); i++) {
+    zx_value deps = u_at(groups, i);
+    for (size_t j = 0; j < u_length(deps); j++) {
+      anim_make_native(u_at(deps, j));
+    }
+  }
+}
+
+/* DEPS are drawn by one view, or no longer when JOIN is 0. */
+static void anim_group(zx_value deps, int join) {
+  int native = 0;
+  for (size_t i = 0; i < u_length(deps); i++) {
+    zx_value node = u_at(deps, i), groups = u_get(node, "groups"), keep = zxv_array();
+    for (size_t j = 0; j < u_length(groups); j++) {
+      if (!zxv_equal(u_at(groups, j), deps)) {
+        u_push(keep, u_at(groups, j));
+      }
+    }
+    if (join) {
+      u_push(keep, deps);
+    }
+    u_set(node, "groups", keep);
+    native |= zxv_truth(u_get(node, "native"));
+  }
+  for (size_t i = 0; join && native && i < u_length(deps); i++) {
+    anim_make_native(u_at(deps, i));
+  }
+}
+
 static void anim_begin(zx_value animation, zx_value to, zx_value callback) {
+  anim_catch_up(u_get(animation, "node"));
   zx_value node = u_get(animation, "node"), config = u_get(animation, "config"),
            kind = u_get(animation, "kind"), before = u_get(node, "active"),
            from = u_get(node, "base"), speed = zxv_number(0);
@@ -384,7 +475,8 @@ static void anim_begin(zx_value animation, zx_value to, zx_value callback) {
       zxv_record("node", node, "config", config, "kind", kind, "from", from, "to", to,
                  "value", from, "callback", callback, "start", zxv_number(start),
                  "last", zxv_number(0), "time", zxv_number(0), "speed", speed,
-                 "velocity", speed, "spring", u_get(animation, "spring"));
+                 "velocity", speed, "spring", u_get(animation, "spring"), "rounds",
+                 zxv_number(anim_num(animation, "rounds", 1)));
   u_set(node, "active", run);
   if (u_num(node, "views") > 0) {
     anim_advance(run, zxv_now() - start);
@@ -406,6 +498,13 @@ static void anim_roots(zx_value value, zx_value roots);
 static zx_value anim_start(zx_value animation, zx_value args) {
   zx_value node = u_get(animation, "node"),
            to = u_get(u_get(animation, "config"), "toValue"), callback = u_at(args, 0);
+  if (zxv_truth(u_get(u_get(animation, "config"), "useNativeDriver"))) {
+    anim_make_native(node);
+  } else if (zxv_truth(u_get(node, "native"))) {
+    zxv_throw(zxv_error(zxv_string(
+        "Attempting to run JS driven animation on animated node that has been moved to "
+        "\"native\" earlier by starting an animation with `useNativeDriver: true`")));
+  }
   anim_untrack(node);
   if (!u_is_object(to)) {
     anim_begin(animation, to, callback);
@@ -423,6 +522,30 @@ static zx_value anim_start(zx_value animation, zx_value args) {
   }
   u_set(node, "tracking", tracking);
   return zxv_call0(follow);
+}
+
+/* React Native repeats one native animation without a call to the program for each
+ * round. A spring or a decay ends when it rests, so the program starts it again. */
+static zx_value anim_start_loop(zx_value binding, zx_value args) {
+  zx_value animation = u_get(binding, "animation"), callback = u_at(args, 1);
+  double rounds = anim_num(args, "0", -1);
+  if (!u_is(u_get(animation, "kind"), "timing")) {
+    zx_value owner = zxv_record("kind", zxv_string("loop"), "items",
+                                zxv_list(u_get(binding, "driver")), "options",
+                                zxv_record("iterations", zxv_number(rounds)), "count",
+                                zxv_number(0));
+    return loop_next(zxv_record("owner", owner, "callback", callback),
+                     zxv_list(motion_finished()));
+  }
+  return anim_start(zxv_record("node", u_get(animation, "node"), "config",
+                               u_get(animation, "config"), "kind",
+                               u_get(animation, "kind"), "rounds", zxv_number(rounds)),
+                    zxv_list(callback));
+}
+
+static zx_value anim_is_native(zx_value config, zx_value args) {
+  (void)args;
+  return zxv_boolean(zxv_truth(u_get(config, "useNativeDriver")));
 }
 
 static zx_value anim_driver(zx_value kind, zx_value args) {
@@ -453,9 +576,14 @@ static zx_value anim_driver(zx_value kind, zx_value args) {
   if (u_is(kind, "spring")) {
     u_set(animation, "spring", spring_constants(config));
   }
-  return zxv_record("start", zxv_bind(anim_start, animation), "stop",
-                    u_get(node, "stopAnimation"), "reset",
-                    u_get(node, "resetAnimation"));
+  zx_value driver =
+      zxv_record("start", zxv_bind(anim_start, animation), "stop",
+                 u_get(node, "stopAnimation"), "reset", u_get(node, "resetAnimation"),
+                 "_isUsingNativeDriver", zxv_bind(anim_is_native, config));
+  u_set(
+      driver, "_startNativeLoop",
+      zxv_bind(anim_start_loop, zxv_record("animation", animation, "driver", driver)));
+  return driver;
 }
 
 static zx_value anim_redraw(zx_value setter, zx_value args) {
@@ -476,6 +604,7 @@ static void anim_drawn(zx_value node, double change) {
 static zx_value anim_unsubscribe(zx_value binding, zx_value args) {
   (void)args;
   zx_value entries = u_get(binding, "entries"), deps = u_get(binding, "deps");
+  anim_group(u_get(binding, "all"), 0);
   for (size_t i = 0; i < u_length(entries); i++) {
     zx_value entry = u_at(entries, i);
     zxv_call1(u_get(entry, "remove"), u_get(entry, "id"));
@@ -492,18 +621,19 @@ static zx_value anim_subscribe(zx_value binding, zx_value args) {
   (void)args;
   zx_value deps = u_get(binding, "deps"), set = u_get(binding, "set"),
            entries = zxv_array();
+  anim_group(deps, 1);
   if (!u_is_function(set)) {
     for (size_t i = 0; i < u_length(deps); i++) {
       anim_drawn(u_at(deps, i), 1);
     }
-    return zxv_bind(anim_unsubscribe, zxv_record("deps", deps));
+    return zxv_bind(anim_unsubscribe, zxv_record("deps", deps, "all", deps));
   }
   zx_value fn = zxv_bind(anim_redraw, set);
   for (size_t i = 0; i < u_length(deps); i++) {
     zx_value node = u_at(deps, i), id = zxv_call1(u_get(node, "addListener"), fn);
     u_push(entries, zxv_record("remove", u_get(node, "removeListener"), "id", id));
   }
-  return zxv_bind(anim_unsubscribe, zxv_record("entries", entries));
+  return zxv_bind(anim_unsubscribe, zxv_record("entries", entries, "all", deps));
 }
 
 /* The plain values that VALUE is made of. Those are the ones that move. */
@@ -576,7 +706,7 @@ static zx_value anim_paint(zx_value view, zx_value args) {
   zx_value style = anim_style(u_get(view, "moving"), zxv_array(), zxv_undefined());
   native_style(style);
   u_number(view, "drawn", anim_revision(u_get(view, "deps")));
-  return zxv_concat(u_get(view, "style"), style_text(ranked_style(style)));
+  return zxv_concat(u_get(view, "style"), style_text(style));
 }
 
 /* Advance NODE on the display clock. The result is the time of its next change:
@@ -590,7 +720,6 @@ static double anim_step(zx_value node, double time) {
     u_number(run, "origin", time - (zxv_now() - u_num(run, "start")));
   }
   double origin = u_num(run, "origin");
-  zx_value config = u_get(run, "config");
   anim_advance(run, time - origin);
   if (!zxv_equal(u_get(node, "active"), run)) {
     return u_is_object(u_get(node, "active")) ? time : ANIM_IDLE;
@@ -598,15 +727,43 @@ static double anim_step(zx_value node, double time) {
   if (time < origin) {
     return origin;
   }
+  /* No easing moves a value that ends where it starts. */
   int still = u_is(u_get(run, "kind"), "timing") &&
-              !u_is_function(u_get(config, "easing")) &&
               zxv_equal(u_get(run, "from"), u_get(run, "to"));
-  return still ? origin + anim_num(config, "duration", 500) : time;
+  return still ? origin + timing_length(run) : time;
+}
+
+/* The transform and opacity of a view, or undefined if anything else moves. */
+static zx_value anim_place(zx_value view) {
+  zx_value moving = u_get(view, "moving"), keys = zxv_keys(moving);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    if (!u_is(u_at(keys, i), "transform") && !u_is(u_at(keys, i), "opacity")) {
+      return zxv_undefined();
+    }
+  }
+  zx_value style = anim_style(moving, zxv_array(), zxv_undefined());
+  native_style(style);
+  zx_value opacity = u_get(style, "opacity");
+  return u_is_undefined(opacity) || zxv_is_number(opacity) ? style : zxv_undefined();
+}
+
+#include "native_ahead_view.h"
+
+/* Moving and fading need no layout. The runtime applies them to the drawn view. */
+static zx_value anim_move(zx_value view, double time) {
+  zx_value style = anim_place(view);
+  if (u_is_undefined(style)) {
+    return zxv_record("bindings", zxv_boolean(1));
+  }
+  anim_ahead(view, style, time, 0);
+  u_number(view, "drawn", anim_revision(u_get(view, "deps")));
+  return style;
 }
 
 static zx_value anim_frame(zx_value view, zx_value args) {
   zx_value deps = u_get(view, "deps"), updates = zxv_call0(react_updates);
   double time = u_at_number(args, 0), next = ANIM_IDLE;
+  anim_time = time;
   for (size_t i = 0; i < u_length(deps); i++) {
     next = u_min(next, anim_step(u_at(deps, i), time));
   }
@@ -614,8 +771,9 @@ static zx_value anim_frame(zx_value view, zx_value args) {
   if (!zxv_equal(updates, zxv_call0(react_updates))) {
     return zxv_boolean(1);
   }
-  if (anim_revision(deps) != u_num(view, "drawn")) {
-    return zxv_record("bindings", zxv_boolean(1));
+  /* The window may show a view further on than its value is. */
+  if (anim_revision(deps) != u_num(view, "drawn") || anim_ahead_over(view)) {
+    return anim_move(view, time);
   }
   return next > time ? zxv_record("nextFrame", zxv_number(next)) : zxv_boolean(0);
 }
@@ -628,10 +786,6 @@ static zx_value anim_render(zx_value target, zx_value args) {
   merge(props, u_at(args, 0));
   merge(style, u_read(props, "style"));
   u_set(props, "style", anim_style(style, host ? deps : redraw, moving));
-  if (weak_style(moving)) {
-    /* The moving entries are painted last. Paint the ones that beat them too. */
-    merge(moving, style);
-  }
   zx_value keys = zxv_keys(props);
   for (size_t i = 0; i < u_length(keys); i++) {
     zx_value key = u_at(keys, i);
@@ -651,6 +805,7 @@ static zx_value anim_render(zx_value target, zx_value args) {
                                zxv_is_string(base) ? base : zxv_string(""));
     u_set(attrs, "style", zxv_bind(anim_paint, view));
     u_set(attrs, "onFrame", zxv_bind(anim_frame, view));
+    anim_ahead(view, attrs, anim_time, 1);
   }
   return node;
 }

@@ -54,6 +54,18 @@ static zx_value remove_listeners(zx_value bus, zx_value args) {
   return zxv_undefined();
 }
 
+/* JavaScript passes undefined for the parameters a caller leaves out. */
+static zx_value call_listener(zx_value listener, zx_value payload) {
+  double declared = u_num(listener, "length");
+  if (u_length(payload) < declared) {
+    payload = zxv_method0(payload, "slice");
+    while (u_length(payload) < declared) {
+      u_push(payload, zxv_undefined());
+    }
+  }
+  return zxv_call(listener, payload);
+}
+
 static zx_value emit_event(zx_value bus, zx_value args) {
   zx_value entries = u_get(bus, "entries"), name = u_at(args, 0), payload = zxv_array();
   for (size_t i = 1; i < u_length(args); i++) {
@@ -63,7 +75,7 @@ static zx_value emit_event(zx_value bus, zx_value args) {
   for (size_t i = 0; i < length; i++) {
     zx_value item = u_at(entries, i);
     if (zxv_equal(name, u_get(item, "name"))) {
-      zxv_call(u_get(item, "fn"), payload);
+      call_listener(u_get(item, "fn"), payload);
     }
   }
   return zxv_undefined();

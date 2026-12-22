@@ -42,11 +42,9 @@ export function probe() {
   expect(state.props["aria-selected"], true, "selected state");
   expect(state.props["aria-checked"], true, "aria alias");
   const box: any = View({ style: [{ lineHeight: 20 }, { paddingHorizontal: 4 }] });
-  // React Native keeps the line height with the text and the padding with the layout,
-  // so neither order of the two changes the view.
   expect(
-    box.props.style.split(";").sort().join(";"),
-    ";line-height:20px;padding-left:4px;padding-right:4px",
+    box.props.style,
+    "line-height:20px;padding-left:4px;padding-right:4px;",
     "lengths"
   );
   expect(box.props.className, "rn-view", "view defaults");
