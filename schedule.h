@@ -2,6 +2,21 @@
  * own ordered queue on the next rendered frame, after urgent work can paint. */
 static zx_value transition;
 
+/* An act scope lists the document roots it must finish. */
+static zx_value act_roots;
+
+static void join_roots(zx_value roots, zx_value root) {
+  if (!zxv_is_array(roots)) {
+    return;
+  }
+  for (size_t i = 0; i < u_length(roots); i++) {
+    if (zxv_equal(root, u_at(roots, i))) {
+      return;
+    }
+  }
+  u_push(roots, root);
+}
+
 static void queue_update(zx_value slot, zx_value action, zx_value types) {
   zx_value owner = u_get(slot, "owner"), root = root_frame(owner);
   zx_value work = u_get(root, "work");
@@ -15,6 +30,10 @@ static void queue_update(zx_value slot, zx_value action, zx_value types) {
   u_set(entry, "types", types);
   u_push(work, entry);
   u_number(slot, "pending", u_num(slot, "pending") + 1);
+  /* Window roots read their queue on each frame. Document roots ask for a turn. */
+  if (u_is_function(u_get(root, "defer"))) {
+    zxv_call0(u_get(root, "defer"));
+  }
 }
 
 static void append_type(zx_value types, zx_value name) {

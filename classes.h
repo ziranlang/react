@@ -9,6 +9,19 @@ static zx_value set_class_state(zx_value slot, zx_value args) {
   return zxv_undefined();
 }
 
+/* A forced update skips shouldComponentUpdate and keeps the current state. */
+static zx_value force_class_update(zx_value slot, zx_value args) {
+  if (zxv_truth(u_get(u_get(slot, "owner"), "mounted"))) {
+    zx_value update = zxv_array();
+    u_push(update, zxv_undefined());
+    u_push(update, u_at(args, 0));
+    u_push(u_get(slot, "updates"), update);
+    u_set(slot, "forced", zxv_boolean(1));
+    dirty(u_get(slot, "owner"));
+  }
+  return zxv_undefined();
+}
+
 static void merge_fields(zx_value target, zx_value source) {
   if (u_is_object(source)) {
     zx_value keys = zxv_keys(source);
@@ -49,6 +62,10 @@ static zx_value class_render(zx_value descriptor, zx_value args) {
     u_set(slot, "updates", zxv_array());
     u_set(self, "props", props);
     u_set(self, "setState", zxv_bind(set_class_state, slot));
+    u_set(self, "forceUpdate", zxv_bind(force_class_update, slot));
+    if (zxv_truth(u_get(descriptor, "pure"))) {
+      u_set(self, "isPureReactComponent", zxv_boolean(1));
+    }
     zxv_call1(u_get(descriptor, "initialize"), self);
     u_set(slot, "cleanup", u_get(self, "componentWillUnmount"));
   }
@@ -70,9 +87,12 @@ static zx_value class_render(zx_value descriptor, zx_value args) {
       state = merged;
     }
   }
-  int render = 1;
+  int render = 1, forced = zxv_truth(u_get(slot, "forced"));
+  u_set(slot, "forced", zxv_boolean(0));
   zx_value should = u_get(self, "shouldComponentUpdate");
-  if (!mount && u_is_function(should)) {
+  if (forced) {
+    /* The caller changed something React cannot see. */
+  } else if (!mount && u_is_function(should)) {
     render = zxv_truth(zxv_call2(should, props, state));
   } else if (!mount && zxv_truth(u_get(descriptor, "pure")) && u_length(updates)) {
     render =
@@ -90,7 +110,10 @@ static zx_value class_render(zx_value descriptor, zx_value args) {
   if (render) {
     u_set(events, "handler",
           mount ? u_get(self, "componentDidMount") : u_get(self, "componentDidUpdate"));
-    u_set(slot, "view", snapshot_children(zxv_call0(u_get(self, "render"))));
+    u_set(slot, "view",
+          u_is_object(u_get(active, "dom"))
+              ? zxv_call0(u_get(self, "render"))
+              : snapshot_children(zxv_call0(u_get(self, "render"))));
   } else {
     u_set(active, "next", u_get(active, "children"));
   }

@@ -4,6 +4,6 @@ export { _kw_default as default };
 
 export declare function useNetInfo(...args: any[]): any;
 
-export const addEventListener: any;
-export const refresh: any;
-export const fetch: any;
+export declare const addEventListener: any;
+export declare const refresh: any;
+export declare const fetch: any;

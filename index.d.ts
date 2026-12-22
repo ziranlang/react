@@ -55,6 +55,11 @@ export interface FormEvent {
 export type JSXFormEvent = FormEvent;
 declare const _kw_default: any;
 export { _kw_default as default };
+export declare const __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: any;
+export declare const version: any;
+export declare const unstable_useCacheRefresh: any;
+export declare const __COMPILER_RUNTIME: any;
+export declare const act: any;
 export declare const useOptimistic: any;
 export declare const useTransition: any;
 
@@ -93,39 +98,33 @@ export declare const cache: any;
 export declare function useDebugValue(arg0: any, arg1?: any): void;
 
 export declare const useSyncExternalStore: any;
-export declare const useImperativeHandle: any;
+
+export declare function useImperativeHandle(arg0: any, arg1: any, arg2?: any): void;
+
 export declare const useEffectEvent: any;
-export declare const useInsertionEffect: any;
-export declare const useLayoutEffect: any;
-export declare const useEffect: any;
+
+export declare function useInsertionEffect(arg0: any, arg1?: any): void;
+
+export declare function useLayoutEffect(arg0: any, arg1?: any): void;
+
+export declare function useEffect(arg0: any, arg1?: any): void;
+
 export declare const memo: any;
 
 export declare function Fragment(arg0: FragmentProps): any;
 
 export declare const isValidElement: any;
-
-export declare function cloneElement(arg0: any, arg1?: any, arg2?: any): any;
-
+export declare const cloneElement: any;
 export declare const createElement: any;
 export declare const createRef: any;
 export declare const useId: any;
-export declare const useRef: (<HookValue>(arg0: HookValue) => { current: HookValue }) &
-  (<HookValue>(arg0: HookValue | null) => { current: HookValue | null }) &
-  (<HookValue>(arg0: HookValue | undefined) => { current: HookValue | undefined });
-export declare const useCallback: <HookValue>(
-  arg0: HookValue,
-  arg1?: any[]
-) => HookValue;
-export declare const useMemo: <HookValue>(
-  arg0: () => HookValue,
-  arg1?: any[]
-) => HookValue;
+export declare const useRef: (<HookValue>(arg0: HookValue) => { current: HookValue }) & (<HookValue>(arg0: HookValue | null) => { current: HookValue | null }) & (<HookValue>(arg0: HookValue | undefined) => { current: HookValue | undefined });
+export declare const useCallback: <HookValue>(arg0: HookValue, arg1?: any[]) => HookValue;
+export declare const useMemo: <HookValue>(arg0: () => HookValue, arg1?: any[]) => HookValue;
 
 export declare function useReducer(arg0: any, arg1: any, arg2?: any): any;
 
-export declare const useState: <HookValue>(
-  arg0?: HookValue | (() => HookValue)
-) => [HookValue, (arg0: HookValue | ((arg0: HookValue) => HookValue)) => void];
+export declare const useState: <HookValue>(arg0?: HookValue | (() => HookValue)) => [HookValue, (arg0: HookValue | ((arg0: HookValue) => HookValue)) => void];
 
 export declare function component(arg0: any): FunctionComponent;
 

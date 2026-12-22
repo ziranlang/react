@@ -1,5 +1,35 @@
 // Generated from the ZX01 image descriptor table.
 export type JSXNamespace = "React";
+export type ContextChild = () => any;
+
+export interface ContextProviderProps {
+  value: any;
+  children: ContextChild[];
+}
+
+export interface Context {
+  Provider: (arg0: ContextProviderProps) => any;
+  Consumer: (arg0: any) => any;
+}
+
+export type FunctionComponent = (arg0: any) => any;
+
+export interface FragmentProps {
+  key?: any;
+  children: ContextChild[];
+}
+
+export interface ActivityProps {
+  key?: any;
+  mode?: string;
+  children: ContextChild[];
+}
+
+export interface SuspenseProps {
+  key?: any;
+  fallback?: any;
+  children: ContextChild[];
+}
 
 export type ChildrenMap = any[] | null | undefined;
 
@@ -25,15 +55,18 @@ export interface FormEvent {
 export type JSXFormEvent = FormEvent;
 declare const _kw_default: any;
 export { _kw_default as default };
-export const useFormStatus: any;
-export const requestFormReset: any;
-export const preinitModule: any;
-export const preinit: any;
-export const preloadModule: any;
-export const preload: any;
-export const prefetchDNS: any;
-export const preconnect: any;
-export const browser: any;
-export const useFormState: any;
-export const flushSync: any;
-export const createPortal: any;
+export declare const __DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: any;
+export declare const version: any;
+export declare const unstable_batchedUpdates: any;
+export declare const useFormStatus: any;
+export declare const requestFormReset: any;
+export declare const preinitModule: any;
+export declare const preinit: any;
+export declare const preloadModule: any;
+export declare const preload: any;
+export declare const prefetchDNS: any;
+export declare const preconnect: any;
+export declare const browser: any;
+export declare const useFormState: any;
+export declare const flushSync: any;
+export declare const createPortal: any;

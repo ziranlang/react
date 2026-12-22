@@ -16,6 +16,30 @@
       "source": "client.c",
       "kind": "library"
     },
+    "server": {
+      "source": "server.c",
+      "kind": "library"
+    },
+    "static": {
+      "source": "static.c",
+      "kind": "library"
+    },
+    "test-utils": {
+      "source": "test-utils.c",
+      "kind": "library"
+    },
+    "jsx-runtime": {
+      "source": "jsx-runtime.c",
+      "kind": "library"
+    },
+    "jsx-dev-runtime": {
+      "source": "jsx-dev-runtime.c",
+      "kind": "library"
+    },
+    "compiler-runtime": {
+      "source": "compiler-runtime.c",
+      "kind": "library"
+    },
     "native": {
       "source": "native.c",
       "kind": "library"

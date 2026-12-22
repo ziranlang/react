@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Add `react-dom/server`, `react-dom/static`, `react-dom/test-utils`, both JSX
+  runtimes and the compiler runtime. React DOM 19.3.1 now has all 31 exports.
+- Draw components where they stand in the tree. Context now reaches children that
+  pass through a wrapper component, which got the default value before.
+- Run transitions and deferred values in DOM roots. They were queued and never
+  applied.
+- Resolve dynamic JSX attributes in DOM roots, take `defaultValue` once, and hide
+  the content of a hidden `Activity`.
+- Add `forceUpdate`, `act`, `version` and the remaining React exports. Effects no
+  longer need a dependency list, and `createElement` takes any number of children.
+- Add the 12 missing React Native 0.88.1 exports, including virtual views, columns
+  and rows.
+
 - Forward explicit successful form submission callbacks to React form handlers.
 
 - Use the shared raw JSON codec for native HTML and platform messages.

@@ -70,11 +70,6 @@ typedef struct ChildrenAPI {
 } ChildrenAPI;
 
 extern const ChildrenAPI Children;
-// clang-format off
-extern zx_value cloneElement(zx_value element,
-                              ZX_OPTIONAL zx_value props,
-                              ZX_OPTIONAL zx_value children);
-// clang-format on
 
 /* These are declaration shapes, not another hook implementation. Each
    exported signature binds HookValue independently; react.c owns execution. */
@@ -142,6 +137,14 @@ extern zx_value useDeferredValue(zx_value value,
                                  ZX_OPTIONAL zx_value initialValue);
 extern void useDebugValue(zx_value value,
                           ZX_OPTIONAL zx_value format);
+extern void useEffect(zx_value setup,
+                      ZX_OPTIONAL zx_value deps);
+extern void useLayoutEffect(zx_value setup,
+                            ZX_OPTIONAL zx_value deps);
+extern void useInsertionEffect(zx_value setup,
+                               ZX_OPTIONAL zx_value deps);
+extern void useImperativeHandle(zx_value ref, zx_value create,
+                                ZX_OPTIONAL zx_value deps);
 // clang-format on
 
 typedef struct FormEvent {
@@ -157,10 +160,28 @@ typedef struct FormEvent {
 
 typedef FormEvent JSXFormEvent;
 
+/* JSX passes one child value. Direct calls list any number of children. */
+static zx_value rest_children(zx_value args) {
+  double count = zxv_length(args);
+  if (count <= 3) {
+    return zxv_get(args, zxv_number(2));
+  }
+  zx_value children = zxv_array();
+  for (double i = 2; i < count; i++) {
+    zxv_append(children, zxv_get(args, zxv_number(i)));
+  }
+  return children;
+}
+
+static zx_value create_args(zx_value create, zx_value args) {
+  return zxv_call3(create, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
+                   rest_children(args));
+}
+
 /* Missing overrides and children retain the original element's values. */
 static zx_value clone_args(zx_value clone, zx_value args) {
   return zxv_call3(clone, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
-                   zxv_get(args, zxv_number(2)));
+                   rest_children(args));
 }
 
 static void zx_module_init(void) {
@@ -199,7 +220,8 @@ static void zx_module_init(void) {
   zxv_export("createRef", createRef);
   zxv_set(api, zxv_string("createRef"), createRef);
 
-  zx_value createElement = zxv_import("./react.c", "react_element");
+  zx_value createElement =
+      zxv_bind(create_args, zxv_import("./react.c", "react_element"));
   zxv_export("createElement", createElement);
   zxv_set(api, zxv_string("createElement"), createElement);
 
@@ -242,8 +264,7 @@ static void zx_module_init(void) {
   zxv_set(api, zxv_string("useImperativeHandle"), useImperativeHandle);
 
   zx_value useSyncExternalStore = zxv_import("./react.c", "react_store");
-  zxv_export(
-      "useSyncExternalStore", useSyncExternalStore);
+  zxv_export("useSyncExternalStore", useSyncExternalStore);
   zxv_set(api, zxv_string("useSyncExternalStore"), useSyncExternalStore);
 
   zx_value useDebugValue = zxv_import("./react.c", "react_debug");
@@ -267,8 +288,7 @@ static void zx_module_init(void) {
   zxv_set(api, zxv_string("Profiler"), Profiler);
 
   zx_value Children = zxv_call0(zxv_import("./react.c", "react_children"));
-  zxv_export(
-      "Children", Children);
+  zxv_export("Children", Children);
   zxv_set(api, zxv_string("Children"), Children);
 
   zx_value createContext = zxv_import("./react.c", "react_context");
@@ -322,8 +342,7 @@ static void zx_module_init(void) {
   zxv_set(api, zxv_string("PureComponent"), PureComponent);
 
   zx_value Suspense = zxv_call0(zxv_import("./react.c", "react_suspense"));
-  zxv_export(
-      "Suspense", Suspense);
+  zxv_export("Suspense", Suspense);
   zxv_set(api, zxv_string("Suspense"), Suspense);
 
   zx_value lazy = zxv_import("./react.c", "react_lazy");
@@ -337,6 +356,44 @@ static void zx_module_init(void) {
   zx_value useOptimistic = zxv_import("./react.c", "react_optimistic");
   zxv_export("useOptimistic", useOptimistic);
   zxv_set(api, zxv_string("useOptimistic"), useOptimistic);
+
+  zx_value act = zxv_import("./react.c", "react_act");
+  zxv_export("act", act);
+  zxv_set(api, zxv_string("act"), act);
+
+  zx_value memoCache = zxv_import("./react.c", "react_memo_cache");
+  zx_value compiler = zxv_record("c", memoCache);
+  zxv_export("__COMPILER_RUNTIME", compiler);
+  zxv_set(api, zxv_string("__COMPILER_RUNTIME"), compiler);
+
+  zx_value cacheRefresh = zxv_import("./react.c", "react_cache_refresh");
+  zxv_export("unstable_useCacheRefresh", cacheRefresh);
+  zxv_set(api, zxv_string("unstable_useCacheRefresh"), cacheRefresh);
+
+  zx_value version = zxv_call0(zxv_import("./react.c", "react_dom_version"));
+  zxv_export("version", version);
+  zxv_set(api, zxv_string("version"), version);
+
+  /* The object that React packages read as the current dispatcher. */
+  const char *hooks[] = {
+      "use",           "useActionState",       "useCallback",        "useContext",
+      "useDebugValue", "useDeferredValue",     "useEffect",          "useEffectEvent",
+      "useId",         "useImperativeHandle",  "useInsertionEffect", "useLayoutEffect",
+      "useMemo",       "useOptimistic",        "useReducer",         "useRef",
+      "useState",      "useSyncExternalStore", "useTransition"};
+  zx_value dispatcher = zxv_object();
+  for (unsigned i = 0; i < sizeof hooks / sizeof *hooks; i++) {
+    zxv_set(dispatcher, zxv_string(hooks[i]), zxv_get(api, zxv_string(hooks[i])));
+  }
+  zxv_set(dispatcher, zxv_string("useMemoCache"), memoCache);
+  zxv_set(dispatcher, zxv_string("useCacheRefresh"), cacheRefresh);
+  zx_value internals =
+      zxv_call1(zxv_import("./react.c", "react_internals"), dispatcher);
+  zxv_export("__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE",
+             internals);
+  zxv_set(api,
+          zxv_string("__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE"),
+          internals);
 
   zxv_export("default", api);
 }

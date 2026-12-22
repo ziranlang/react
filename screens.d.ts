@@ -1,6 +1,6 @@
 // Generated from the ZX01 image descriptor table.
-export const ScreenContainer: any;
-export const Screen: any;
+export declare const ScreenContainer: any;
+export declare const Screen: any;
 
 export declare function screensEnabled(...args: any[]): any;
 

@@ -1,4 +1,4 @@
 // Generated from the ZX01 image descriptor table.
-export const Gesture: { Pan: any; Tap: any; LongPress: any };
-export const GestureDetector: any;
-export const GestureHandlerRootView: any;
+export declare const Gesture: { Pan: unknown; Tap: unknown; LongPress: unknown };
+export declare const GestureDetector: any;
+export declare const GestureHandlerRootView: any;

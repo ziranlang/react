@@ -37,6 +37,6 @@ export declare function Path(...args: any[]): any;
 
 export declare function G(...args: any[]): any;
 
-export const Svg: any;
+export declare const Svg: any;
 declare const _kw_default: any;
 export { _kw_default as default };

@@ -42,6 +42,11 @@ zx_value react_read_context(zx_value context) {
     u_set(active, "contexts", contexts);
   }
   u_push(contexts, context);
+  /* A lazily provided context asks its providers to start with the first read. */
+  zx_value observe = u_get(context, "observe");
+  if (u_is_function(observe) && zxv_truth(zxv_call0(observe))) {
+    dirty(active);
+  }
   for (zx_value owner = active; u_is_object(owner); owner = u_get(owner, "parent")) {
     if (zxv_equal(u_get(owner, "provider"), context)) {
       return u_get(owner, "provided");

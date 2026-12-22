@@ -80,6 +80,7 @@ static zx_value content(zx_value props) {
 }
 
 static zx_value back_callback;
+static zx_value text_content(zx_value props);
 
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
@@ -167,7 +168,7 @@ static void press_handlers(zx_value out, zx_value props) {
 static zx_value text(zx_value props) {
   zx_value out = attributes(props, 0);
   press_handlers(out, props);
-  return u_element(zxv_string("span"), out, content(props));
+  return u_element(zxv_string("span"), out, text_content(props));
 }
 
 static zx_value pressable(zx_value props) {
@@ -566,6 +567,7 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"
+#include "native_virtual.h"
 #include "native_drawer.h"
 static void event_module(const char *name, zx_value api);
 static zx_value constants(zx_value values);
@@ -624,8 +626,11 @@ static void zx_module_init(void) {
   zxv_export("UIManager", manager_api());
   zxv_export("registerCallableModule", zxv_callback(register_callable));
   zxv_export("callRegisteredModule", zxv_callback(call_registered));
-  zxv_export("View", register_view("RCTView", zxv_callback(native_view)));
-  zxv_export("Text", register_view("RCTText", zxv_callback(text)));
+  plain_view = register_view("RCTView", zxv_callback(native_view));
+  plain_text = register_view("RCTText", zxv_callback(text));
+#include "native_virtual_exports.h"
+  zxv_export("View", plain_view);
+  zxv_export("Text", plain_text);
   zxv_export("TouchableOpacity", zxv_call1(wrap_component, zxv_callback(touch_opacity)));
   zxv_export("TouchableHighlight",
              zxv_call1(wrap_component, zxv_callback(touch_highlight)));
@@ -646,7 +651,7 @@ static void zx_module_init(void) {
       "TouchableNativeFeedback", touch_native());
   list_scroll_by = scroll_delta;
   list_imperative = zxv_import("./react.c", "react_imperative");
-  zxv_export("ScrollView", register_view("RCTScrollView", zxv_callback(managed_scroll)));
+  zxv_export("ScrollView", register_view("RCTScrollView", zxv_callback(scroll_entry)));
   zxv_export("FlatList", zxv_callback(flat_list));
   zxv_export("VirtualizedList", zxv_callback(virtualized_list));
   zxv_export("ImageBackground", zxv_callback(image_background));

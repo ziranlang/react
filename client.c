@@ -11,5 +11,9 @@ static void zx_module_init(void) {
   zxv_export("hydrateRoot", hydrateRoot);
   zxv_set(api, zxv_string("hydrateRoot"), hydrateRoot);
 
+  zx_value version = zxv_call0(zxv_import("./react.c", "react_dom_version"));
+  zxv_export("version", version);
+  zxv_set(api, zxv_string("version"), version);
+
   zxv_export("default", api);
 }

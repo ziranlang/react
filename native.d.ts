@@ -1,65 +1,65 @@
 // Generated from the ZX01 image descriptor table.
 export declare function react_android_sync(arg0: any, arg1: any): any;
 
-export const TurboModuleRegistry: any;
-export const NativeModules: any;
-export const DeviceInfo: any;
-export const PixelRatio: any;
+export declare const TurboModuleRegistry: any;
+export declare const NativeModules: any;
+export declare const DeviceInfo: any;
+export declare const PixelRatio: any;
 
 export declare function useWindowDimensions(...args: any[]): any;
 
-export const Dimensions: { get: any; addEventListener: any };
+export declare const Dimensions: { get: unknown; addEventListener: unknown };
 
 export declare function PlatformColor(...args: any[]): any;
 
 export declare function processColor(...args: any[]): any;
 
-export const I18nManager: any;
-export const AppState: any;
-export const AccessibilityInfo: any;
+export declare const I18nManager: any;
+export declare const AppState: any;
+export declare const AccessibilityInfo: any;
 
 export declare function useColorScheme(...args: any[]): any;
 
-export const Appearance: any;
-export const Keyboard: any;
-export const Share: { share: any; sharedAction: any; dismissedAction: any };
-export const Linking: any;
-export const Clipboard: any;
-export const Vibration: { vibrate: any; cancel: any };
-export const ToastAndroid: any;
-export const Alert: { alert: any };
-export const PermissionsAndroid: any;
-export const Networking: any;
-export const ProgressBarAndroid: any;
-export const ActivityIndicator: any;
-export const KeyboardAvoidingView: any;
-export const SafeAreaView: any;
-export const Modal: any;
-export const DrawerLayoutAndroid: any;
-export const BackHandler: { addEventListener: any; exitApp: any };
-export const Systrace: any;
-export const StatusBar: any;
-export const DevMenu: { show: any };
-export const DevSettings: { reload: any; addMenuItem: any };
+export declare const Appearance: any;
+export declare const Keyboard: any;
+export declare const Share: { share: unknown; sharedAction: unknown; dismissedAction: unknown };
+export declare const Linking: any;
+export declare const Clipboard: any;
+export declare const Vibration: { vibrate: unknown; cancel: unknown };
+export declare const ToastAndroid: any;
+export declare const Alert: { alert: unknown };
+export declare const PermissionsAndroid: any;
+export declare const Networking: any;
+export declare const ProgressBarAndroid: any;
+export declare const ActivityIndicator: any;
+export declare const KeyboardAvoidingView: any;
+export declare const SafeAreaView: any;
+export declare const Modal: any;
+export declare const DrawerLayoutAndroid: any;
+export declare const BackHandler: { addEventListener: unknown; exitApp: unknown };
+export declare const Systrace: any;
+export declare const StatusBar: any;
+export declare const DevMenu: { show: unknown };
+export declare const DevSettings: { reload: unknown; addMenuItem: unknown };
 
 export declare function DynamicColorIOS(...args: any[]): any;
 
 export declare function InputAccessoryView(...args: any[]): any;
 
-export const PushNotificationIOS: any;
-export const ActionSheetIOS: any;
-export const Settings: any;
-export const LogBox: any;
-export const Platform: any;
-export const StyleSheet: any;
-export const NativeAppEventEmitter: any;
-export const DeviceEventEmitter: any;
+export declare const PushNotificationIOS: any;
+export declare const ActionSheetIOS: any;
+export declare const Settings: any;
+export declare const LogBox: any;
+export declare const Platform: any;
+export declare const StyleSheet: any;
+export declare const NativeAppEventEmitter: any;
+export declare const DeviceEventEmitter: any;
 
 export declare function NativeEventEmitter(...args: any[]): any;
 
 export declare function EventEmitter(...args: any[]): any;
 
-export const Easing: any;
+export declare const Easing: any;
 
 export declare function ImageBackground(...args: any[]): any;
 
@@ -67,15 +67,15 @@ export declare function VirtualizedList(...args: any[]): any;
 
 export declare function FlatList(...args: any[]): any;
 
-export const ScrollView: any;
-export const TouchableNativeFeedback: any;
+export declare const ScrollView: any;
+export declare const TouchableNativeFeedback: any;
 
 export declare function RefreshControl(...args: any[]): any;
 
-export const Image: any;
-export const AssetRegistry: any;
-export const Switch: any;
-export const TextInput: any;
+export declare const Image: any;
+export declare const AssetRegistry: any;
+export declare const Switch: any;
+export declare const TextInput: any;
 
 export declare function Button(...args: any[]): any;
 
@@ -83,17 +83,36 @@ export declare function Pressable(...args: any[]): any;
 
 export declare function TouchableWithoutFeedback(...args: any[]): any;
 
-export const TouchableHighlight: any;
-export const TouchableOpacity: any;
-export const Text: any;
-export const View: any;
+export declare const TouchableHighlight: any;
+export declare const TouchableOpacity: any;
+export declare const Text: any;
+export declare const View: any;
+
+export declare function experimental_LayoutConformance(...args: any[]): any;
+
+export declare const unstable_DEFAULT_INITIAL_NUM_TO_RENDER: number;
+
+export declare function unstable_getScrollParent(...args: any[]): any;
+
+export declare const unstable_VirtualRow: any;
+export declare const unstable_VirtualColumnGenerator: any;
+export declare const unstable_VirtualColumn: any;
+
+export declare function unstable_createVirtualCollectionView(...args: any[]): any;
+
+export declare function unstable_VirtualArray(...args: any[]): any;
+
+export declare const unstable_VirtualView: any;
+export declare const unstable_TextAncestorContext: any;
+export declare const unstable_NativeText: any;
+export declare const unstable_NativeView: any;
 
 export declare function callRegisteredModule(...args: any[]): any;
 
 export declare function registerCallableModule(...args: any[]): any;
 
-export const UIManager: any;
-export const NativeComponentRegistry: { get: any; unstable_hasStaticViewConfig: any };
+export declare const UIManager: any;
+export declare const NativeComponentRegistry: { get: unknown; unstable_hasStaticViewConfig: unknown };
 
 export declare function codegenNativeCommands(...args: any[]): any;
 
@@ -105,7 +124,7 @@ export declare function findNodeHandle(...args: any[]): any;
 
 export declare function usePressability(...args: any[]): any;
 
-export const PanResponder: { create: any };
+export declare const PanResponder: { create: unknown };
 
 export declare function useAnimatedColor(...args: any[]): any;
 
@@ -113,18 +132,18 @@ export declare function useAnimatedValueXY(...args: any[]): any;
 
 export declare function useAnimatedValue(...args: any[]): any;
 
-export const LayoutAnimation: any;
-export const Animated: any;
+export declare const LayoutAnimation: any;
+export declare const Animated: any;
 
 export declare function renderApplication(...args: any[]): any;
 
-export const AppRegistry: any;
+export declare const AppRegistry: any;
 
 export declare function VirtualizedSectionList(...args: any[]): any;
 
 export declare function SectionList(...args: any[]): any;
 
-export const VirtualViewMode: { Visible: any; Prerender: any; Hidden: any };
-export const UTFSequence: any;
-export const ReactNativeVersion: any;
-export const RootTagContext: any;
+export declare const VirtualViewMode: { Visible: unknown; Prerender: unknown; Hidden: unknown };
+export declare const UTFSequence: any;
+export declare const ReactNativeVersion: any;
+export declare const RootTagContext: any;

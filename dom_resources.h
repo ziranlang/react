@@ -96,7 +96,7 @@ static zx_value resource(zx_value href, zx_value options, const char *kind) {
       resource_set(element, "media", u_get(options, "media"));
     }
   }
-  zx_value existing = zxv_method1(head, "getElementsByTagName", tag);
+  zx_value existing = zxv_method1(head, "querySelectorAll", tag);
   for (size_t i = 0; i < u_num(existing, "length"); i++) {
     zx_value old = u_at(existing, i);
     if (script ? same_attr(old, element, "src") && same_attr(old, element, "type")

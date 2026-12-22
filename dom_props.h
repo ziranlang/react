@@ -5,39 +5,28 @@ static int event_name(zx_value key) {
 }
 
 static void set_attribute(zx_value frame, zx_value key, zx_value value) {
-  if (u_is(key, "key") || u_is(key, "ref") || u_is(key, "children") ||
-      event_name(key)) {
+  if (event_name(key)) {
     return;
   }
   zx_value node = u_get(frame, "node"), tag = u_get(frame, "type");
-  if (u_is(tag, "form") && u_is(key, "action") && u_is_function(value)) {
-    zxv_method1(node, "removeAttribute", key);
+  if (u_is(key, "dangerouslySetInnerHTML")) {
+    u_set(node, "innerHTML",
+          missing(value) ? zxv_string("") : zxv_to_string(u_get(value, "__html")));
+    return;
+  }
+  if (reserved_name(key)) {
     return;
   }
   if ((u_is(key, "value") || u_is(key, "checked")) &&
       (u_is(tag, "select") || u_is(tag, "input") || u_is(tag, "textarea"))) {
     return;
   }
-  if (u_is(key, "className")) {
-    key = zxv_string("class");
-  } else if (u_is(key, "htmlFor")) {
-    key = zxv_string("for");
-  } else if (u_is(key, "style") && u_is_object(value)) {
-    value = style_text(value);
-  } else if (u_is(key, "strokeWidth") || u_is(key, "strokeLinecap") ||
-             u_is(key, "strokeLinejoin") || u_is(key, "fillRule") ||
-             u_is(key, "clipRule")) {
-    key = css_name(key);
-  }
-  if (u_is(zxv_typeof(value), "boolean") && !u_is(key, "draggable") &&
-      !zxv_truth(zxv_method1(key, "startsWith", zxv_string("aria-"))) &&
-      !zxv_truth(zxv_method1(key, "startsWith", zxv_string("data-")))) {
-    value = zxv_truth(value) ? zxv_string("") : zxv_undefined();
-  }
+  value = attribute_value(key, value);
+  key = attribute_name(key);
   if (missing(value)) {
     zxv_method1(node, "removeAttribute", key);
   } else {
-    zxv_method2(node, "setAttribute", key, zxv_to_string(value));
+    zxv_method2(node, "setAttribute", key, value);
   }
 }
 
@@ -75,6 +64,24 @@ static void dom_control(zx_value frame) {
            node = u_get(frame, "node");
   if (u_is(tag, "input") || u_is(tag, "textarea") || u_is(tag, "select")) {
     zx_value value = u_get(props, "value"), checked = u_get(props, "checked");
+    /* Uncontrolled fields take their defaults once, then belong to the user. */
+    if (!zxv_truth(u_get(frame, "defaulted"))) {
+      u_set(frame, "defaulted", zxv_boolean(1));
+      int select = u_is(tag, "select");
+      if (missing(value) && !missing(u_get(props, "defaultValue"))) {
+        value = zxv_to_string(u_get(props, "defaultValue"));
+        if (select) {
+          u_set(node, "value", value);
+        } else {
+          u_set(node, "defaultValue", value);
+        }
+        value = zxv_undefined();
+      }
+      if (missing(checked) && !missing(u_get(props, "defaultChecked"))) {
+        u_set(node, "defaultChecked",
+              zxv_boolean(zxv_truth(u_get(props, "defaultChecked"))));
+      }
+    }
     if (!missing(value) && !zxv_equal(u_get(node, "value"), zxv_to_string(value))) {
       u_set(node, "value", zxv_to_string(value));
     }

@@ -25,8 +25,27 @@ zx_value react_portal(zx_value children, zx_value container, zx_value key) {
 }
 
 static void dom_children(zx_value content);
+static int event_name(zx_value key);
+
+/* JSX binds dynamic attributes to functions. Read them once per render so the
+ * attribute pass compares values. Handlers, refs and actions stay functions. */
+static zx_value host_props(zx_value source) {
+  zx_value props = zxv_object(), keys = zxv_keys(source);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    zx_value key = u_at(keys, i), value = zxv_get(source, key);
+    if (!event_name(key) && !u_is(key, "ref") && !u_is(key, "action") &&
+        !u_is(key, "formAction") && !u_is(key, "children")) {
+      value = u_eval(value);
+    }
+    zxv_set(props, key, value);
+  }
+  return props;
+}
 
 static void dom_child(zx_value node) {
+  if (u_is_function(node)) {
+    node = zxv_call0(node);
+  }
   if (missing(node) || u_is(zxv_typeof(node), "boolean")) {
     u_number(active, "ordinal", u_num(active, "ordinal") + 1);
     return;
@@ -43,6 +62,10 @@ static void dom_child(zx_value node) {
       zxv_throw(zxv_string("Invalid DOM child"));
     }
     key = u_get(node, "key");
+    if (u_is_object(u_get(node, "component"))) {
+      draw_component(u_get(node, "component"), u_get(node, "props"), key);
+      return;
+    }
     children = u_get(node, "children");
     type = u_get(node, "container");
     if (u_is_undefined(type)) {
@@ -67,6 +90,14 @@ static void dom_child(zx_value node) {
       if (!u_length(children) && !u_is_undefined(u_get(props, "children"))) {
         children = u_get(props, "children");
       }
+      props = host_props(props);
+      if (!missing(u_get(props, "dangerouslySetInnerHTML"))) {
+        if (u_length(children)) {
+          zxv_throw(zxv_error(zxv_string("Can only set one of `children` or "
+                                         "`props.dangerouslySetInnerHTML`.")));
+        }
+        children = zxv_undefined();
+      }
     }
   }
   zx_value parent = active, frame = mount_child(type, zxv_undefined(), key);
@@ -77,6 +108,7 @@ static void dom_child(zx_value node) {
   u_set(frame, "next", zxv_object());
   u_set(frame, "order", zxv_array());
   u_number(frame, "ordinal", 0);
+  u_number(frame, "cursor", 0);
   active = frame;
   dom_children(children);
   active = parent;
@@ -85,8 +117,16 @@ static void dom_child(zx_value node) {
 
 static void dom_children(zx_value content) {
   if (zxv_is_array(content)) {
-    for (size_t i = 0; i < u_length(content); i++) {
+    unsigned path = tree_path;
+    zx_value overflow = tree_overflow;
+    size_t length = u_length(content);
+    for (size_t i = 0; i < length; i++) {
+      if (length > 1) {
+        tree_fork((unsigned)length, (unsigned)i);
+      }
       dom_child(u_at(content, i));
+      tree_path = path;
+      tree_overflow = overflow;
     }
   } else {
     dom_child(content);
@@ -99,6 +139,7 @@ static zx_value dom_render_children(zx_value root, zx_value args) {
   return zxv_undefined();
 }
 
+#include "dom_names.h"
 #include "dom_resources.h"
 #include "dom_forms.h"
 #include "dom_events.h"
@@ -197,6 +238,34 @@ static zx_value claim_children(zx_value frame, zx_value parent, zx_value cursor,
   return cursor;
 }
 
+/* A hidden Activity keeps its nodes. Only its topmost host nodes are hidden, so
+ * the styles inside the subtree stay untouched. */
+static int hidden_content(zx_value frame) {
+  for (frame = u_get(frame, "parent"); u_is_object(frame);
+       frame = u_get(frame, "parent")) {
+    if (zxv_truth(u_get(frame, "hidden"))) {
+      return 1;
+    }
+    zx_value type = u_get(frame, "type");
+    if (zxv_is_string(type) && !u_is(type, "#fragment")) {
+      return 0;
+    }
+  }
+  return 0;
+}
+
+static void dom_visibility(zx_value frame, zx_value node) {
+  int hidden = hidden_content(frame);
+  if (hidden) {
+    zxv_method3(u_get(node, "style"), "setProperty", zxv_string("display"),
+                zxv_string("none"), zxv_string("important"));
+  } else if (zxv_truth(u_get(frame, "concealed"))) {
+    zxv_method1(u_get(node, "style"), "removeProperty", zxv_string("display"));
+    set_attribute(frame, zxv_string("style"), u_get(u_get(frame, "props"), "style"));
+  }
+  u_set(frame, "concealed", zxv_boolean(hidden));
+}
+
 /* Insert only new or moved nodes. Carry the next physical sibling across
  * fragments and components. A portal owns only the nodes it inserted. */
 static zx_value place_children(zx_value frame, zx_value parent, zx_value before,
@@ -236,13 +305,15 @@ static zx_value place_children(zx_value frame, zx_value parent, zx_value before,
       u_set(child, "node", node);
     }
     if (text) {
-      if (!zxv_equal(u_get(node, "textContent"), u_get(child, "text"))) {
-        u_set(node, "textContent", u_get(child, "text"));
+      zx_value content = hidden_content(child) ? zxv_string("") : u_get(child, "text");
+      if (!zxv_equal(u_get(node, "textContent"), content)) {
+        u_set(node, "textContent", content);
       }
     } else {
       dom_attributes(child);
       place_children(child, node, zxv_null(), vector && !u_is(type, "foreignObject"));
       dom_control(child);
+      dom_visibility(child, node);
       zx_value ref = u_get(u_get(child, "props"), "ref");
       if (!zxv_equal(ref, u_get(child, "attached"))) {
         detach_ref(child);
@@ -269,6 +340,7 @@ static zx_value dom_commit(zx_value root, zx_value args) {
   (void)args;
   wake_settled(root);
   for (unsigned pass = 0; pass < 25; pass++) {
+    tree_reset();
     draw(root, zxv_undefined(), 1);
     commit(root, "insertion");
     zx_value container = u_get(root, "container");
@@ -356,15 +428,8 @@ static zx_value dom_schedule(zx_value root, zx_value args) {
   if (zxv_truth(u_get(root, "busy")) || zxv_truth(u_get(root, "closed"))) {
     return zxv_undefined();
   }
-  if (zxv_is_array(sync_roots)) {
-    size_t i = 0;
-    while (i < u_length(sync_roots) && !zxv_equal(root, u_at(sync_roots, i))) {
-      i++;
-    }
-    if (i == u_length(sync_roots)) {
-      u_push(sync_roots, root);
-    }
-  }
+  join_roots(sync_roots, root);
+  join_roots(act_roots, root);
   if (!zxv_truth(u_get(root, "queued"))) {
     u_set(root, "queued", zxv_boolean(1));
     zx_value document = u_get(u_get(root, "container"), "ownerDocument");
@@ -372,6 +437,45 @@ static zx_value dom_schedule(zx_value root, zx_value args) {
                 zxv_bind(dom_flush, root));
   }
   return zxv_undefined();
+}
+
+static zx_value dom_advance(zx_value root, zx_value args) {
+  (void)args;
+  u_set(root, "deferred", zxv_boolean(0));
+  if (!zxv_truth(u_get(root, "closed")) && u_length(u_get(root, "work"))) {
+    advance(zxv_record("root", root), zxv_undefined());
+  }
+  return zxv_undefined();
+}
+
+/* Transition work waits for a later task, so urgent updates render first. */
+static zx_value dom_defer(zx_value root, zx_value args) {
+  (void)args;
+  join_roots(act_roots, root);
+  if (!zxv_truth(u_get(root, "deferred"))) {
+    u_set(root, "deferred", zxv_boolean(1));
+    zx_value document = u_get(u_get(root, "container"), "ownerDocument");
+    zxv_method2(u_get(document, "defaultView"), "setTimeout",
+                zxv_bind(dom_advance, root), zxv_number(0));
+  }
+  return zxv_undefined();
+}
+
+/* Run what is ready now. The result tells an act scope whether to look again. */
+static zx_value dom_settle(zx_value root, zx_value args) {
+  (void)args;
+  int worked = 0;
+  if (!zxv_truth(u_get(root, "closed"))) {
+    if (u_length(u_get(root, "work"))) {
+      dom_advance(root, zxv_undefined());
+      worked = 1;
+    }
+    if (zxv_truth(u_get(root, "dirty"))) {
+      render_dom(root);
+      worked = 1;
+    }
+  }
+  return zxv_boolean(worked);
 }
 
 static zx_value dom_render(zx_value root, zx_value args) {
@@ -402,6 +506,8 @@ static zx_value dom_root(zx_value container, int hydrate, zx_value content) {
      ZX view bindings share the hook lifecycle without linking DOM services. */
   u_set(root, "dom", root);
   u_set(root, "schedule", zxv_bind(dom_schedule, root));
+  u_set(root, "defer", zxv_bind(dom_defer, root));
+  u_set(root, "settle", zxv_bind(dom_settle, root));
   u_set(root, "release", zxv_bind(dom_release, root));
   u_set(root, "renderChildren", zxv_bind(dom_render_children, root));
   u_set(root, "container", container);
@@ -410,6 +516,7 @@ static zx_value dom_root(zx_value container, int hydrate, zx_value content) {
   u_set(api, "unmount", zxv_bind(dom_unmount, root));
   if (hydrate) {
     u_set(root, "hydrate", zxv_boolean(1));
+    u_set(root, "treeIds", zxv_boolean(1));
     u_set(root, "content", content);
     render_dom(root);
   }

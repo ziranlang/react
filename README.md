@@ -189,6 +189,12 @@ react = "ziran/react"
 "react-native" = "ziran/react/native"
 "react-dom/client" = "ziran/react/client"
 "react-dom" = "ziran/react/dom"
+"react-dom/server" = "ziran/react/server"
+"react-dom/static" = "ziran/react/static"
+"react-dom/test-utils" = "ziran/react/test-utils"
+"react/jsx-runtime" = "ziran/react/jsx-runtime"
+"react/jsx-dev-runtime" = "ziran/react/jsx-dev-runtime"
+"react/compiler-runtime" = "ziran/react/compiler-runtime"
 ```
 
 ```tsx
@@ -226,6 +232,23 @@ retry on settlement. Form, keyboard, pointer and drag handlers receive event
 objects with native targets, `currentTarget`, `preventDefault` and
 `stopPropagation`. The main entry exports `ReactNode`, `CSSProperties`,
 `FormEvent` and `KeyboardEvent` for typed consumers.
+
+### Server rendering
+
+`renderToString` and `renderToStaticMarkup` write the HTML of React DOM 19.3.1.
+The streaming calls send the page with its Suspense fallbacks first and each
+finished part after it. `prerender` can stop at an abort signal and return a JSON
+state that `resume` continues. The script that reveals late parts is this
+module's own, so its text differs from React's. Resource hints and form actions
+are not written into the HTML.
+
+A DOM root needs a complete document. The native runner has one. A Ziran window
+page in a browser does not, so render windows with `createRoot` from
+`ziran/react`.
+
+Pass a component made with `component()`, or `createElement(App)`, to a root or a
+server call. JSX calls a plain function such as `<App />` immediately, before
+the root exists, so its hooks throw.
 
 ## ZX view bindings
 

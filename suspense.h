@@ -7,7 +7,14 @@ static zx_value suspense_content(zx_value context, zx_value args) {
 
 static zx_value suspense_try(zx_value binding, zx_value args) {
   (void)args;
-  return zxv_call1(u_get(binding, "content"), u_get(binding, "props"));
+  zx_value view = zxv_call1(u_get(binding, "content"), u_get(binding, "props"));
+  /* Mount inside the protected call: components suspend while mounting. */
+  zx_value dom = u_get(active, "dom");
+  if (u_is_object(dom)) {
+    zxv_call1(u_get(dom, "renderChildren"), view);
+    return zxv_undefined();
+  }
+  return snapshot_children(view);
 }
 
 static zx_value suspense(zx_value context, zx_value args) {
@@ -21,14 +28,23 @@ static zx_value suspense(zx_value context, zx_value args) {
   zx_value result = zxv_protect(zxv_bind(suspense_try, slot));
   active = boundary;
   u_set(slot, "props", zxv_undefined());
+  u_set(boundary, "boundary", zxv_string("complete"));
   if (zxv_truth(u_at(result, 0))) {
     return u_at(result, 1);
   }
-  zx_value reason = u_at(result, 1);
+  zx_value reason = u_at(result, 1), dom = u_get(boundary, "dom");
+  zx_value server = u_is_object(dom) ? u_get(dom, "server") : zxv_undefined();
   if (!pending_info(zxv_promise_info(reason))) {
-    zxv_throw(reason);
+    /* A server reports the error and leaves this boundary to the client. */
+    if (!u_is_object(server)) {
+      zxv_throw(reason);
+    }
+    zxv_call1(u_get(server, "fail"), reason);
+    u_set(boundary, "failed", zxv_boolean(1));
+  } else {
+    watch_promise(boundary, reason);
   }
-  watch_promise(boundary, reason);
+  u_set(boundary, "boundary", zxv_string("fallback"));
   u_set(boundary, "next", zxv_object());
   if (u_is_object(u_get(boundary, "dom"))) {
     u_set(boundary, "order", zxv_array());

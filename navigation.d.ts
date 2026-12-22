@@ -5,4 +5,4 @@ export declare function useRoute(...args: any[]): any;
 
 export declare function useNavigation(...args: any[]): any;
 
-export const NavigationContainer: any;
+export declare const NavigationContainer: any;

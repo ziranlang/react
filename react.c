@@ -1,11 +1,15 @@
 #include "../ui/components.h"
 
+#include <stdlib.h>
+#include <string.h>
+
 /* A root is a ZX child binding. The UI host evaluates it on refresh. Each
  * mounted instance owns its hooks, never the view or process as a whole. */
 static zx_value active;
 static unsigned next_id;
 
 #include "effects.h"
+#include "tree_ids.h"
 
 static int same_value(zx_value a, zx_value b) {
   if (zxv_is_number(a) && zxv_is_number(b)) {
@@ -32,6 +36,7 @@ static int valid_element(zx_value node);
 static zx_value copy_props(zx_value props, zx_value source, zx_value key);
 static void finish_children(zx_value frame);
 static zx_value snapshot_children(zx_value child);
+static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key);
 
 static zx_value element_key(zx_value node) {
   zx_value key = u_get(node, "key");
@@ -87,6 +92,10 @@ static zx_value snapshot_children(zx_value child) {
     return result;
   }
   if (u_is_object(child) && zxv_is_array(u_get(child, "children"))) {
+    if (u_is_object(u_get(child, "component"))) {
+      return draw_component(u_get(child, "component"), u_get(child, "props"),
+                            u_get(child, "key"));
+    }
     zx_value tag = u_get(child, "tag");
     if (u_is(tag, "#fragment") && valid_element(child)) {
       return snapshot_group(child);
@@ -122,7 +131,14 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
   zx_value dom = u_get(frame, "dom");
   if (u_is_object(dom)) {
+    unsigned path = tree_path;
+    zx_value overflow = tree_overflow;
+    if (u_num(frame, "ids")) {
+      tree_fork(1, 0);
+    }
     zxv_call1(u_get(dom, "renderChildren"), view);
+    tree_path = path;
+    tree_overflow = overflow;
     view = zxv_undefined();
   } else if ((!root || !zxv_truth(u_get(frame, "resolvedRoot"))) &&
              (!u_is_object(view) || !zxv_equal(view, u_get(frame, "memoView")))) {
@@ -249,6 +265,7 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zx_value next = u_get(active, "next"), previous = u_get(active, "children");
   double ordinal = u_num(active, "ordinal");
   u_number(active, "ordinal", ordinal + 1);
+  key = u_eval(key);
   /* Distinct prefixes keep an explicit key such as "0" separate from slot 0. */
   zx_value identity = u_is_undefined(key) || u_is_null(key)
                           ? u_number_suffix(zxv_string("slot:"), ordinal, "")
@@ -266,16 +283,36 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zx_value dom = u_get(active, "dom");
   if (u_is_object(dom)) {
     u_set(frame, "dom", dom);
+    u_set(frame, "slot", identity);
     u_push(u_get(active, "order"), frame);
   }
   return frame;
 }
 
+static zx_value child(zx_value descriptor, zx_value args);
+static zx_value element(zx_value tag, zx_value original, zx_value key,
+                        zx_value overrides, zx_value children);
+
+/* Elements name their component by one function, whichever way they are made. */
+static zx_value component_function(zx_value descriptor) {
+  zx_value self = zxv_bind(child, descriptor);
+  u_set(descriptor, "self", self);
+  return self;
+}
+
 static zx_value child(zx_value descriptor, zx_value args) {
-  require_render();
   zx_value props = u_at(args, 0);
-  zx_value frame =
-      mount_child(descriptor, u_get(descriptor, "render"), u_get(props, "key"));
+  /* JSX evaluates a component before its parent, and outside a render before
+   * there is a root. Describe it here. The renderer draws it in place, where it
+   * sees the context and the keys of its real parent. */
+  zx_value node = element(u_get(descriptor, "self"), zxv_undefined(), zxv_null(), props,
+                          zxv_undefined());
+  u_set(node, "component", descriptor);
+  return node;
+}
+
+static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key) {
+  zx_value frame = mount_child(descriptor, u_get(descriptor, "render"), key);
   if (!zxv_truth(u_get(descriptor, "memo"))) {
     return draw(frame, props, 0);
   }
@@ -294,7 +331,7 @@ static zx_value child(zx_value descriptor, zx_value args) {
 zx_value react_component(zx_value render) {
   zx_value descriptor = zxv_object();
   u_set(descriptor, "render", render);
-  return zxv_bind(child, descriptor);
+  return component_function(descriptor);
 }
 
 zx_value react_pure(zx_value render, zx_value compare) {
@@ -302,7 +339,7 @@ zx_value react_pure(zx_value render, zx_value compare) {
   u_set(descriptor, "render", render);
   u_set(descriptor, "memo", zxv_boolean(1));
   u_set(descriptor, "compare", compare);
-  return zxv_bind(child, descriptor);
+  return component_function(descriptor);
 }
 
 static zx_value hook(const char *kind) {
@@ -400,7 +437,14 @@ zx_value react_ref(zx_value initial) {
 zx_value react_id(void) {
   zx_value slot = hook("id");
   if (u_is_undefined(u_get(slot, "id"))) {
-    u_set(slot, "id", u_number_suffix(zxv_string("zx-"), ++next_id, ""));
+    zx_value root = u_get(active, "dom");
+    if (u_is_object(root) && zxv_truth(u_get(root, "treeIds"))) {
+      double local = u_num(active, "ids");
+      u_number(active, "ids", local + 1);
+      u_set(slot, "id", tree_name(root, (unsigned)local));
+    } else {
+      u_set(slot, "id", u_number_suffix(zxv_string("zx-"), ++next_id, ""));
+    }
   }
   return u_get(slot, "id");
 }
@@ -440,3 +484,5 @@ zx_value react_callback(zx_value fn, zx_value deps) {
 #include "suspense.h"
 
 #include "dom.h"
+#include "server.h"
+#include "runtime.h"
