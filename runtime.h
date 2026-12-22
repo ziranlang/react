@@ -99,25 +99,28 @@ static void act_leave(zx_value scope) {
 }
 
 /* A resolved promise wakes its component in a later turn, so settle twice. */
-static zx_value act_finish(zx_value scope, zx_value args) {
-  (void)args;
-  zx_value result = zxv_protect(zxv_bind(act_settle, scope));
+static zx_value act_finish(zx_value scope) {
+  zx_value outcome = zxv_protect(zxv_bind(act_settle, scope));
   act_leave(scope);
-  if (!zxv_truth(u_at(result, 0))) {
-    zxv_throw(u_at(result, 1));
+  int ok = zxv_truth(u_at(outcome, 0));
+  zxv_awaitable_settle(u_get(scope, "result"),
+                       ok ? u_get(scope, "value") : u_at(outcome, 1), !ok);
+  return zxv_undefined();
+}
+
+static zx_value act_failed(zx_value scope, zx_value error) {
+  act_leave(scope);
+  zxv_awaitable_settle(u_get(scope, "result"), error, 1);
+  return zxv_undefined();
+}
+
+static zx_value act_done(zx_value scope, zx_value value) {
+  u_set(scope, "value", value);
+  zx_value outcome = zxv_protect(zxv_bind(act_settle, scope));
+  if (!zxv_truth(u_at(outcome, 0))) {
+    return act_failed(scope, u_at(outcome, 1));
   }
-  return u_get(scope, "value");
-}
-
-static zx_value act_resolve(zx_value scope, zx_value args) {
-  u_set(scope, "value", u_at(args, 0));
-  settle_roots(u_get(scope, "roots"));
-  return zxv_method1(zxv_delay(zxv_number(0)), "then", zxv_bind(act_finish, scope));
-}
-
-static zx_value act_reject(zx_value scope, zx_value args) {
-  act_leave(scope);
-  zxv_throw(u_at(args, 0));
+  after_delay(0, act_finish, scope);
   return zxv_undefined();
 }
 
@@ -133,13 +136,19 @@ zx_value react_act(zx_value callback) {
     act_leave(scope);
     zxv_throw(value);
   }
-  if (zxv_is_array(zxv_promise_info(value))) {
-    return zxv_method2(value, "then", zxv_bind(act_resolve, scope),
-                       zxv_bind(act_reject, scope));
+  zx_value answer = zxv_awaitable_new();
+  u_set(scope, "result", answer);
+  if (waits(value)) {
+    wait_for(value, zxv_callback(act_done), zxv_callback(act_failed), scope);
+    return answer;
   }
   if (outer) {
-    u_set(scope, "value", value);
-    act_finish(scope, zxv_undefined());
+    zx_value outcome = zxv_protect(zxv_bind(act_settle, scope));
+    act_leave(scope);
+    if (!zxv_truth(u_at(outcome, 0))) {
+      zxv_throw(u_at(outcome, 1));
+    }
   }
-  return zxv_promise_resolve(value);
+  zxv_awaitable_settle(answer, value, 0);
+  return answer;
 }

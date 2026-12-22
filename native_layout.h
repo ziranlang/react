@@ -192,13 +192,17 @@ static zx_value layout_tree(zx_value run, zx_value old, zx_value node) {
   return copy;
 }
 
+static zx_value layout_done(zx_value done) {
+  return zxv_call0(done);
+}
+
 static zx_value layout_render(zx_value run, zx_value view) {
   u_number(run, "elapsed", zxv_now() - u_num(run, "start"));
   if (u_num(run, "elapsed") >= u_num(run, "total")) {
     u_set(run, "finished", zxv_boolean(1));
     zx_value done = u_get(run, "done");
     if (u_is_function(done)) {
-      zxv_method1(zxv_delay(zxv_number(0)), "then", done);
+      after_delay(0, layout_done, done);
     }
     return view;
   }

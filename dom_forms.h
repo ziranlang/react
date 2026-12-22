@@ -40,15 +40,14 @@ static void finish_submission(zx_value entry, int success) {
   }
 }
 
-static zx_value submit_success(zx_value entry, zx_value args) {
-  (void)args;
+static zx_value submit_success(zx_value entry) {
   finish_submission(entry, 1);
   return zxv_undefined();
 }
 
-static zx_value submit_error(zx_value entry, zx_value args) {
+static zx_value submit_error(zx_value entry, zx_value error) {
   finish_submission(entry, 0);
-  zxv_throw(u_at(args, 0));
+  zxv_throw(error);
   return zxv_undefined();
 }
 
@@ -76,9 +75,8 @@ static void submit_form(zx_value frame, zx_value native) {
   if (!zxv_truth(u_at(result, 0))) {
     finish_submission(entry, 0);
     zxv_throw(value);
-  } else if (u_is_object(value) && u_is_function(u_get(value, "then"))) {
-    zxv_method2(value, "then", zxv_bind(submit_success, entry),
-                zxv_bind(submit_error, entry));
+  } else if (waits(value)) {
+    wait_for(value, zxv_callback(submit_success), zxv_callback(submit_error), entry);
   } else {
     finish_submission(entry, 1);
   }

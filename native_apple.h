@@ -277,6 +277,16 @@ static zx_value notification_listen(zx_value type, zx_value handler) {
   return zxv_undefined();
 }
 
+static zx_value first_notification(zx_value first, zx_value payload) {
+  zxv_awaitable_settle(first, notification(payload), 0);
+  return zxv_undefined();
+}
+
+static zx_value no_notification(zx_value first, zx_value error) {
+  zxv_awaitable_settle(first, error, 1);
+  return zxv_undefined();
+}
+
 static zx_value notification_call(zx_value method, zx_value args) {
   zx_value manager = require_module(zxv_string("PushNotificationManager"));
   if (u_is(method, "requestPermissions")) {
@@ -290,9 +300,13 @@ static zx_value notification_call(zx_value method, zx_value args) {
     return zxv_method1(manager, "requestPermissions", permissions);
   }
   zx_value result = zxv_call(zxv_get(manager, method), args);
-  return u_is(method, "getInitialNotification")
-             ? zxv_method1(result, "then", zxv_callback(notification))
-             : result;
+  if (!u_is(method, "getInitialNotification")) {
+    return result;
+  }
+  zx_value first = zxv_awaitable_new();
+  wait_for(result, zxv_callback(first_notification), zxv_callback(no_notification),
+           first);
+  return first;
 }
 
 static zx_value notification_api(void) {

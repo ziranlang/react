@@ -1,4 +1,5 @@
 #include "../ui/components.h"
+#include "later.h"
 
 /* The react-native-sound player over the shared audio mixer. A mixer voice ends
  * with its sound, so the player itself remembers where to continue. */
@@ -32,8 +33,8 @@ static void sound_halt(zx_value sound, double position) {
 static zx_value sound_finish(zx_value turn, zx_value args);
 
 static void sound_watch(zx_value sound, zx_value voice, double seconds) {
-  zxv_method1(zxv_delay(zxv_number(u_max(20, ceil(seconds * 1000)))), "then",
-              zxv_bind(sound_finish, zxv_record("sound", sound, "voice", voice)));
+  after_delay(u_max(20, ceil(seconds * 1000)), sound_finish,
+              zxv_record("sound", sound, "voice", voice));
 }
 
 static int sound_start(zx_value sound) {
@@ -237,7 +238,7 @@ static zx_value sound_new(zx_value ignored, zx_value args) {
           zxv_bind(sound_write,
                    zxv_record("sound", sound, "field", zxv_string(names[i]))));
   }
-  zxv_method1(zxv_delay(zxv_number(0)), "then", zxv_bind(sound_prepare, sound));
+  after_delay(0, sound_prepare, sound);
   return self;
 }
 

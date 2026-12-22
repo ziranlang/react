@@ -97,19 +97,19 @@ static zx_value host_finish(zx_value state, zx_value reply) {
   zx_value id = u_get(reply, "pending"), error = u_get(reply, "error");
   if (!u_is_undefined(id)) {
     u_set(state, "id", id);
-    zxv_method1(zxv_delay(zxv_number(80)), "then", zxv_bind(host_poll, state));
+    after_delay(80, host_poll, state);
   } else if (!u_is_undefined(error)) {
-    zxv_call1(u_get(state, "reject"), zxv_error(error));
+    zxv_awaitable_settle(u_get(state, "result"), zxv_error(error), 1);
   } else {
-    zxv_call1(u_get(state, "resolve"), u_get(reply, "value"));
+    zxv_awaitable_settle(u_get(state, "result"), u_get(reply, "value"), 0);
   }
   return zxv_undefined();
 }
 
 static zx_value host_async(zx_value op, zx_value args) {
-  zx_value state = zxv_promise_with_resolvers();
-  host_finish(state, host_reply(op, args));
-  return u_get(state, "promise");
+  zx_value result = zxv_awaitable_new();
+  host_finish(zxv_record("result", result), host_reply(op, args));
+  return result;
 }
 
 static zx_value host_method(const char *name) {
@@ -120,8 +120,8 @@ static zx_value async_method(const char *name) {
   return zxv_bind(host_async, zxv_string(name));
 }
 
-static zx_value alert_selected(zx_value original, zx_value result) {
-  int index = u_int(result, 0);
+static zx_value alert_selected(zx_value original, zx_value choice) {
+  int index = (int)u_value_number(choice);
   zx_value source = index < 0 ? u_at(original, 3) : u_at(u_at(original, 2), index),
            callback = u_is_object(source)
                           ? u_get(source, index < 0 ? "onDismiss" : "onPress")
@@ -145,7 +145,7 @@ static zx_value show_alert(zx_value ignored, zx_value args) {
       zxv_list(u_at(args, 0), zxv_is_string(message) ? message : zxv_string(""), labels,
                zxv_boolean(cancelable));
   zx_value result = host_async(zxv_string("alert"), payload);
-  zxv_method1(result, "then", zxv_bind(alert_selected, args));
+  on_value(result, alert_selected, args);
   return zxv_undefined();
 }
 
@@ -616,8 +616,8 @@ static zx_value developer_reload(zx_value reason) {
   return zxv_undefined();
 }
 
-static zx_value developer_selected(zx_value actions, zx_value args) {
-  int index = u_int(args, 0);
+static zx_value developer_selected(zx_value actions, zx_value choice) {
+  int index = (int)u_value_number(choice);
   if (!index) {
     return developer_reload(zxv_undefined());
   }
@@ -633,8 +633,7 @@ static zx_value developer_menu(void) {
     for (size_t i = 0; i < u_length(labels); i++) {
       u_push(actions, zxv_get(developer_items, u_at(labels, i)));
     }
-    zxv_method1(host_async(zxv_string("devMenu"), labels), "then",
-                zxv_bind(developer_selected, actions));
+    on_value(host_async(zxv_string("devMenu"), labels), developer_selected, actions);
   }
   return zxv_undefined();
 }

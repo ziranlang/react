@@ -107,7 +107,7 @@ static zx_value scan_virtual(zx_value scroll, zx_value args) {
 static void queue_scan(zx_value scroll) {
   if (u_is_object(scroll) && !zxv_truth(u_get(scroll, "queued"))) {
     u_set(scroll, "queued", zxv_boolean(1));
-    zxv_method1(zxv_delay(zxv_number(16)), "then", zxv_bind(scan_virtual, scroll));
+    after_delay(16, scan_virtual, scroll);
   }
 }
 

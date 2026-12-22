@@ -1,4 +1,5 @@
 #include "../ui/components.h"
+#include "later.h"
 
 /* Build and validate the entire mutation before handing one batch to the
  * Android preferences editor. JSON merging belongs to the ZX module. */
@@ -114,19 +115,19 @@ static zx_value storage_run(zx_value state, zx_value ignored) {
 }
 
 static zx_value storage_operation(zx_value op, zx_value args) {
-  zx_value promise = zxv_promise_with_resolvers(),
+  zx_value answer = zxv_awaitable_new(),
            outcome =
                zxv_protect(zxv_bind(storage_run, zxv_record("op", op, "args", args))),
            result = u_at(outcome, 1);
   int ok = zxv_truth(u_at(outcome, 0));
-  zxv_call1(u_get(promise, ok ? "resolve" : "reject"), result);
+  zxv_awaitable_settle(answer, result, !ok);
   if (u_length(args)) {
     zx_value callback = u_at(args, u_length(args) - 1);
     if (u_is_function(callback)) {
       zxv_call2(callback, ok ? zxv_null() : result, ok ? result : zxv_undefined());
     }
   }
-  return u_get(promise, "promise");
+  return answer;
 }
 
 typedef union StorageText {

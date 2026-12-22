@@ -1,8 +1,23 @@
 static unsigned image_request;
 
-static zx_value image_dimensions(zx_value callback, zx_value args) {
-  zx_value size = u_at(args, 0);
-  return zxv_call2(callback, u_get(size, "width"), u_get(size, "height"));
+static zx_value image_dimensions(zx_value callbacks, zx_value size) {
+  return zxv_call2(u_at(callbacks, 0), u_get(size, "width"), u_get(size, "height"));
+}
+
+static zx_value image_loaded(zx_value callbacks, zx_value data) {
+  return zxv_call1(u_at(callbacks, 0), data);
+}
+
+static zx_value image_failed(zx_value callbacks, zx_value error) {
+  zx_value callback = u_at(callbacks, 1);
+  if (!u_is_function(callback)) {
+    zxv_throw(error);
+  }
+  return zxv_call1(callback, error);
+}
+
+static zx_value image_failed_text(zx_value callbacks, zx_value error) {
+  return zxv_call1(u_at(callbacks, 1), u_get(error, "message"));
 }
 
 static zx_value image_size(zx_value with_headers, zx_value args) {
@@ -14,7 +29,8 @@ static zx_value image_size(zx_value with_headers, zx_value args) {
   if (!u_is_function(success)) {
     return promise;
   }
-  zxv_method2(promise, "then", zxv_bind(image_dimensions, success), failure);
+  zxv_awaitable_react(promise, zxv_callback(image_dimensions),
+                      zxv_callback(image_failed), zxv_list(success, failure));
   return zxv_undefined();
 }
 
@@ -30,8 +46,9 @@ static zx_value image_prefetch(zx_value ignored, zx_value args) {
 }
 
 static zx_value image_base64(zx_value uri, zx_value success, zx_value failure) {
-  zxv_method2(host_async(zxv_string("imageBase64"), zxv_list(uri)), "then", success,
-              zxv_bind(native_dialog_error, failure));
+  zxv_awaitable_react(host_async(zxv_string("imageBase64"), zxv_list(uri)),
+                      zxv_callback(image_loaded), zxv_callback(image_failed_text),
+                      zxv_list(success, failure));
   return zxv_undefined();
 }
 

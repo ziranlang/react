@@ -174,7 +174,7 @@ static zx_value progress_frame(zx_value state, zx_value args) {
   if (u_is_function(set)) {
     double time = zxv_now() / 1000;
     zxv_call1(set, zxv_number(time - floor(time)));
-    zxv_method1(zxv_delay(zxv_number(50)), "then", zxv_bind(progress_frame, state));
+    after_delay(50, progress_frame, state);
   }
   return zxv_undefined();
 }
@@ -191,7 +191,7 @@ static zx_value progress_start(zx_value set, zx_value args) {
     return zxv_undefined();
   }
   zx_value state = zxv_record("set", set);
-  zxv_method1(zxv_delay(zxv_number(50)), "then", zxv_bind(progress_frame, state));
+  after_delay(50, progress_frame, state);
   return zxv_bind(progress_cancel, state);
 }
 

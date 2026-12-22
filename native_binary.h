@@ -57,14 +57,14 @@ static zx_value blob_release(zx_value id) {
 
 static zx_value blob_read(zx_value url, zx_value args) {
   zx_value descriptor = u_at(args, 0), encoding = u_at(args, 1),
-           promise = zxv_promise_with_resolvers();
+           answer = zxv_awaitable_new();
   zx_value data = zxv_get(blobs, u_get(descriptor, "blobId"));
   double offset = anim_num(descriptor, "offset", 0),
          length = anim_num(descriptor, "size",
                            (u_is_undefined(data) ? 0 : zxv_length(data)) - offset);
   if (u_is_undefined(data) || offset < 0 || length < 0 ||
       offset + length > (u_is_undefined(data) ? 0 : zxv_length(data))) {
-    zxv_call1(u_get(promise, "reject"), zxv_error(zxv_string("Invalid blob")));
+    zxv_awaitable_settle(answer, zxv_error(zxv_string("Invalid blob")), 1);
   } else {
     zx_value bytes = binary_data(descriptor), result;
     if (zxv_truth(url)) {
@@ -81,9 +81,9 @@ static zx_value blob_read(zx_value url, zx_value args) {
       return host_async(zxv_string("decodeText"),
                         zxv_list(binary_text(bytes, "base64"), encoding));
     }
-    zxv_call1(u_get(promise, "resolve"), result);
+    zxv_awaitable_settle(answer, result, 0);
   }
-  return u_get(promise, "promise");
+  return answer;
 }
 
 static zx_value socket_request(zx_value request) {
@@ -138,7 +138,7 @@ static zx_value socket_poll(zx_value link, zx_value ignored) {
     socket_emit("websocketClosed", id,
                 zxv_record("code", u_get(result, "closed"), "reason", zxv_string("")));
   } else {
-    zxv_method1(zxv_delay(zxv_number(32)), "then", zxv_bind(socket_poll, link));
+    after_delay(32, socket_poll, link);
   }
   return zxv_undefined();
 }

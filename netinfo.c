@@ -1,4 +1,5 @@
 #include "../ui/components.h"
+#include "later.h"
 static zx_value read_network, listeners, last_network, scheduled, net_effect, net_state;
 static zx_value net_poll(zx_value unused, zx_value args);
 
@@ -16,7 +17,7 @@ static void network_sample(void) {
   }
   if (u_length(listeners) && !zxv_truth(scheduled)) {
     scheduled = zxv_boolean(1);
-    zxv_method1(zxv_delay(zxv_number(1000)), "then", zxv_bind(net_poll, zxv_null()));
+    after_delay(1000, net_poll, zxv_null());
   }
 }
 
@@ -35,11 +36,9 @@ static zx_value network_read(void) {
 }
 
 static zx_value net_fetch(void) {
-  zx_value promise = zxv_promise_with_resolvers(),
-           outcome = zxv_protect(zxv_callback(network_read));
-  zxv_call1(u_get(promise, zxv_truth(u_at(outcome, 0)) ? "resolve" : "reject"),
-            u_at(outcome, 1));
-  return u_get(promise, "promise");
+  zx_value result = zxv_awaitable_new();
+  settle_outcome(result, zxv_protect(zxv_callback(network_read)));
+  return result;
 }
 
 static zx_value net_remove(zx_value item, zx_value args) {
@@ -84,7 +83,6 @@ static void zx_module_init(void) {
   zxv_export("refresh", fetch);
   zxv_export("addEventListener", subscribe);
   zxv_export("useNetInfo", zxv_callback(net_hook));
-  zxv_export(
-      "default",
-      zxv_record("fetch", fetch, "refresh", fetch, "addEventListener", subscribe));
+  zxv_export("default", zxv_record("fetch", fetch, "refresh", fetch, "addEventListener",
+                                   subscribe));
 }

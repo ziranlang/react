@@ -304,7 +304,7 @@ static void press_leave(zx_value token, zx_value event) {
   u_set(token, "event", event);
   u_set(owner, "leaving", token);
   if (delay > 0) {
-    zxv_method1(zxv_delay(zxv_number(delay)), "then", zxv_bind(press_out, token));
+    after_delay(delay, press_out, token);
   } else {
     press_out(token, zxv_undefined());
   }
@@ -337,13 +337,13 @@ static zx_value pressability_packet(zx_value binding, zx_value args) {
     u_set(owner, "leaving", zxv_undefined());
     double in = press_delay(config, "delayPressIn", 0, 0);
     if (in > 0) {
-      zxv_method1(zxv_delay(zxv_number(in)), "then", zxv_bind(press_in, token));
+      after_delay(in, press_in, token);
     } else {
       press_in(token, zxv_undefined());
     }
     if (u_is_function(u_get(config, "onLongPress"))) {
       double held = in + press_delay(config, "delayLongPress", 10, 500 - in);
-      zxv_method1(zxv_delay(zxv_number(held)), "then", zxv_bind(long_press, token));
+      after_delay(held, long_press, token);
     }
     return zxv_boolean(
         zxv_equal(u_get(config, "blockNativeResponder"), zxv_boolean(1)));

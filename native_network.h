@@ -44,7 +44,7 @@ static zx_value network_poll(zx_value id, zx_value args) {
       return zxv_undefined();
     }
   }
-  zxv_method1(zxv_delay(zxv_number(40)), "then", zxv_bind(network_poll, id));
+  after_delay(40, network_poll, id);
   return zxv_undefined();
 }
 
@@ -87,7 +87,7 @@ static zx_value network_send(zx_value native, zx_value args) {
           zxv_record("id", raw ? u_at(args, 2) : id, "native", native, "blob",
                      zxv_boolean(u_is(type, "blob"))));
   u_push(network_pending, id);
-  zxv_method1(zxv_delay(zxv_number(1)), "then", zxv_bind(network_poll, id));
+  after_delay(1, network_poll, id);
   if (!raw) {
     zxv_call1(u_at(args, 8), id);
   }
@@ -111,8 +111,13 @@ static zx_value native_network_abort(zx_value external) {
   return zxv_undefined();
 }
 
+static zx_value network_cleared(zx_value callback, zx_value value) {
+  return zxv_call1(callback, value);
+}
+
 static zx_value network_clear(zx_value callback) {
-  zxv_method1(host_async(zxv_string("networkClear"), zxv_array()), "then", callback);
+  on_value(host_async(zxv_string("networkClear"), zxv_array()), network_cleared,
+           callback);
   return zxv_undefined();
 }
 

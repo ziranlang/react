@@ -1,4 +1,5 @@
 #include "../ui/components.h"
+#include "later.h"
 static zx_value gesture_view, gesture_ref;
 
 static zx_value gesture_option(zx_value binding, zx_value args) {
@@ -70,10 +71,10 @@ static zx_value gesture_input(zx_value binding, zx_value args) {
   if (begin) {
     gesture_emit(state, "onBegin", 1);
     if (hold) {
-      zxv_method1(zxv_delay(zxv_number(zxv_is_number(u_get(options, "minDuration"))
-                                           ? u_num(options, "minDuration")
-                                           : 500)),
-                  "then", zxv_bind(gesture_activate, state));
+      after_delay(zxv_is_number(u_get(options, "minDuration"))
+                      ? u_num(options, "minDuration")
+                      : 500,
+                  gesture_activate, state);
     }
   }
   if (!pan && distance > (zxv_is_number(u_get(options, "maxDistance"))
@@ -133,9 +134,8 @@ static void zx_module_init(void) {
   gesture_view = zxv_import("./native.c", "View");
   gesture_ref = zxv_import("./react.c", "react_ref");
   zxv_export("GestureHandlerRootView", gesture_view);
-  zxv_export("GestureDetector",
-             zxv_call1(zxv_import("./react.c", "react_component"),
-                       zxv_callback(gesture_detector)));
+  zxv_export("GestureDetector", zxv_call1(zxv_import("./react.c", "react_component"),
+                                          zxv_callback(gesture_detector)));
   zxv_export("Gesture",
              zxv_record("Pan", zxv_bind(gesture_create, zxv_string("Pan")), "Tap",
                         zxv_bind(gesture_create, zxv_string("Tap")), "LongPress",

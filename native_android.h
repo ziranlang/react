@@ -91,22 +91,23 @@ static zx_value android_share(zx_value content, zx_value title) {
                     zxv_list(content, zxv_record("dialogTitle", title)));
 }
 
-static zx_value native_dialog_result(zx_value callback, zx_value args) {
-  zx_value button = u_at(args, 0);
+static zx_value native_dialog_result(zx_value callbacks, zx_value button) {
+  zx_value callback = u_get(callbacks, "action");
   if (u_is_null(button)) {
     return zxv_call1(callback, zxv_string("dismissed"));
   }
   return zxv_call2(callback, zxv_string("buttonClicked"), button);
 }
 
-static zx_value native_dialog_error(zx_value callback, zx_value args) {
-  return zxv_call1(callback, u_get(u_at(args, 0), "message"));
+static zx_value native_dialog_failed(zx_value callbacks, zx_value error) {
+  return zxv_call1(u_get(callbacks, "error"), u_get(error, "message"));
 }
 
 static zx_value native_dialog(zx_value config, zx_value error, zx_value action) {
   zx_value result = host_async(zxv_string("dialog"), zxv_list(config));
-  zxv_method2(result, "then", zxv_bind(native_dialog_result, action),
-              zxv_bind(native_dialog_error, error));
+  zxv_awaitable_react(result, zxv_callback(native_dialog_result),
+                      zxv_callback(native_dialog_failed),
+                      zxv_record("action", action, "error", error));
   return zxv_undefined();
 }
 
@@ -281,7 +282,7 @@ static zx_value task_retry(zx_value id) {
   if (!u_is_undefined(zxv_get(running_tasks, zxv_to_string(id)))) {
     zxv_method2(android_events, "emit", zxv_string("headlessTaskRetry"), result);
   }
-  return zxv_promise_resolve(u_get(result, "accepted"));
+  return settled(u_get(result, "accepted"));
 }
 
 static zx_value accessibility_focus(zx_value tag) {
@@ -299,9 +300,7 @@ static zx_value announce_with_options(zx_value text) {
 }
 
 static zx_value setting_off(void) {
-  zx_value state = zxv_promise_with_resolvers();
-  zxv_call1(u_get(state, "resolve"), zxv_boolean(0));
-  return u_get(state, "promise");
+  return settled(zxv_boolean(0));
 }
 
 #include "native_driver.h"

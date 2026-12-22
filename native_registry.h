@@ -160,9 +160,8 @@ static zx_value finish_task(zx_value id, zx_value args) {
   return zxv_undefined();
 }
 
-static zx_value task_failed(zx_value id, zx_value args) {
-  finish_task(id, args);
-  zx_value reason = u_at(args, 0);
+static zx_value task_failed(zx_value id, zx_value reason) {
+  finish_task(id, zxv_undefined());
   log_show(zxv_string("error"), reason);
   zxv_throw(reason);
   return zxv_undefined();
@@ -178,7 +177,7 @@ static zx_value start_task(zx_value id, zx_value key, zx_value data) {
   zxv_set(running_tasks, zxv_to_string(id), key);
   zx_value task = zxv_call0(u_get(entry, "provider"));
   zx_value result = zxv_call1(task, data);
-  zxv_method2(result, "then", zxv_bind(finish_task, id), zxv_bind(task_failed, id));
+  wait_for(result, zxv_callback(finish_task), zxv_callback(task_failed), id);
   return zxv_undefined();
 }
 

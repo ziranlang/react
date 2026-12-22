@@ -151,7 +151,7 @@ static void fail_request(zx_value request, zx_value reason) {
   }
 }
 
-static zx_value resume_request(zx_value request, zx_value args);
+static zx_value resume_request(zx_value request);
 
 static void bind_holes(zx_value request) {
   zx_value holes = u_get(request, "holes"),
@@ -182,8 +182,7 @@ static void work(zx_value request) {
     if (pending_info(zxv_promise_info(reason))) {
       /* The shell itself waits. Drop partial children and render it again. */
       u_set(root, "next", zxv_object());
-      zx_value again = zxv_bind(resume_request, request);
-      zxv_method2(reason, "then", again, again);
+      after(reason, resume_request, request);
       return;
     }
     fail_request(request, reason);
@@ -208,8 +207,7 @@ static void work(zx_value request) {
   flow(request);
 }
 
-static zx_value resume_request(zx_value request, zx_value args) {
-  (void)args;
+static zx_value resume_request(zx_value request) {
   u_set(request, "queued", zxv_boolean(0));
   work(request);
   return zxv_undefined();
@@ -221,8 +219,7 @@ static zx_value schedule_request(zx_value request, zx_value args) {
   if (!zxv_truth(u_get(request, "busy")) && !zxv_truth(u_get(request, "queued")) &&
       zxv_truth(u_get(request, "shell"))) {
     u_set(request, "queued", zxv_boolean(1));
-    zxv_method1(zxv_promise_resolve(zxv_undefined()), "then",
-                zxv_bind(resume_request, request));
+    zxv_job_enqueue(zxv_callback(resume_request), zxv_list(request));
   }
   return zxv_undefined();
 }
@@ -327,8 +324,7 @@ static zx_value pipe_request(zx_value request, zx_value args) {
 
 static zx_value pipeable(zx_value request) {
   /* Callbacks may use the returned stream, so start after it is returned. */
-  zxv_method1(zxv_promise_resolve(zxv_undefined()), "then",
-              zxv_bind(resume_request, request));
+  zxv_job_enqueue(zxv_callback(resume_request), zxv_list(request));
   return zxv_record("pipe", zxv_bind(pipe_request, request), "abort",
                     zxv_bind(abort_request, request));
 }
@@ -364,7 +360,7 @@ static zx_value stream_write(zx_value stream, zx_value args) {
   zx_value chunk = encoded(html);
   if (u_length(readers)) {
     zx_value reader = zxv_method0(readers, "shift");
-    zxv_call1(u_get(reader, "resolve"), read_result(chunk));
+    zxv_awaitable_settle(reader, read_result(chunk), 0);
   } else {
     u_push(u_get(stream, "chunks"), chunk);
   }
@@ -377,9 +373,9 @@ static zx_value stream_end(zx_value stream, zx_value args) {
   u_set(stream, "closed", zxv_boolean(1));
   u_set(stream, "readers", zxv_array());
   for (size_t i = 0; i < u_length(readers); i++) {
-    zxv_call1(u_get(u_at(readers, i), "resolve"), read_result(zxv_undefined()));
+    zxv_awaitable_settle(u_at(readers, i), read_result(zxv_undefined()), 0);
   }
-  zxv_call0(u_get(u_get(stream, "finish"), "resolve"));
+  settle_empty(u_get(stream, "finish"));
   return zxv_undefined();
 }
 
@@ -392,21 +388,21 @@ static zx_value stream_read(zx_value stream, zx_value args) {
     flow(request);
   }
   if (u_length(chunks)) {
-    return zxv_promise_resolve(read_result(zxv_method0(chunks, "shift")));
+    return settled(read_result(zxv_method0(chunks, "shift")));
   }
   if (zxv_truth(u_get(stream, "closed"))) {
-    return zxv_promise_resolve(read_result(zxv_undefined()));
+    return settled(read_result(zxv_undefined()));
   }
-  zx_value pending = zxv_promise_with_resolvers();
-  u_push(u_get(stream, "readers"), pending);
-  return u_get(pending, "promise");
+  zx_value reader = zxv_awaitable_new();
+  u_push(u_get(stream, "readers"), reader);
+  return reader;
 }
 
 static zx_value stream_cancel(zx_value stream, zx_value args) {
   abort_request(u_get(stream, "request"), args);
   u_set(stream, "chunks", zxv_array());
   stream_end(stream, args);
-  return zxv_promise_resolve(zxv_undefined());
+  return settled(zxv_undefined());
 }
 
 static zx_value stream_release(zx_value stream, zx_value args) {
@@ -425,12 +421,12 @@ static zx_value stream_reader(zx_value stream, zx_value args) {
   return zxv_record("read", zxv_bind(stream_read, stream), "cancel",
                     zxv_bind(stream_cancel, stream), "releaseLock",
                     zxv_bind(stream_release, stream), "closed",
-                    u_get(u_get(stream, "finish"), "promise"));
+                    u_get(stream, "finish"));
 }
 
 static zx_value byte_stream(zx_value request) {
   zx_value stream = zxv_record("request", request, "chunks", zxv_array(), "readers",
-                               zxv_array(), "finish", zxv_promise_with_resolvers());
+                               zxv_array(), "finish", zxv_awaitable_new());
   zx_value api =
       zxv_record("locked", zxv_boolean(0), "getReader", zxv_bind(stream_reader, stream),
                  "cancel", zxv_bind(stream_cancel, stream));
@@ -441,22 +437,22 @@ static zx_value byte_stream(zx_value request) {
 static zx_value stream_ready(zx_value request, zx_value args) {
   (void)args;
   zx_value api = byte_stream(request);
-  u_set(api, "allReady", u_get(u_get(request, "all"), "promise"));
-  zxv_call1(u_get(u_get(request, "opening"), "resolve"), api);
+  u_set(api, "allReady", u_get(request, "all"));
+  zxv_awaitable_settle(u_get(request, "opening"), api, 0);
   return zxv_undefined();
 }
 
 static zx_value web_stream(zx_value request) {
-  zx_value opening = zxv_promise_with_resolvers(), all = zxv_promise_with_resolvers();
+  zx_value opening = zxv_awaitable_new(), all = zxv_awaitable_new();
   u_set(request, "opening", opening);
   u_set(request, "all", all);
   u_set(request, "ready", zxv_bind(stream_ready, request));
-  u_set(request, "finished", u_get(all, "resolve"));
-  u_set(request, "reject", u_get(opening, "reject"));
+  u_set(request, "finished", zxv_bind(settle_empty, all));
+  u_set(request, "reject", zxv_bind(settle_failed, opening));
   work(request);
   watch_signal(u_get(u_get(request, "options"), "signal"),
                zxv_bind(abort_request, request));
-  return u_get(opening, "promise");
+  return opening;
 }
 
 zx_value react_server_stream(zx_value content, zx_value options) {
@@ -468,8 +464,7 @@ zx_value react_server_resume(zx_value content, zx_value postponed, zx_value opti
 }
 
 /* A Node readable delivers its data to listeners or a piped destination. */
-static zx_value node_flow(zx_value stream, zx_value args) {
-  (void)args;
+static zx_value node_flow(zx_value stream) {
   zx_value request = u_get(stream, "request");
   if (!u_is_function(u_get(request, "write"))) {
     u_set(request, "write", u_get(stream, "write"));
@@ -487,8 +482,7 @@ static zx_value node_emit(zx_value listeners, zx_value args) {
 }
 
 static void node_start(zx_value stream) {
-  zxv_method1(zxv_promise_resolve(zxv_undefined()), "then",
-              zxv_bind(node_flow, stream));
+  zxv_job_enqueue(zxv_callback(node_flow), zxv_list(stream));
 }
 
 static zx_value node_on(zx_value stream, zx_value args) {
@@ -551,8 +545,8 @@ static zx_value finish_prerender(zx_value request, zx_value args) {
   u_set(request, "aborted", zxv_boolean(1));
   zx_value prelude =
       zxv_truth(u_get(request, "node")) ? node_stream(request) : byte_stream(request);
-  zxv_call1(u_get(u_get(request, "opening"), "resolve"),
-            zxv_record("postponed", postponed, "prelude", prelude));
+  zxv_awaitable_settle(u_get(request, "opening"),
+                       zxv_record("postponed", postponed, "prelude", prelude), 0);
   return zxv_undefined();
 }
 
@@ -571,15 +565,15 @@ static zx_value stop_prerender(zx_value request, zx_value args) {
 static zx_value prerender(zx_value content, zx_value postponed, zx_value options,
                           int node) {
   zx_value request = stream_request(content, options, postponed),
-           opening = zxv_promise_with_resolvers();
+           opening = zxv_awaitable_new();
   u_set(request, "opening", opening);
   u_set(request, "node", zxv_boolean(node));
   u_set(request, "finished", zxv_bind(finish_prerender, request));
-  u_set(request, "reject", u_get(opening, "reject"));
+  u_set(request, "reject", zxv_bind(settle_failed, opening));
   work(request);
   watch_signal(u_get(u_get(request, "options"), "signal"),
                zxv_bind(stop_prerender, request));
-  return u_get(opening, "promise");
+  return opening;
 }
 
 zx_value react_static(zx_value content, zx_value options) {

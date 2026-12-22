@@ -416,7 +416,7 @@ static zx_value anim_tick(zx_value run, zx_value ignored) {
   anim_advance(run, zxv_now() - u_num(run, "start"));
   if (zxv_equal(u_get(node, "active"), run)) {
     u_set(run, "timed", zxv_boolean(1));
-    zxv_method1(zxv_delay(zxv_number(16)), "then", zxv_bind(anim_tick, run));
+    after_delay(16, anim_tick, run);
   }
   return zxv_undefined();
 }
