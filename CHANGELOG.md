@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `TextInput` follows `maxLength`, `readOnly`, `autoFocus`, `keyboardType`, `inputMode`, `autoComplete`, `rows`, `textAlign`, `cursorColor`, `selectionColor`, `caretHidden` and `onSelectionChange`; `Image` follows `alt` and `onError`.
+- `pointerEvents` works as a property and in a style, and scroll views can hide their indicators.
 - `FlatList` has columns: `numColumns` and `columnWrapperStyle`, with React Native's rows, keys, viewable items and errors.
 - Lists draw `ListHeaderComponent`, `ItemSeparatorComponent`, `ListItemComponent` and the header and footer styles, and start at `initialScrollIndex` when they have `getItemLayout`.
 - `TextInput` calls `onFocus`, `onBlur`, `onEndEditing`, `onSubmitEditing` and `onKeyPress`, in Android's order and once per change. Return follows `submitBehavior` and `blurOnSubmit`.

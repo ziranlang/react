@@ -61,6 +61,19 @@
   contain: size;
 }
 
+/* A touch goes through the view itself, or never reaches its contents. */
+.rn-box-none {
+  pointer-events: none;
+}
+
+.rn-box-none > * {
+  pointer-events: auto;
+}
+
+.rn-box-only > * {
+  pointer-events: none !important;
+}
+
 .rn-modal {
   max-width: none;
   max-height: none;

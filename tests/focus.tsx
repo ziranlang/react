@@ -52,11 +52,16 @@ function Screen() {
       <TextInput
         defaultValue="three"
         submitBehavior="submit"
+        maxLength={7}
         style={{ height: 40 }}
         onSubmitEditing={() => console.log("three submit")}
         {...report("three")}
       />
       <Text style={{ height: 40 }}>outside</Text>
+      <View
+        pointerEvents="box-none"
+        style={{ position: "absolute", top: 0, left: 0, width: 300, height: 160 }}
+      />
     </View>
   );
 }

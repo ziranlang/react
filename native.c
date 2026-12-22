@@ -94,6 +94,28 @@ enum { BOX_OTHER, BOX_VIEW, BOX_TEXT, BOX_SCROLL, BOX_MODAL };
 static const char *const box_names[] = {NULL, "rn-view", "rn-text", "rn-view rn-scroll",
                                         "rn-view rn-modal"};
 
+static void add_class(zx_value out, const char *name) {
+  zx_value names = u_get(out, "className");
+  u_set(out, "className",
+        zxv_is_string(names) ? u_suffix(u_suffix(names, " "), name) : zxv_string(name));
+}
+
+/* Which of a view and its contents a touch can reach. The prop wins over the style. */
+static void touch_through(zx_value out, zx_value style, zx_value events) {
+  if (!zxv_is_string(events)) {
+    events = u_get(style, "pointerEvents");
+  }
+  if (u_is(events, "box-none") || u_is(events, "box-only")) {
+    add_class(out, u_is(events, "box-none") ? "rn-box-none" : "rn-box-only");
+    events = zxv_undefined();
+  }
+  if (zxv_is_string(events)) {
+    u_set(style, "pointerEvents", events);
+  } else {
+    zxv_delete_property(style, zxv_string("pointerEvents"));
+  }
+}
+
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
   if (u_is_function(back_callback)) {
@@ -128,6 +150,7 @@ static zx_value attributes(zx_value props, int box) {
   access_props(out, props);
   zx_value style = zxv_object();
   merge(style, u_read(props, "style"));
+  touch_through(out, style, u_read(props, "pointerEvents"));
   native_style(style);
   if (!u_is_undefined(u_get(props, "color"))) {
     u_set(style, "backgroundColor", u_read(props, "color"));
@@ -303,6 +326,8 @@ static zx_value field_blurred(zx_value state, zx_value args) {
 
 static zx_value state_hook;
 
+#include "native_fields.h"
+
 static zx_value text_input(zx_value props) {
   zx_value out = attributes(props, BOX_OTHER), value = u_read(props, "value"),
            first = u_read(props, "defaultValue");
@@ -319,10 +344,7 @@ static zx_value text_input(zx_value props) {
   } else {
     u_set(out, "defaultValue", first);
   }
-  if (zxv_truth(u_read(props, "disabled")) ||
-      zxv_equal(u_read(props, "editable"), zxv_boolean(0))) {
-    u_set(out, "disabled", zxv_boolean(1));
-  }
+  field_props(out, props);
   u_set(out, "placeholder", u_get(props, "placeholder"));
   zx_value names = u_get(out, "className");
   if (!zxv_is_string(names)) {
@@ -402,6 +424,13 @@ static void size_image(zx_value style, zx_value source, zx_value props) {
   }
 }
 
+static zx_value picture_failed(zx_value handler, zx_value args) {
+  (void)args;
+  zx_value error = zxv_record("error", zxv_string("The image could not be loaded"));
+  zxv_call1(handler, zxv_record("nativeEvent", error));
+  return zxv_undefined();
+}
+
 static zx_value image(zx_value props) {
   zx_value input = zxv_object(), style = zxv_object();
   merge(input, props);
@@ -442,6 +471,13 @@ static zx_value image(zx_value props) {
         !u_is_undefined(resource) ? resource
         : u_is_undefined(uri)     ? source
                                   : uri);
+  zx_value failed = u_get(props, "onError"), alt = u_read(props, "alt");
+  if (u_is_function(failed)) {
+    u_set(out, "onError", zxv_bind(picture_failed, failed));
+  }
+  if (zxv_is_string(alt) && u_is_undefined(u_get(out, "aria-label"))) {
+    u_set(out, "aria-label", alt);
+  }
   return u_element(zxv_string("img"), out, zxv_array());
 }
 
@@ -491,6 +527,11 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
   zx_value out = attributes(props, BOX_SCROLL);
   add_style(out, zxv_record("overflowX", zxv_string(horizontal ? "auto" : "hidden"),
                             "overflowY", zxv_string(horizontal ? "hidden" : "auto")));
+  if (zxv_equal(u_read(props, horizontal ? "showsHorizontalScrollIndicator"
+                                         : "showsVerticalScrollIndicator"),
+                zxv_boolean(0))) {
+    add_style(out, zxv_record("scrollbarWidth", zxv_string("none")));
+  }
   if (u_is_object(extra)) {
     zx_value names = zxv_keys(extra);
     for (size_t i = 0; i < u_length(names); i++) {
