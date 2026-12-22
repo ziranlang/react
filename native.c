@@ -285,6 +285,56 @@ static zx_value text_input(zx_value props) {
 
 #include "native_assets.h"
 
+/* The first of NAMES that STYLE sets, as CSS text. */
+static zx_value image_side(zx_value style, const char *const names[4]) {
+  for (int i = 0; i < 4 && names[i]; i++) {
+    zx_value value = u_get(style, names[i]);
+    if (zxv_is_number(value)) {
+      return zxv_concat(zxv_to_string(value), zxv_string("px"));
+    }
+    if (zxv_is_string(value) && !u_is(value, "auto")) {
+      return value;
+    }
+  }
+  return zxv_undefined();
+}
+
+/* CSS never stretches a picture between two insets, but React Native does. */
+static void stretch_image(zx_value style) {
+  static const char *const sides[4][4] = {{"left", "start", "insetInline", "inset"},
+                                          {"right", "end", "insetInline", "inset"},
+                                          {"top", "insetBlock", "inset"},
+                                          {"bottom", "insetBlock", "inset"}};
+  static const char *const sizes[] = {"width", "height"};
+  if (!u_is(u_get(style, "position"), "absolute")) {
+    return;
+  }
+  for (int i = 0; i < 2; i++) {
+    zx_value first = image_side(style, sides[2 * i]),
+             last = image_side(style, sides[2 * i + 1]);
+    if (u_is_undefined(u_get(style, sizes[i])) && !u_is_undefined(first) &&
+        !u_is_undefined(last)) {
+      zx_value text = zxv_concat(zxv_string("calc(100% - "), first);
+      text = zxv_concat(zxv_concat(text, zxv_string(" - ")), last);
+      u_set(style, sizes[i], zxv_concat(text, zxv_string(")")));
+    }
+  }
+}
+
+/* A size that the source or the props name counts unless the style has its own. */
+static void size_image(zx_value style, zx_value source, zx_value props) {
+  static const char *const sizes[] = {"width", "height"};
+  for (int i = 0; i < 2; i++) {
+    zx_value value = u_is_object(source) ? u_get(source, sizes[i]) : zxv_undefined();
+    if (!zxv_is_number(value)) {
+      value = u_read(props, sizes[i]);
+    }
+    if (u_is_undefined(u_get(style, sizes[i])) && !u_is_undefined(value)) {
+      u_set(style, sizes[i], value);
+    }
+  }
+}
+
 static zx_value image(zx_value props) {
   zx_value input = zxv_object(), style = zxv_object();
   merge(input, props);
@@ -299,9 +349,7 @@ static zx_value image(zx_value props) {
           : u_is(mode, "stretch") ? zxv_string("fill")
                                   : zxv_string("cover"));
   }
-  u_set(input, "style", style);
-  zx_value out = attributes(input, BOX_OTHER),
-           source = numbered_resource(u_read(props, "source"));
+  zx_value source = numbered_resource(u_read(props, "source"));
   if (zxv_is_number(source)) {
     source = get_asset(source);
     if (!u_is_object(source)) {
@@ -310,6 +358,19 @@ static zx_value image(zx_value props) {
   }
   zx_value uri = u_is_object(source) ? u_get(source, "uri") : zxv_undefined(),
            resource = react_resource(uri);
+  size_image(style, source, props);
+  stretch_image(style);
+  u_set(input, "style", style);
+  zx_value out = attributes(input, BOX_OTHER);
+  /* A file of the app keeps its own size, which only its picture tells. */
+  int own = !u_is_undefined(resource) ||
+            (u_is_object(source) && zxv_is_number(u_get(source, "__ziranResource")));
+  if (!own) {
+    zx_value names = u_get(out, "className");
+    u_set(out, "className",
+          zxv_is_string(names) ? u_suffix(names, " rn-picture")
+                               : zxv_string("rn-picture"));
+  }
   u_set(out, "src",
         !u_is_undefined(resource) ? resource
         : u_is_undefined(uri)     ? source
