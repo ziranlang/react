@@ -13,7 +13,7 @@
 - `Switch` draws the Android switch and stays controlled by its owner.
 - Lists can come and go without a hook error, and state stays with its component when siblings change.
 - `Alert`, `Dimensions`, `Pressable`, `Switch`, the safe-area hooks and `useState<T>()` have their React types.
-- Linux apps can read `Dimensions` before their window opens, and `useWindowDimensions` follows its size.
+- `useWindowDimensions` renders again when the window opens or changes size.
 - List refs add `scrollToEnd`, `scrollToItem` and `scrollToLocation`.
 - Animated views redraw only themselves and sleep while nothing moves.
 - Color scheme, window size, keyboard and app state no longer redraw the app on timers.
