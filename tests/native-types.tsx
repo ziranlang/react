@@ -2,10 +2,12 @@ import { useState } from "../index.c";
 import {
   Alert,
   AppRegistry,
+  Dimensions,
   Pressable,
   renderApplication,
   Switch,
-  Text
+  Text,
+  useWindowDimensions
 } from "../native.c";
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from "../safe-area.c";
 
@@ -31,7 +33,9 @@ function Screen() {
 function Insets() {
   const { top, bottom } = useSafeAreaInsets();
   const { width } = useSafeAreaFrame();
-  const total: number = top + bottom + width;
+  const { height, fontScale } = useWindowDimensions();
+  const screen: number = Dimensions.get("screen").width;
+  const total: number = top + bottom + width + height * fontScale + screen;
   return <Text>{String(total)}</Text>;
 }
 

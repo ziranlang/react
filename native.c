@@ -636,6 +636,36 @@ typedef struct BackHandlerAPI {
 
 extern const BackHandlerAPI BackHandler;
 
+typedef struct ScaledSize {
+  double width;
+  double height;
+  double scale;
+  double fontScale;
+} ScaledSize;
+
+typedef struct DimensionSizes {
+  ScaledSize window;
+  ScaledSize screen;
+} DimensionSizes;
+
+enum DimensionName { window, screen };
+
+enum DimensionEvent { change };
+
+typedef struct EmitterSubscription {
+  void (*remove)(void);
+} EmitterSubscription;
+
+typedef struct DimensionsAPI {
+  ScaledSize (*get)(enum DimensionName dim);
+  EmitterSubscription (*addEventListener)(enum DimensionEvent type,
+                                          void (*handler)(DimensionSizes sizes));
+  void (*set)(zx_value dims);
+} DimensionsAPI;
+
+extern const DimensionsAPI Dimensions;
+extern ScaledSize useWindowDimensions(void);
+
 typedef struct AlertButton {
   ZX_OPTIONAL const char *text;
   ZX_OPTIONAL const char *style;
@@ -851,7 +881,7 @@ static void zx_module_init(void) {
   zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions), "set",
                                       zxv_callback(set_dimensions), "addEventListener",
                                       zxv_callback(subscribe_dimensions)));
-  zxv_export("useWindowDimensions", zxv_callback(window_size));
+  zxv_export("useWindowDimensions", zxv_callback(use_window_size));
   zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
   u_set(native_modules, "DeviceInfo", device);

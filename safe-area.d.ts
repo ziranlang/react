@@ -36,6 +36,31 @@ export interface BackHandlerAPI {
   exitApp: () => void;
 }
 
+export interface ScaledSize {
+  width: number;
+  height: number;
+  scale: number;
+  fontScale: number;
+}
+
+export interface DimensionSizes {
+  window: ScaledSize;
+  screen: ScaledSize;
+}
+
+export interface EmitterSubscription {
+  remove: () => void;
+}
+
+export interface DimensionsAPI {
+  get: (arg0: "window" | "screen") => ScaledSize;
+  addEventListener: (
+    arg0: "change",
+    arg1: (arg0: DimensionSizes) => void
+  ) => EmitterSubscription;
+  set: (arg0: any) => void;
+}
+
 export interface AlertButton {
   text?: string;
   style?: string;

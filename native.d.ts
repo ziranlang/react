@@ -13,6 +13,31 @@ export interface BackHandlerAPI {
   exitApp: () => void;
 }
 
+export interface ScaledSize {
+  width: number;
+  height: number;
+  scale: number;
+  fontScale: number;
+}
+
+export interface DimensionSizes {
+  window: ScaledSize;
+  screen: ScaledSize;
+}
+
+export interface EmitterSubscription {
+  remove: () => void;
+}
+
+export interface DimensionsAPI {
+  get: (arg0: "window" | "screen") => ScaledSize;
+  addEventListener: (
+    arg0: "change",
+    arg1: (arg0: DimensionSizes) => void
+  ) => EmitterSubscription;
+  set: (arg0: any) => void;
+}
+
 export interface AlertButton {
   text?: string;
   style?: string;
@@ -60,9 +85,9 @@ export declare const NativeModules: any;
 export declare const DeviceInfo: any;
 export declare const PixelRatio: any;
 
-export declare function useWindowDimensions(...args: any[]): any;
+export declare function useWindowDimensions(): ScaledSize;
 
-export declare const Dimensions: { get: unknown; addEventListener: unknown };
+export declare const Dimensions: DimensionsAPI;
 
 export declare function PlatformColor(...args: any[]): any;
 
@@ -201,11 +226,7 @@ export declare function renderApplication(...args: any[]): any;
 export declare const AppRegistry: any;
 export declare const VirtualizedSectionList: any;
 export declare const SectionList: any;
-export declare const VirtualViewMode: {
-  Visible: unknown;
-  Prerender: unknown;
-  Hidden: unknown;
-};
+export declare const VirtualViewMode: any;
 export declare const UTFSequence: any;
 export declare const ReactNativeVersion: any;
 export declare const RootTagContext: any;

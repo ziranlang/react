@@ -186,6 +186,31 @@ static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
   return observe(state, zxv_callback(dimension_sample), 150);
 }
 
+static zx_value size_changed(zx_value setter, zx_value args) {
+  return zxv_call1(setter, u_get(u_at(args, 0), "window"));
+}
+
+/* The window can open or change between the render and its effect. */
+static zx_value watch_size(zx_value state, zx_value ignored) {
+  (void)ignored;
+  zx_value setter = u_get(state, "set"), next = window_size();
+  if (!zxv_equal(zxv_json_stringify(next), zxv_json_stringify(u_get(state, "size")))) {
+    zxv_call1(setter, next);
+  }
+  return u_get(
+      subscribe_dimensions(zxv_string("change"), zxv_bind(size_changed, setter)),
+      "remove");
+}
+
+static zx_value use_window_size(void) {
+  zx_value state = zxv_call1(state_hook, zxv_callback(window_size));
+  zx_value size = u_at(state, 0);
+  zxv_call2(system_effect,
+            zxv_bind(watch_size, zxv_record("set", u_at(state, 1), "size", size)),
+            zxv_array());
+  return size;
+}
+
 static zx_value android_dev_action(zx_value action, zx_value args) {
   return zxv_method2(android_events, "emit", action, u_at(args, 0));
 }

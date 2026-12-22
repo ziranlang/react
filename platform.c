@@ -118,6 +118,28 @@ static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
                    args[1].type == ZX_VOID || args[1].type == ZX_NULL ? 1 : 2);
 }
 
+/* An app's first render runs before its window opens. Until then the window is as
+ * large as the screen, as on Android before the activity has a layout. */
+static int screen_size(double *width, double *height) {
+  if (!gtk_init_check(NULL, NULL)) {
+    return 0;
+  }
+  GdkDisplay *display = gdk_display_get_default();
+  GdkMonitor *monitor = gdk_display_get_primary_monitor(display);
+  if (!monitor) {
+    monitor = gdk_display_get_monitor(display, 0);
+  }
+  if (!monitor) {
+    return 0;
+  }
+  GdkRectangle bounds;
+  gdk_monitor_get_geometry(monitor, &bounds);
+  int scale = gdk_monitor_get_scale_factor(monitor);
+  *width = bounds.width * scale;
+  *height = bounds.height * scale;
+  return 1;
+}
+
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   (void)state;
   ZxValue result;
@@ -204,11 +226,15 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
       height = zx_get(r, bounds, zx_utf8(r, "height")).number;
     }
   }
-  char data[256];
+  char data[320], window[80] = "";
+  if (!r->viewport && screen_size(&width, &height)) {
+    snprintf(window, sizeof window, ",\"window\":{\"width\":%.0f,\"height\":%.0f}",
+             width, height);
+  }
   snprintf(data, sizeof data,
            "{\"os\":\"linux\",\"version\":\"%.64s\",\"scale\":1,\"fontScale\":1,"
-           "\"width\":%.0f,\"height\":%.0f}",
-           os.release, width, height);
+           "\"width\":%.0f,\"height\":%.0f%s}",
+           os.release, width, height, window);
   return zx_utf8(r, data);
 }
 
