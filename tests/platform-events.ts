@@ -9,7 +9,7 @@ function same(actual: any, expected: any, name: string): void {
 
 export async function probe(): Promise<void> {
   const log: any[] = [];
-  const listen = (type: string): any =>
+  const listen = (type: any): any =>
     AppState.addEventListener(type, (value: any) => {
       log.push(type + " " + (value ?? "none"));
     });
@@ -34,7 +34,7 @@ export async function probe(): Promise<void> {
 
   let message = "";
   try {
-    AppState.addEventListener("nothing", () => {});
+    AppState.addEventListener("nothing" as any, () => {});
   } catch (error: any) {
     message = error.message;
   }

@@ -15,16 +15,6 @@ export interface ActivityProps {
   children: ContextChild[];
 }
 
-export interface Context {
-  Provider: (arg0: ContextProviderProps) => any;
-  Consumer: (arg0: any) => any;
-}
-
-export interface ContextProviderProps {
-  value: any;
-  children: ContextChild[];
-}
-
 export interface ChildrenAPI {
   count: (arg0: any) => number;
   only: (arg0: any) => any;
@@ -40,7 +30,35 @@ export interface FragmentProps {
   children: ContextChild[];
 }
 
+export type CSSProperties = { [name: string]: string | number | undefined };
+
+export interface KeyboardEvent {
+  currentTarget: any;
+  target: any;
+  nativeEvent: any;
+  type: string;
+  preventDefault: () => void;
+  stopPropagation: () => void;
+  defaultPrevented: boolean;
+  key: string;
+  code: string;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
 export type JSXNamespace = "React";
+
+export interface ContextProviderProps {
+  value: any;
+  children: ContextChild[];
+}
+
+export interface Context {
+  Provider: (arg0: ContextProviderProps) => any;
+  Consumer: (arg0: any) => any;
+}
 
 export interface FormEvent {
   currentTarget: any;
@@ -66,9 +84,12 @@ export declare const __COMPILER_RUNTIME: { c: (arg0: any) => any };
 
 export declare function act(arg0: any): any;
 
-export declare function useOptimistic(arg0: any, arg1: any): any;
+export declare function useOptimistic(
+  arg0: any,
+  arg1?: (arg0: any, arg1: any) => any
+): [any, (arg0: any) => void];
 
-export declare function useTransition(): any;
+export declare function useTransition(): [boolean, (arg0: () => any) => void];
 
 export declare function lazy(arg0: any): FunctionComponent;
 
@@ -77,26 +98,38 @@ export declare function Suspense(arg0: SuspenseProps): any;
 export declare const PureComponent: any;
 export declare const Component: any;
 
-export declare function useActionState(arg0: any, arg1: any): any;
+export declare function useActionState(
+  arg0: (arg0: any, arg1: any) => any,
+  arg1: any,
+  arg2?: string
+): [any, (arg0?: any) => void, boolean];
 
 export declare function useDeferredValue(arg0: any, arg1?: any): any;
 
-export declare function addTransitionType(arg0: any): unknown;
+export declare function addTransitionType(arg0: string): void;
 
-export declare function startTransition(arg0: any): unknown;
+export declare function startTransition(arg0: () => any): void;
 
 export declare const ViewTransition: any;
 
 export declare function Activity(arg0: ActivityProps): any;
 
-export declare function forwardRef(arg0: any): FunctionComponent;
+export declare const forwardRef: <T = any, P = any>(
+  arg0: (arg0: P, arg1: any) => any
+) => FunctionComponent;
 
 export declare function use(arg0: any): any;
 
-export declare function useContext(arg0: any): any;
-
-export declare function createContext(arg0: any): Context;
-
+export declare const useContext: <T>(arg0: {
+  Provider: (arg0: { value: T; children: (() => any)[] }) => any;
+  Consumer: (arg0: { children: (arg0: T) => any }) => any;
+}) => T;
+export declare const createContext: <T = any>(
+  arg0: any
+) => {
+  Provider: (arg0: { value: T; children: (() => any)[] }) => any;
+  Consumer: (arg0: { children: (arg0: T) => any }) => any;
+};
 export declare const Children: ChildrenAPI;
 
 export declare function Profiler(arg0: any): any;
@@ -109,7 +142,11 @@ export declare function cache(arg0: any): any;
 
 export declare function useDebugValue(arg0: any, arg1?: any): void;
 
-export declare function useSyncExternalStore(arg0: any, arg1: any): any;
+export declare const useSyncExternalStore: <T = any>(
+  arg0: (arg0: () => void) => any,
+  arg1: () => any,
+  arg2?: () => any
+) => T;
 
 export declare function useImperativeHandle(arg0: any, arg1: any, arg2?: any): void;
 
@@ -121,19 +158,22 @@ export declare function useLayoutEffect(arg0: any, arg1?: any): void;
 
 export declare function useEffect(arg0: any, arg1?: any): void;
 
-export declare function memo(...args: any[]): any;
+export declare const memo: <P = any>(
+  arg0: (arg0: P) => any,
+  arg1?: (arg0: P, arg1: P) => boolean
+) => any;
 
 export declare function Fragment(arg0: FragmentProps): any;
 
-export declare function isValidElement(arg0: any): any;
+export declare function isValidElement(arg0: any): boolean;
 
-export declare function cloneElement(...args: any[]): any;
+export declare function cloneElement(arg0: any, arg1?: any, ...arg2: any[]): any;
 
-export declare function createElement(...args: any[]): any;
+export declare function createElement(arg0: any, arg1?: any, ...arg2: any[]): any;
 
-export declare function createRef(): any;
+export declare function createRef(): { current: any };
 
-export declare function useId(): any;
+export declare function useId(): string;
 
 export declare const useRef: (<HookValue>(arg0: HookValue) => { current: HookValue }) &
   (<HookValue>(arg0: HookValue | null) => { current: HookValue | null }) &
@@ -147,7 +187,11 @@ export declare const useMemo: <HookValue>(
   arg1?: any[]
 ) => HookValue;
 
-export declare function useReducer(arg0: any, arg1: any, arg2?: any): any;
+export declare function useReducer(
+  arg0: (arg0: any, arg1: any) => any,
+  arg1: any,
+  arg2?: (arg0: any) => any
+): [any, (arg0?: any) => void];
 
 export declare const useState: (<HookValue>(
   arg0: HookValue | (() => HookValue)

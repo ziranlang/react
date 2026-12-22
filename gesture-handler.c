@@ -131,6 +131,25 @@ static zx_value gesture_detector(zx_value props) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface GestureEvent { x: number; y: number; absoluteX: number; "
+      "absoluteY: number; translationX: number; translationY: number; velocityX: "
+      "number; velocityY: number; duration: number; numberOfPointers: number; }\n"
+      "export interface GestureBuilder { onBegin(fn: (event: GestureEvent) => any): "
+      "GestureBuilder; onStart(fn: (event: GestureEvent) => any): GestureBuilder; "
+      "onUpdate(fn: (event: GestureEvent) => any): GestureBuilder; onEnd(fn: "
+      "(event: GestureEvent, success: boolean) => any): GestureBuilder; "
+      "onFinalize(fn: (event: GestureEvent, success: boolean) => any): "
+      "GestureBuilder; enabled(value: boolean): GestureBuilder; minDistance(value: "
+      "number): GestureBuilder; maxDistance(value: number): GestureBuilder; "
+      "minDuration(ms: number): GestureBuilder; maxDuration(ms: number): "
+      "GestureBuilder; }\n"
+      "export declare const GestureHandlerRootView: (props: { children?: any; "
+      "style?: any; testID?: string }) => any;\n"
+      "export declare const GestureDetector: (props: { gesture: GestureBuilder; "
+      "children?: any }) => any;\n"
+      "export declare const Gesture: { Pan(): GestureBuilder; Tap(): "
+      "GestureBuilder; LongPress(): GestureBuilder };\n");
   gesture_view = zxv_import("./native.c", "View");
   gesture_ref = zxv_import("./react.c", "react_ref");
   zxv_export("GestureHandlerRootView", gesture_view);

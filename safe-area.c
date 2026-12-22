@@ -138,6 +138,19 @@ static zx_value area_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface EdgeInsets { top: number; right: number; bottom: number; "
+      "left: number; }\n"
+      "export interface Rect { x: number; y: number; width: number; height: number; "
+      "}\n"
+      "export interface Metrics { insets: EdgeInsets; frame: Rect; }\n"
+      "export declare const initialWindowMetrics: Metrics | null;\n"
+      "export declare const SafeAreaProvider: (props: { initialMetrics?: Metrics | "
+      "null; children?: any; style?: any }) => any;\n"
+      "export declare const SafeAreaView: (props: { edges?: any; mode?: \"padding\" "
+      "| \"margin\"; children?: any; style?: any; testID?: string }) => any;\n"
+      "export declare const useSafeAreaInsets: () => EdgeInsets;\n"
+      "export declare const useSafeAreaFrame: () => Rect;\n");
   zxv_declared_public();
   area_sync = zxv_import("./native.c", "react_android_sync");
   area_view = zxv_import("./native.c", "View");

@@ -72,6 +72,14 @@ static zx_value net_hook(void) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface NetInfoState { type: string; isConnected: boolean | null; "
+      "isInternetReachable: boolean | null; details: any; }\n"
+      "export declare const fetch: () => Promise<NetInfoState>;\n"
+      "export declare const refresh: () => Promise<NetInfoState>;\n"
+      "export declare const addEventListener: (listener: (state: NetInfoState) => "
+      "any) => () => void;\n"
+      "export declare const useNetInfo: () => NetInfoState;\n");
   read_network = zxv_import("./native.c", "react_android_sync");
   net_state = zxv_import("./react.c", "react_state");
   net_effect = zxv_import("./react.c", "react_effect");

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- React Native programs start again on Linux; React now loads the HTML reader it uses.
+- Import React Native and React DOM types again, such as `ViewStyle`, `TextStyle` and `FlatListProps`. `StyleSheet.create` keeps the types of its styles.
+- Of two styles for the same edge the more specific one wins, whatever their order.
+- `getItemLayout` works with rows of different sizes.
 - `Pressable` and touchables with `onPressIn`, `onPressOut`, `onLongPress` or a pressed style answer a mouse on Linux and Windows.
 - Press events carry `locationX` and `locationY`.
 - Java programs can import `ziran.React` to build windows with state and event handlers.

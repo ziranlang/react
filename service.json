@@ -1,5 +1,6 @@
 {
   "prepare": "zx_react_prepare",
+  "html": true,
   "native": {
     "sources": ["platform.c"],
     "packages": ["gtk+-3.0"]

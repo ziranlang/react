@@ -31,6 +31,30 @@ static zx_value svg_element(zx_value tag, zx_value args) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface SvgProps { width?: number | string; height?: number | "
+      "string; viewBox?: string; fill?: string; stroke?: string; strokeWidth?: "
+      "number | string; children?: any; [name: string]: any; }\n"
+      "export declare const Svg: (props: SvgProps) => any;\n"
+      "export declare const G: (props: SvgProps) => any;\n"
+      "export declare const Path: (props: SvgProps) => any;\n"
+      "export declare const Rect: (props: SvgProps) => any;\n"
+      "export declare const Circle: (props: SvgProps) => any;\n"
+      "export declare const Ellipse: (props: SvgProps) => any;\n"
+      "export declare const Line: (props: SvgProps) => any;\n"
+      "export declare const Polyline: (props: SvgProps) => any;\n"
+      "export declare const Polygon: (props: SvgProps) => any;\n"
+      "export declare const Text: (props: SvgProps) => any;\n"
+      "export declare const TSpan: (props: SvgProps) => any;\n"
+      "export declare const Defs: (props: SvgProps) => any;\n"
+      "export declare const ClipPath: (props: SvgProps) => any;\n"
+      "export declare const LinearGradient: (props: SvgProps) => any;\n"
+      "export declare const RadialGradient: (props: SvgProps) => any;\n"
+      "export declare const Stop: (props: SvgProps) => any;\n"
+      "export declare const Use: (props: SvgProps) => any;\n"
+      "export declare const Symbol: (props: SvgProps) => any;\n"
+      "export declare const Image: (props: SvgProps) => any;\n"
+      "export declare const Mask: (props: SvgProps) => any;\n");
   zx_value svg = zxv_bind(svg_element, zxv_string("svg"));
   zxv_export("default", svg);
   zxv_export("Svg", svg);
