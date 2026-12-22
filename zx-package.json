@@ -86,12 +86,12 @@
     }
   },
   "dependencies": {
-    "ziran/audio": "9025ba402fb586aa147dc30e7740bace9436d25b",
+    "ziran/audio": "fb6550b12bd3a3424e8404d12d73df938ca918cf",
     "ziran/json": "6717981d474e1ea2531fb9f3b226283fdba9ce88",
     "ziran/bytes": "8ec7b4c502d6a4b9e674dffd35f39e8bf215c7a7",
-    "ziran/websocket": "d657539f9e3dda96f73761bde88b22a307ae40d7",
-    "ziran/scroll": "c27a728cc0fd354ca8ee22e5b52a03100516646c",
-    "ziran/ui": "ca0e9934f8997d4dc23e021147198309f4a9151d"
+    "ziran/websocket": "950c861a7bc17cb864ff60580a80d3424d5c641a",
+    "ziran/scroll": "b0f7c95c2db602fd4353091ffa6f626a46914370",
+    "ziran/ui": "7e36d173f47f40421004f6ee804a69e191b21b88"
   },
   "assets": [
     "LICENSE",
