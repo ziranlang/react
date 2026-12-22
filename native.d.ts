@@ -24,7 +24,11 @@ export declare const PixelRatio: any;
 
 export declare function useWindowDimensions(...args: any[]): any;
 
-export declare const Dimensions: { get: unknown; addEventListener: unknown };
+export declare const Dimensions: {
+  get: unknown;
+  set: unknown;
+  addEventListener: unknown;
+};
 
 export declare function PlatformColor(...args: any[]): any;
 
@@ -47,7 +51,7 @@ export declare const Linking: any;
 export declare const Clipboard: any;
 export declare const Vibration: { vibrate: unknown; cancel: unknown };
 export declare const ToastAndroid: any;
-export declare const Alert: { alert: unknown };
+export declare const Alert: { alert: unknown; prompt: unknown };
 export declare const PermissionsAndroid: any;
 export declare const Networking: any;
 export declare const ProgressBarAndroid: any;
@@ -85,8 +89,7 @@ export declare function ImageBackground(...args: any[]): any;
 
 export declare function VirtualizedList(...args: any[]): any;
 
-export declare function FlatList(...args: any[]): any;
-
+export declare const FlatList: any;
 export declare const Animated: any;
 export declare const ScrollView: any;
 export declare const TouchableNativeFeedback: any;
@@ -166,11 +169,7 @@ export declare function VirtualizedSectionList(...args: any[]): any;
 
 export declare function SectionList(...args: any[]): any;
 
-export declare const VirtualViewMode: {
-  Visible: unknown;
-  Prerender: unknown;
-  Hidden: unknown;
-};
+export declare const VirtualViewMode: any;
 export declare const UTFSequence: any;
 export declare const ReactNativeVersion: any;
 export declare const RootTagContext: any;

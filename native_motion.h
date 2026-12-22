@@ -167,15 +167,69 @@ static void motion_map(zx_value mapping, zx_value value) {
 
 static zx_value motion_packet(zx_value state, zx_value args) {
   motion_map(u_get(state, "map"), args);
-  zx_value listener = u_get(state, "listener");
-  return u_is_function(listener) ? zxv_call(listener, args) : zxv_undefined();
+  zx_value listeners = zxv_method0(u_get(state, "listeners"), "slice");
+  for (size_t i = 0; i < u_length(listeners); i++) {
+    zxv_call(u_at(listeners, i), args);
+  }
+  return zxv_undefined();
+}
+
+static zx_value motion_forked(zx_value pair, zx_value args) {
+  zxv_call(u_at(pair, 0), args);
+  zxv_call(u_at(pair, 1), args);
+  return zxv_undefined();
+}
+
+/* The state of an event that drives values natively, or undefined. */
+static zx_value motion_native(zx_value event) {
+  return u_is_function(event) ? u_get(event, "$motion") : zxv_undefined();
+}
+
+static zx_value motion_fork(zx_value event, zx_value listener) {
+  if (!u_is_function(event)) {
+    return listener;
+  }
+  zx_value state = motion_native(event);
+  if (u_is_object(state)) {
+    u_push(u_get(state, "listeners"), listener);
+    return event;
+  }
+  return zxv_bind(motion_forked, zxv_list(event, listener));
+}
+
+static zx_value motion_unfork(zx_value event, zx_value listener) {
+  zx_value state = motion_native(event), keep = zxv_array();
+  if (u_is_object(state)) {
+    zx_value listeners = u_get(state, "listeners");
+    for (size_t i = 0; i < u_length(listeners); i++) {
+      if (!zxv_equal(u_at(listeners, i), listener)) {
+        u_push(keep, u_at(listeners, i));
+      }
+    }
+    u_set(state, "listeners", keep);
+  }
+  return zxv_undefined();
+}
+
+static zx_value new_interpolation(zx_value parent, zx_value config) {
+  return anim_interpolate(parent, zxv_list(config));
+}
+
+static zx_value new_node(void) {
+  return derived_node(zxv_object());
 }
 
 static zx_value motion_event(zx_value mapping, zx_value options) {
-  return zxv_bind(
-      motion_packet,
-      zxv_record("map", mapping, "listener",
-                 u_is_object(options) ? u_get(options, "listener") : zxv_undefined()));
+  zx_value listener =
+               u_is_object(options) ? u_get(options, "listener") : zxv_undefined(),
+           state =
+               zxv_record("map", mapping, "listeners",
+                          u_is_function(listener) ? zxv_list(listener) : zxv_array()),
+           event = zxv_bind(motion_packet, state);
+  if (u_is_object(options) && zxv_truth(u_get(options, "useNativeDriver"))) {
+    u_set(event, "$motion", state);
+  }
+  return event;
 }
 
 static zx_value motion_api(void) {
@@ -186,6 +240,12 @@ static zx_value motion_api(void) {
   }
   u_set(api, "stagger", zxv_callback(motion_stagger));
   u_set(api, "delay", zxv_callback(motion_delay));
-  u_set(api, "event", optional_args(zxv_callback(motion_event)));
+  zx_value event = optional_args(zxv_callback(motion_event));
+  u_set(api, "event", event);
+  u_set(api, "Event", event);
+  u_set(api, "forkEvent", zxv_callback(motion_fork));
+  u_set(api, "unforkEvent", zxv_callback(motion_unfork));
+  u_set(api, "Interpolation", zxv_callback(new_interpolation));
+  u_set(api, "Node", zxv_callback(new_node));
   return api;
 }

@@ -268,10 +268,52 @@ static zx_value pan_create(zx_value config) {
                     zxv_bind(pan_interaction, zxv_null()));
 }
 
+static double press_delay(zx_value config, const char *name, double least,
+                          double usual) {
+  zx_value delay = u_get(config, name);
+  return zxv_is_number(delay) ? fmax(least, u_value_number(delay)) : usual;
+}
+
+/* A short press stays visible for a moment, so its end can arrive after onPress. */
+static zx_value press_out(zx_value token, zx_value ignored) {
+  (void)ignored;
+  if (zxv_equal(u_get(u_get(token, "owner"), "leaving"), token)) {
+    call_responder(u_get(token, "config"), "onPressOut", u_get(token, "event"));
+  }
+  return zxv_undefined();
+}
+
+static zx_value press_in(zx_value token, zx_value ignored) {
+  (void)ignored;
+  zx_value owner = u_get(token, "owner");
+  if (zxv_equal(u_get(owner, "active"), token) && !zxv_truth(u_get(token, "shown"))) {
+    u_set(token, "shown", zxv_boolean(1));
+    u_number(token, "time", zxv_now());
+    call_responder(u_get(owner, "current"), "onPressIn", u_get(token, "event"));
+  }
+  return zxv_undefined();
+}
+
+static void press_leave(zx_value token, zx_value event) {
+  zx_value owner = u_get(token, "owner"), config = u_get(owner, "current");
+  double shown = zxv_now() - u_num(token, "time"),
+         delay = fmax(press_delay(config, "minPressDuration", 0, 130) - shown,
+                      press_delay(config, "delayPressOut", 0, 0));
+  u_set(token, "config", config);
+  u_set(token, "event", event);
+  u_set(owner, "leaving", token);
+  if (delay > 0) {
+    zxv_method1(zxv_delay(zxv_number(delay)), "then", zxv_bind(press_out, token));
+  } else {
+    press_out(token, zxv_undefined());
+  }
+}
+
 static zx_value long_press(zx_value binding, zx_value ignored) {
   (void)ignored;
   zx_value owner = u_get(binding, "owner");
-  if (zxv_equal(u_get(owner, "active"), binding)) {
+  if (zxv_equal(u_get(owner, "active"), binding) &&
+      !zxv_truth(u_get(binding, "moved"))) {
     u_set(owner, "long", zxv_boolean(1));
     call_responder(u_get(owner, "current"), "onLongPress", u_get(binding, "event"));
   }
@@ -291,18 +333,42 @@ static zx_value pressability_packet(zx_value binding, zx_value args) {
     zx_value token = zxv_record("event", event, "owner", owner);
     u_set(owner, "active", token);
     u_set(owner, "long", zxv_boolean(0));
-    call_responder(config, "onPressIn", event);
-    if (u_is_function(u_get(config, "onLongPress"))) {
-      zx_value delay = u_get(config, "delayLongPress");
-      zxv_method1(zxv_delay(zxv_is_number(delay) ? delay : zxv_number(500)), "then",
-                  zxv_bind(long_press, token));
+    u_set(owner, "leaving", zxv_undefined());
+    double in = press_delay(config, "delayPressIn", 0, 0);
+    if (in > 0) {
+      zxv_method1(zxv_delay(zxv_number(in)), "then", zxv_bind(press_in, token));
+    } else {
+      press_in(token, zxv_undefined());
     }
-  } else if (u_is(kind, "onResponderMove")) {
+    if (u_is_function(u_get(config, "onLongPress"))) {
+      double held = in + press_delay(config, "delayLongPress", 10, 500 - in);
+      zxv_method1(zxv_delay(zxv_number(held)), "then", zxv_bind(long_press, token));
+    }
+    return zxv_boolean(
+        zxv_equal(u_get(config, "blockNativeResponder"), zxv_boolean(1)));
+  }
+  zx_value token = u_get(owner, "active");
+  if (u_is(kind, "onResponderMove")) {
     call_responder(config, "onPressMove", event);
-  } else if (u_is_object(u_get(owner, "active"))) {
+    if (u_is_object(token)) {
+      zx_value from = u_get(u_get(token, "event"), "nativeEvent"),
+               to = u_get(event, "nativeEvent");
+      if (u_is_object(from) && u_is_object(to) &&
+          hypot(u_num(to, "pageX") - u_num(from, "pageX"),
+                u_num(to, "pageY") - u_num(from, "pageY")) > 10) {
+        u_set(token, "moved", zxv_boolean(1));
+      }
+    }
+  } else if (u_is_object(token)) {
+    int release = u_is(kind, "onResponderRelease");
+    if (release) {
+      press_in(token, zxv_undefined());
+    }
     u_set(owner, "active", zxv_undefined());
-    call_responder(config, "onPressOut", event);
-    if (u_is(kind, "onResponderRelease") && !zxv_truth(u_get(owner, "long")) &&
+    if (zxv_truth(u_get(token, "shown"))) {
+      press_leave(token, event);
+    }
+    if (release && !zxv_truth(u_get(owner, "long")) &&
         !zxv_truth(u_get(config, "disabled"))) {
       call_responder(config, "onPress", event);
     }
@@ -313,6 +379,7 @@ static zx_value pressability_packet(zx_value binding, zx_value args) {
 static zx_value clear_press(zx_value owner, zx_value ignored) {
   (void)ignored;
   u_set(owner, "active", zxv_undefined());
+  u_set(owner, "leaving", zxv_undefined());
   return zxv_undefined();
 }
 

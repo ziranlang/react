@@ -126,9 +126,44 @@ static zx_value android_accessibility(zx_value op, zx_value args) {
   return zxv_call1(callback, result);
 }
 
+static zx_value dimension_sample(zx_value state);
+
+static zx_value logical_size(zx_value pixels) {
+  double density = u_num(pixels, "scale");
+  return zxv_record("width", zxv_number(u_num(pixels, "width") / density), "height",
+                    zxv_number(u_num(pixels, "height") / density), "scale",
+                    u_get(pixels, "scale"), "fontScale", u_get(pixels, "fontScale"));
+}
+
 static zx_value android_read_dimensions(void) {
   return zxv_record("window", window_size(), "screen",
                     dimensions(zxv_string("screen")));
+}
+
+/* DIMS replaces the measured sizes until the platform reports a new size. */
+static zx_value set_dimensions(zx_value dims) {
+  zx_value window = u_get(dims, "window"), screen = u_get(dims, "screen"),
+           physical = u_get(dims, "windowPhysicalPixels");
+  if (u_is_object(physical)) {
+    window = logical_size(physical);
+  }
+  physical = u_get(dims, "screenPhysicalPixels");
+  if (u_is_object(physical)) {
+    screen = logical_size(physical);
+  } else if (!u_is_object(screen)) {
+    screen = window;
+  }
+  fixed_dimensions = zxv_undefined();
+  zx_value host = zxv_json_stringify(android_read_dimensions());
+  fixed_dimensions = zxv_record("window", window, "screen", screen, "host", host);
+  zx_value entries = observers;
+  for (size_t i = 0; i < u_length(entries); i++) {
+    zx_value state = u_at(entries, i);
+    if (zxv_truth(u_get(state, "dimensions"))) {
+      dimension_sample(state);
+    }
+  }
+  return zxv_undefined();
 }
 
 static zx_value dimension_sample(zx_value state) {
@@ -146,7 +181,8 @@ static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
     return zxv_undefined();
   }
   zx_value state = zxv_record("listener", listener, "previous",
-                              zxv_json_stringify(android_read_dimensions()));
+                              zxv_json_stringify(android_read_dimensions()),
+                              "dimensions", zxv_boolean(1));
   return observe(state, zxv_callback(dimension_sample), 150);
 }
 
@@ -219,6 +255,21 @@ static zx_value task_retry(zx_value id) {
 static zx_value accessibility_focus(zx_value tag) {
   zx_value handle = mounted_handle(tag);
   return u_is_object(handle) ? ref_focus(handle, zxv_undefined()) : zxv_undefined();
+}
+
+static zx_value accessibility_event(zx_value handle, zx_value kind) {
+  return u_is(kind, "focus") && u_is_object(handle) ? ref_focus(handle, zxv_undefined())
+                                                    : zxv_undefined();
+}
+
+static zx_value announce_with_options(zx_value text) {
+  return host_sync(zxv_string("announceForAccessibility"), zxv_list(text));
+}
+
+static zx_value setting_off(void) {
+  zx_value state = zxv_promise_with_resolvers();
+  zxv_call1(u_get(state, "resolve"), zxv_boolean(0));
+  return u_get(state, "promise");
 }
 
 #include "native_driver.h"

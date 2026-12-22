@@ -37,9 +37,22 @@ static void edges(zx_value style, const char *key, const char *a, const char *b)
   u_set(style, key, zxv_undefined());
 }
 
+/* An application can translate the values of one style property itself. */
+static zx_value set_processor(zx_value property, zx_value process) {
+  zxv_set(style_processors, property, process);
+  return zxv_undefined();
+}
+
 /* STYLE is owned by the caller. Lengths are density-independent pixels, also
  * for the line height, which CSS would read as a multiple of the font size. */
 static void native_style(zx_value style) {
+  zx_value processed = zxv_keys(style_processors);
+  for (size_t i = 0; i < u_length(processed); i++) {
+    zx_value key = u_at(processed, i), value = zxv_get(style, key);
+    if (!u_is_undefined(value)) {
+      zxv_set(style, key, zxv_call1(zxv_get(style_processors, key), value));
+    }
+  }
   edges(style, "paddingHorizontal", "paddingLeft", "paddingRight");
   edges(style, "paddingVertical", "paddingTop", "paddingBottom");
   edges(style, "marginHorizontal", "marginLeft", "marginRight");

@@ -1,8 +1,55 @@
 /* Keep callbacks, promises and subscription lifetimes inside the C99 module.
  * Providers receive only the serializable arguments of the requested operation. */
-static zx_value system_effect;
+static zx_value system_effect, layout_api;
+
+/* Desktops and browsers have no vibration motor or on-screen keyboard, and a color
+ * scheme that the application chose lasts as long as the application. */
+static zx_value chosen_scheme;
+
+static zx_value desktop_reply(zx_value op, zx_value args) {
+  if (u_is(op, "vibrate") || u_is(op, "cancel") || u_is(op, "dismiss") ||
+      u_is(op, "listenState")) {
+    return zxv_object();
+  }
+  if (u_is(op, "keyboard")) {
+    return zxv_record("value", zxv_null());
+  }
+  if (u_is(op, "currentState")) {
+    return zxv_record("value", zxv_string("active"));
+  }
+  if (u_is(op, "stateEvents")) {
+    return zxv_record("value", zxv_array());
+  }
+  if (u_is(op, "getRecommendedTimeoutMillis")) {
+    return zxv_record("value", u_at(args, 0));
+  }
+  const char *settings[] = {"isScreenReaderEnabled", "isReduceMotionEnabled",
+                            "isGrayscaleEnabled", "isInvertColorsEnabled",
+                            "isHighTextContrastEnabled"};
+  for (size_t i = 0; i < u_count(settings); i++) {
+    if (u_is(op, settings[i])) {
+      return zxv_record("value", zxv_boolean(0));
+    }
+  }
+  if (u_is(op, "setColorScheme")) {
+    zx_value scheme = u_at(args, 0);
+    chosen_scheme =
+        u_is(scheme, "dark") || u_is(scheme, "light") ? scheme : zxv_undefined();
+    return zxv_object();
+  }
+  if (u_is(op, "getColorScheme") && zxv_is_string(chosen_scheme)) {
+    return zxv_record("value", chosen_scheme);
+  }
+  return zxv_undefined();
+}
 
 static zx_value host_reply(zx_value op, zx_value args) {
+  if (!zxv_truth(android_host)) {
+    zx_value reply = desktop_reply(op, args);
+    if (u_is_object(reply)) {
+      return reply;
+    }
+  }
   if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea") ||
       u_is(op, "getColorScheme") || u_is(op, "isRTL") || u_is(op, "localeIdentifier") ||
       u_is(op, "doLeftAndRightSwapInRTL")) {
@@ -64,8 +111,10 @@ static zx_value async_method(const char *name) {
 
 static zx_value alert_selected(zx_value original, zx_value result) {
   int index = u_int(result, 0);
-  zx_value callback = index < 0 ? u_get(u_at(original, 3), "onDismiss")
-                                : u_get(u_at(u_at(original, 2), index), "onPress");
+  zx_value source = index < 0 ? u_at(original, 3) : u_at(u_at(original, 2), index),
+           callback = u_is_object(source)
+                          ? u_get(source, index < 0 ? "onDismiss" : "onPress")
+                          : zxv_undefined();
   if (u_is_function(callback)) {
     zxv_call0(callback);
   }
@@ -79,12 +128,18 @@ static zx_value show_alert(zx_value ignored, zx_value args) {
     zx_value label = u_get(u_at(buttons, i), "text");
     u_push(labels, zxv_is_string(label) ? label : zxv_string(""));
   }
-  zx_value message = u_at(args, 1);
+  zx_value message = u_at(args, 1), options = u_at(args, 3);
+  int cancelable = u_is_object(options) && zxv_truth(u_get(options, "cancelable"));
   zx_value payload =
       zxv_list(u_at(args, 0), zxv_is_string(message) ? message : zxv_string(""), labels,
-               zxv_boolean(zxv_truth(u_get(u_at(args, 3), "cancelable"))));
+               zxv_boolean(cancelable));
   zx_value result = host_async(zxv_string("alert"), payload);
   zxv_method1(result, "then", zxv_bind(alert_selected, args));
+  return zxv_undefined();
+}
+
+/* Only iOS has a text prompt. React Native ignores the call elsewhere. */
+static zx_value alert_prompt(void) {
   return zxv_undefined();
 }
 
@@ -198,6 +253,71 @@ static zx_value observe_system(zx_value op, zx_value args) {
   zx_value state = zxv_record("op", op, "event", event, "listener", listener,
                               "previous", host_sync(op, zxv_array()));
   return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
+}
+
+/* Stop every keyboard subscription, or those for EVENT. */
+static zx_value keyboard_remove(zx_value event) {
+  zx_value entries = observers;
+  for (size_t i = 0; i < u_length(entries); i++) {
+    zx_value state = u_at(entries, i);
+    if (u_is(u_get(state, "op"), "keyboard") &&
+        (!zxv_is_string(event) || zxv_equal(u_get(state, "event"), event))) {
+      end_observation(state, zxv_undefined());
+    }
+  }
+  return zxv_undefined();
+}
+
+static zx_value keyboard_layout(zx_value event) {
+  double duration = u_num(event, "duration");
+  zx_value easing = u_get(event, "easing");
+  if (duration) {
+    zx_value phase =
+        zxv_record("duration", zxv_number(duration), "type",
+                   zxv_is_string(easing) ? easing : zxv_string("keyboard"));
+    zxv_call(u_get(layout_api, "configureNext"),
+             zxv_list(zxv_record("duration", zxv_number(duration), "update", phase)));
+  }
+  return zxv_undefined();
+}
+
+static void require_true(int valid, const char *message) {
+  if (!valid) {
+    zxv_throw(zxv_error(zxv_string(message)));
+  }
+}
+
+static zx_value vibrate(zx_value pattern, zx_value repeat) {
+  if (u_is_undefined(pattern)) {
+    pattern = zxv_number(400);
+  }
+  require_true(zxv_is_number(pattern) || zxv_is_array(pattern),
+               "Vibration pattern should be a number or array");
+  return host_sync(zxv_string("vibrate"),
+                   zxv_list(pattern, zxv_boolean(zxv_truth(repeat))));
+}
+
+static zx_value share_content(zx_value sheet, zx_value options) {
+  require_true(u_is_object(sheet), "Content to share must be a valid object");
+  require_true(zxv_is_string(u_get(sheet, "url")) ||
+                   zxv_is_string(u_get(sheet, "message")),
+               "At least one of URL or message is required");
+  if (u_is_undefined(options)) {
+    options = zxv_object();
+  }
+  require_true(u_is_object(options), "Options must be a valid object");
+  return host_async(zxv_string("share"), zxv_list(sheet, options));
+}
+
+/* Check the address before the platform sees it. */
+static zx_value link_url(zx_value op, zx_value args) {
+  zx_value url = u_at(args, 0);
+  if (!zxv_is_string(url)) {
+    zxv_throw(zxv_error(zxv_concat(zxv_string("Invalid URL: should be a string. Was: "),
+                                   zxv_to_string(url))));
+  }
+  require_true(u_length(url) > 0, "Invalid URL: cannot be empty");
+  return host_async(op, args);
 }
 
 static zx_value scheme_changed(zx_value setter, zx_value args) {
@@ -339,7 +459,8 @@ static zx_value lifecycle_add(zx_value name, zx_value handler) {
 
 static zx_value app_state(void) {
   lifecycle_events = device_events();
-  zx_value api = zxv_record("addEventListener", zxv_callback(lifecycle_add));
+  zx_value api = zxv_record("addEventListener", zxv_callback(lifecycle_add),
+                            "isAvailable", zxv_boolean(1));
   zxv_define_property(api, zxv_string("currentState"),
                       zxv_record("get", host_method("currentState")));
   return api;

@@ -246,6 +246,10 @@ static zx_value layout_preset(zx_value preset, zx_value args) {
   return configure_layout(preset, u_at(args, 0), u_at(args, 1));
 }
 
+static zx_value layout_ignored(void) {
+  return zxv_undefined();
+}
+
 static zx_value layout_animation(void) {
   layout_requests = zxv_record("render", zxv_callback(layout_render));
   zxv_call1(zxv_import("./react.c", "react_layout_queue"), layout_requests);
@@ -254,6 +258,10 @@ static zx_value layout_animation(void) {
                             presets, "create",
                             optional_args(zxv_callback(layout_create)), "configureNext",
                             optional_args(zxv_callback(configure_layout)));
+  layout_api = api;
+  /* React Native keeps both names but neither does anything there. */
+  u_set(api, "setEnabled", zxv_callback(layout_ignored));
+  u_set(api, "checkConfig", zxv_callback(layout_ignored));
   const char *names[] = {"linear", "easeInEaseOut", "spring",
                          "easeIn", "easeOut",       "keyboard"},
              *props[] = {"opacity", "scaleX", "scaleY", "scaleXY"};

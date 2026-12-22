@@ -50,6 +50,8 @@ static zx_value compose(zx_value first, zx_value second) {
 }
 
 static double scale(void);
+static zx_value style_processors;
+static zx_value set_processor(zx_value property, zx_value process);
 
 static zx_value stylesheet(void) {
   zx_value sheet = zxv_object();
@@ -62,6 +64,8 @@ static zx_value stylesheet(void) {
   u_number(fill, "bottom", 0);
   u_number(fill, "left", 0);
   u_number(fill, "right", 0);
+  style_processors = zxv_object();
+  u_set(sheet, "setStyleAttributePreprocessor", zxv_callback(set_processor));
   double density = scale();
   u_number(sheet, "hairlineWidth", fmax(1, floor(0.4 * density + 0.5)) / density);
   u_set(sheet, "absoluteFill", fill);
@@ -660,9 +664,9 @@ static void zx_module_init(void) {
   zxv_export("RootTagContext", root_context);
   zxv_export("ReactNativeVersion", rn_version());
   zxv_export("UTFSequence", utf_sequences());
-  zxv_export("VirtualViewMode", zxv_record("Visible", zxv_number(0), "Prerender",
-                                           zxv_number(1), "Hidden", zxv_number(2)));
-  zxv_export("SectionList", zxv_call1(wrap_component, zxv_callback(section_list)));
+  zxv_export("VirtualViewMode", view_modes());
+  zx_value sections = zxv_call1(wrap_component, zxv_callback(section_list));
+  zxv_export("SectionList", sections);
   zxv_export("VirtualizedSectionList",
              zxv_call1(wrap_component, zxv_callback(virtual_sections)));
   zxv_export("AppRegistry", app_registry());
@@ -729,8 +733,12 @@ static void zx_module_init(void) {
   react_updates = zxv_import("./react.c", "react_update_count");
   anim_hosts =
       zxv_list(view_component, text_component, image_component, scroll_component);
-  zxv_export("Animated", motion_api());
-  zxv_export("FlatList", zxv_call1(wrap_component, zxv_callback(flat_list)));
+  zx_value animated_api = motion_api(),
+           flat = zxv_call1(wrap_component, zxv_callback(flat_list));
+  u_set(animated_api, "FlatList", anim_component(flat));
+  u_set(animated_api, "SectionList", anim_component(sections));
+  zxv_export("Animated", animated_api);
+  zxv_export("FlatList", flat);
   zxv_export("VirtualizedList",
              zxv_call1(wrap_component, zxv_callback(virtualized_list)));
   zxv_export("ImageBackground", zxv_callback(image_background));
@@ -761,6 +769,8 @@ static void zx_module_init(void) {
   zxv_export("Systrace", systrace());
   back_listeners = zxv_array();
   back_callback = zxv_callback(back_key);
+  zxv_method2(events, "addListener", zxv_string("hardwareBackPress"),
+              optional_args(zxv_callback(back_event)));
   zxv_export("BackHandler", zxv_record("addEventListener", zxv_callback(add_back),
                                        "exitApp", host_method("exitApp")));
   drawer_imperative = zxv_import("./react.c", "react_imperative");
@@ -780,9 +790,9 @@ static void zx_module_init(void) {
   }
   zxv_export("processColor", zxv_callback(process_color));
   zxv_export("PlatformColor", zxv_bind(platform_color, zxv_undefined()));
-  zxv_export("Dimensions",
-             zxv_record("get", zxv_callback(dimensions), "addEventListener",
-                        zxv_callback(subscribe_dimensions)));
+  zxv_export("Dimensions", zxv_record("get", zxv_callback(dimensions), "set",
+                                      zxv_callback(set_dimensions), "addEventListener",
+                                      zxv_callback(subscribe_dimensions)));
   zxv_export("useWindowDimensions", zxv_callback(window_size));
   zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));

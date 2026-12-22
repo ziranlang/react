@@ -2,18 +2,30 @@
  * dialogs have been offered dismissal. Process a bubbling packet only once. */
 static zx_value back_listeners, last_back;
 
+static zx_value back_run(zx_value event) {
+  zx_value listeners = back_listeners;
+  for (size_t i = u_length(listeners); i > 0; i--) {
+    if (zxv_truth(zxv_call1(u_at(listeners, i - 1), event))) {
+      return zxv_boolean(1);
+    }
+  }
+  return zxv_boolean(0);
+}
+
 static zx_value back_key(zx_value event) {
   if (!u_is(u_get(event, "key"), "Escape") || zxv_equal(last_back, event)) {
     return zxv_boolean(0);
   }
   last_back = event;
-  zx_value listeners = back_listeners;
-  for (size_t i = u_length(listeners); i > 0; i--) {
-    if (zxv_truth(zxv_call0(u_at(listeners, i - 1)))) {
-      return zxv_boolean(1);
-    }
+  return back_run(event);
+}
+
+/* The platform's own Back event. An application that ignores it closes. */
+static zx_value back_event(zx_value event) {
+  if (!zxv_truth(back_run(event)) && zxv_truth(android_host)) {
+    host_sync(zxv_string("exitApp"), zxv_array());
   }
-  return zxv_boolean(0);
+  return zxv_undefined();
 }
 
 static zx_value remove_back(zx_value fn, zx_value args) {

@@ -2,18 +2,25 @@
  * registered manager. No other platform service can perform those operations. */
 static zx_value apple_events, notification_subscriptions, preference_state;
 
+static zx_value sheet_manager(void) {
+  zx_value manager = lookup(zxv_string("ActionSheetManager"));
+  require_true(u_is_object(manager), "ActionSheetManager doesn't exist");
+  return manager;
+}
+
 static zx_value action_sheet(zx_value method, zx_value args) {
-  zx_value manager = require_module(zxv_string("ActionSheetManager"));
   if (u_is(method, "dismissActionSheet")) {
-    return zxv_method0(manager, "dismissActionSheet");
+    return zxv_method0(sheet_manager(), "dismissActionSheet");
   }
   zx_value input = u_at(args, 0), options = zxv_object();
   int share = u_is(method, "showShareActionSheetWithOptions");
-  if (!u_is_object(input) || !u_is_function(u_at(args, 1)) ||
-      (share && !u_is_function(u_at(args, 2)))) {
-    zxv_throw(zxv_error(zxv_string("Expected action sheet options and callbacks")));
-    return zxv_undefined();
-  }
+  require_true(u_is_object(input), "Options must be a valid object");
+  require_true(u_is_function(u_at(args, 1)),
+               share ? "Must provide a valid failureCallback"
+                     : "Must provide a valid callback");
+  require_true(!share || u_is_function(u_at(args, 2)),
+               "Must provide a valid successCallback");
+  zx_value manager = sheet_manager();
   zx_value keys = zxv_keys(input);
   for (size_t i = 0; i < u_length(keys); i++) {
     zx_value key = u_at(keys, i), value = zxv_get(input, key);
@@ -119,11 +126,22 @@ static zx_value preference_values(void) {
   return u_get(preference_state, "values");
 }
 
+/* Settings are an iOS service. React Native answers with nothing elsewhere. */
+static int preferences_exist(void) {
+  return u_is_object(lookup(zxv_string("SettingsManager")));
+}
+
 static zx_value preference_get(zx_value key) {
+  if (!preferences_exist()) {
+    return zxv_null();
+  }
   return zxv_get(preference_values(), key);
 }
 
 static zx_value preference_set(zx_value changes) {
+  if (!preferences_exist()) {
+    return zxv_undefined();
+  }
   zx_value values = preference_values();
   zxv_method1(require_module(zxv_string("SettingsManager")), "setValues", changes);
   merge(values, changes);
@@ -131,6 +149,9 @@ static zx_value preference_set(zx_value changes) {
 }
 
 static zx_value preference_watch(zx_value keys, zx_value notify) {
+  if (!preferences_exist()) {
+    return zxv_number(-1);
+  }
   preference_values();
   zx_value watchers = u_get(preference_state, "watchers"),
            id = zxv_number(u_length(watchers));

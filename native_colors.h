@@ -11,6 +11,14 @@ static zx_value color_rgba(zx_value value) {
   if (!zxv_is_string(value) || u_is(value, "currentColor")) {
     return zxv_undefined();
   }
+  /* CSS allows percentages in rgb() and names in capitals. React Native does not. */
+  int hex = zxv_truth(zxv_method1(value, "startsWith", zxv_string("#"))),
+      rgb = zxv_truth(zxv_method1(value, "startsWith", zxv_string("rgb"))),
+      percent = zxv_truth(zxv_method1(value, "includes", zxv_string("%")));
+  if ((rgb && percent) ||
+      (!hex && !zxv_equal(zxv_method0(value, "toLowerCase"), value))) {
+    return zxv_undefined();
+  }
   zx_value answer =
       zxv_call1(zxv_service("react"), zxv_concat(zxv_string("color:"), value));
   if (!zxv_is_string(answer)) {

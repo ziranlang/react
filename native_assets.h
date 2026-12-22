@@ -19,10 +19,27 @@ static zx_value get_asset(zx_value id) {
  * as a URI, so each resource gets a name that leads back to it. */
 static zx_value resources;
 
+/* Describe a registered asset with the scale that suits this screen. */
+static zx_value packager_asset(zx_value asset) {
+  if (u_is_undefined(asset)) {
+    return zxv_null();
+  }
+  zx_value result = zxv_object(), scales = u_get(asset, "scales");
+  merge(result, asset);
+  double picked = 1;
+  for (size_t i = 0; i < u_length(scales); i++) {
+    picked = u_at_number(scales, i);
+    if (picked >= scale()) {
+      break;
+    }
+  }
+  u_number(result, "scale", picked);
+  return result;
+}
+
 static zx_value resolve_asset(zx_value source) {
   if (zxv_is_number(source)) {
-    source = get_asset(source);
-    return u_is_undefined(source) ? zxv_null() : source;
+    return packager_asset(get_asset(source));
   }
   zx_value index =
       u_is_object(source) ? u_get(source, "__ziranResource") : zxv_undefined();

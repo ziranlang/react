@@ -9,7 +9,7 @@ static zx_value log_installed(void) {
 static zx_value log_clear(void) {
   u_number(log_state, "count", 0);
   u_set(log_state, "last", zxv_undefined());
-  if (zxv_truth(log_installed())) {
+  if (zxv_truth(android_host) && zxv_truth(log_installed())) {
     host_sync(zxv_string("logBox"), zxv_list(zxv_null()));
   }
   return zxv_undefined();
@@ -17,7 +17,7 @@ static zx_value log_clear(void) {
 
 static zx_value log_install(void) {
   u_set(log_state, "installed",
-        zxv_boolean(zxv_truth(android_host) &&
+        zxv_boolean(!zxv_truth(android_host) ||
                     zxv_truth(u_get(system_info(), "debuggable"))));
   return zxv_undefined();
 }
@@ -46,7 +46,8 @@ static zx_value log_ignore_all(zx_value value) {
 }
 
 static zx_value log_show(zx_value level, zx_value message) {
-  if (!zxv_truth(log_installed()) || zxv_truth(u_get(log_state, "muted"))) {
+  if (!zxv_truth(android_host) || !zxv_truth(log_installed()) ||
+      zxv_truth(u_get(log_state, "muted"))) {
     return zxv_undefined();
   }
   zx_value text = zxv_to_string(message), patterns = u_get(log_state, "patterns");

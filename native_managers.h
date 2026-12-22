@@ -270,10 +270,9 @@ static zx_value manager_api(void) {
 /* Callable modules are invoked from an embedding ZX host, independently of
  * native module lookup. Instantiate a factory only on its first call. */
 static zx_value register_callable(zx_value name, zx_value factory) {
-  if (!u_is_function(factory)) {
-    zxv_throw(zxv_error(zxv_string("Expected a callable module factory")));
-  }
-  zxv_set(callable_modules, name, zxv_record("factory", factory));
+  zxv_set(callable_modules, name,
+          u_is_function(factory) ? zxv_record("factory", factory)
+                                 : zxv_record("module", factory));
   return zxv_undefined();
 }
 

@@ -1,10 +1,33 @@
 static zx_value bar_stack, bar_defaults;
 
+static zx_value bar_entry(zx_value props) {
+  zx_value entry = zxv_object(), style = u_get(props, "barStyle"),
+           hidden = u_get(props, "hidden"),
+           transition = u_get(props, "showHideTransition"),
+           animated = zxv_boolean(zxv_truth(u_get(props, "animated")));
+  u_set(entry, "barStyle",
+        u_is_undefined(style) || u_is_null(style)
+            ? zxv_null()
+            : zxv_record("value", style, "animated", animated));
+  u_set(entry, "hidden",
+        u_is_undefined(hidden) || u_is_null(hidden)
+            ? zxv_null()
+            : zxv_record("value", hidden, "animated", animated, "transition",
+                         zxv_is_string(transition) ? transition : zxv_string("fade")));
+  return entry;
+}
+
 static void bar_apply(void) {
   zx_value merged = zxv_object();
   merge(merged, bar_defaults);
   for (size_t i = 0; i < u_length(bar_stack); i++) {
-    merge(merged, u_at(bar_stack, i));
+    zx_value entry = u_at(bar_stack, i), names = zxv_keys(entry);
+    for (size_t j = 0; j < u_length(names); j++) {
+      zx_value part = zxv_get(entry, u_at(names, j));
+      if (u_is_object(part)) {
+        zxv_set(merged, u_at(names, j), u_get(part, "value"));
+      }
+    }
   }
   if (!zxv_truth(android_host)) {
     return;
@@ -13,8 +36,7 @@ static void bar_apply(void) {
 }
 
 static zx_value bar_push(zx_value props) {
-  zx_value entry = zxv_object();
-  merge(entry, props);
+  zx_value entry = bar_entry(props);
   u_push(bar_stack, entry);
   bar_apply();
   return entry;
@@ -33,8 +55,7 @@ static zx_value bar_pop(zx_value entry) {
 }
 
 static zx_value bar_replace(zx_value entry, zx_value props) {
-  zx_value next = zxv_object();
-  merge(next, props);
+  zx_value next = bar_entry(props);
   for (size_t i = 0; i < u_length(bar_stack); i++) {
     if (zxv_equal(entry, u_at(bar_stack, i))) {
       zxv_set(bar_stack, zxv_number(i), next);
@@ -124,7 +145,9 @@ static zx_value trace_event(zx_value op, zx_value args) {
   zx_value result = zxv_undefined();
   if (u_is(op, "beginAsyncEvent")) {
     result = trace_serial;
-    trace_serial = zxv_number(u_value_number(trace_serial) + 1);
+    if (trace_active()) {
+      trace_serial = zxv_number(u_value_number(trace_serial) + 1);
+    }
   }
   if (trace_active()) {
     zx_value payload = zxv_array();
@@ -141,10 +164,13 @@ static zx_value trace_event(zx_value op, zx_value args) {
   return result;
 }
 
+static zx_value layout_ignored(void);
+
 static zx_value systrace(void) {
   trace_serial = zxv_number(0);
   zx_value api = zxv_record("isEnabled", zxv_callback(trace_enabled), "trace",
                             zxv_callback(trace_call));
+  u_set(api, "setEnabled", zxv_callback(layout_ignored));
   const char *methods[] = {"beginEvent", "endEvent", "beginAsyncEvent", "endAsyncEvent",
                            "counterEvent"};
   for (size_t i = 0; i < u_count(methods); i++) {

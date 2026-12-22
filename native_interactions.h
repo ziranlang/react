@@ -104,8 +104,8 @@ static zx_value managed_scroll(zx_value props) {
 }
 
 static zx_value ripple_spec(zx_value color, zx_value borderless, zx_value radius) {
-  return zxv_record("type", zxv_string("RippleAndroid"), "color", color, "borderless",
-                    borderless, "rippleRadius", radius);
+  return zxv_record("type", zxv_string("RippleAndroid"), "color", process_color(color),
+                    "borderless", borderless, "rippleRadius", radius);
 }
 
 static zx_value selectable(zx_value borderless, zx_value args) {
@@ -113,7 +113,7 @@ static zx_value selectable(zx_value borderless, zx_value args) {
                     zxv_string(zxv_truth(borderless)
                                    ? "selectableItemBackgroundBorderless"
                                    : "selectableItemBackground"),
-                    "borderless", borderless, "rippleRadius", u_at(args, 0));
+                    "rippleRadius", u_at(args, 0));
 }
 
 static zx_value foreground_available(void) {
@@ -134,10 +134,16 @@ static zx_value ripple_down(zx_value binding, zx_value args) {
     spec = zxv_object();
   }
   if (u_is_object(box)) {
-    zx_value color = process_color(u_get(spec, "color"));
+    zx_value color = u_get(spec, "color"), borderless = u_get(spec, "borderless");
+    if (!zxv_is_number(color)) {
+      color = process_color(color);
+    }
+    if (u_is(u_get(spec, "attribute"), "selectableItemBackgroundBorderless")) {
+      borderless = zxv_boolean(1);
+    }
     host_sync(zxv_string("startRipple"),
               zxv_list(id, box, u_get(point, "pageX"), u_get(point, "pageY"), color,
-                       u_get(spec, "borderless"), u_get(spec, "rippleRadius")));
+                       borderless, u_get(spec, "rippleRadius")));
   }
   return call_responder(props, "onPressIn", u_at(args, 0));
 }
