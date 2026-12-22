@@ -53,8 +53,8 @@ export function probe() {
     useNativeDriver: true
   }).start(({ finished }: { finished: boolean }) => ends.push(finished));
   // A mounted view follows the display clock from its first frame on.
-  expect(props.onFrame(2000).bindings, true, "first frame");
-  paint();
+  // Its value has not moved yet, so there is nothing new to paint.
+  expect(props.onFrame(2000), false, "first frame");
   expect(props.onFrame(52_000).bindings, true, "middle frame");
   // The animated declaration follows the static style and wins.
   const middle = Number(/.*scale\(([\d.]+)\)/.exec(paint())?.[1]);
@@ -64,6 +64,18 @@ export function probe() {
   expect(ends.join(), "true", "finished once");
   expect(paint().includes("scale(1)"), true, "final value");
   expect(props.onFrame(200_016).nextFrame > 1e12, true, "idle after the end");
+
+  // A motion between equal values, such as a held breath, sleeps until its end.
+  Animated.timing(scale, {
+    toValue: 1,
+    duration: 4000,
+    easing: Easing.linear,
+    useNativeDriver: true
+  }).start(({ finished }: { finished: boolean }) => ends.push(finished));
+  const wake = props.onFrame(300_000).nextFrame;
+  expect(wake > 303_900 && wake <= 304_000, true, "held value");
+  props.onFrame(304_001);
+  expect(ends.join(), "true,true", "end of the held value");
 
   AppRegistry.unmountApplicationComponentAtRootTag(92);
   return 43;

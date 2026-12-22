@@ -18,7 +18,7 @@
 - `Image` and `Sound` take imported files as the numbers React Native gives them.
 - `useWindowDimensions` renders again when the window opens or changes size.
 - List refs add `scrollToEnd`, `scrollToItem` and `scrollToLocation`.
-- Animated views redraw only themselves and sleep while nothing moves.
+- Animated views redraw only themselves and sleep while nothing moves, also when an easing function is given.
 - Color scheme, window size, keyboard and app state no longer redraw the app on timers.
 - Accessibility roles, states, values and `aria-*` props reach the platform.
 - Context reaches children that pass through a wrapper component.

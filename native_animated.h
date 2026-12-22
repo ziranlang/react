@@ -75,10 +75,15 @@ static void anim_tell(zx_value node, zx_value value) {
   }
 }
 
+/* Views draw again only for a new value. Listeners hear every step. */
 static void anim_notify(zx_value node) {
-  u_number(node, "revision", u_num(node, "revision") + 1);
+  zx_value value = anim_read(node);
+  if (!zxv_equal(value, u_get(node, "seen"))) {
+    u_set(node, "seen", value);
+    u_number(node, "revision", u_num(node, "revision") + 1);
+  }
   if (u_length(u_get(node, "listeners"))) {
-    anim_tell(node, zxv_record("value", anim_read(node)));
+    anim_tell(node, zxv_record("value", value));
   }
 }
 
@@ -598,8 +603,8 @@ static double anim_step(zx_value node, double time) {
   if (time < origin) {
     return origin;
   }
+  /* No easing moves a value that ends where it starts. */
   int still = u_is(u_get(run, "kind"), "timing") &&
-              !u_is_function(u_get(config, "easing")) &&
               zxv_equal(u_get(run, "from"), u_get(run, "to"));
   return still ? origin + anim_num(config, "duration", 500) : time;
 }
