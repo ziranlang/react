@@ -7,6 +7,7 @@
 - Programs link only the React members they use.
 - Plain React Native views, text and controls have React Native 0.88.1's Android defaults.
 - Animations, gestures, press timing, colors and platform calls follow React Native 0.88.1's rules.
+- Animated `transform` and `opacity` move and fade a view without a new layout.
 - Add the missing React Native 0.88.1 exports and all 31 React DOM 19.3.1 exports.
 - Add `react-dom/server`, `react-dom/static`, both JSX runtimes and the compiler runtime.
 - Add `react-native-sound` as `ziran/react/sound` and AsyncStorage 3's batch calls.

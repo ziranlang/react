@@ -609,6 +609,24 @@ static double anim_step(zx_value node, double time) {
   return still ? origin + anim_num(config, "duration", 500) : time;
 }
 
+/* Moving and fading need no layout. The runtime applies them to the drawn view. */
+static zx_value anim_move(zx_value view) {
+  zx_value moving = u_get(view, "moving"), keys = zxv_keys(moving);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    if (!u_is(u_at(keys, i), "transform") && !u_is(u_at(keys, i), "opacity")) {
+      return zxv_record("bindings", zxv_boolean(1));
+    }
+  }
+  zx_value style = anim_style(moving, zxv_array(), zxv_undefined());
+  native_style(style);
+  zx_value opacity = u_get(style, "opacity");
+  if (!u_is_undefined(opacity) && !zxv_is_number(opacity)) {
+    return zxv_record("bindings", zxv_boolean(1));
+  }
+  u_number(view, "drawn", anim_revision(u_get(view, "deps")));
+  return style;
+}
+
 static zx_value anim_frame(zx_value view, zx_value args) {
   zx_value deps = u_get(view, "deps"), updates = zxv_call0(react_updates);
   double time = u_at_number(args, 0), next = ANIM_IDLE;
@@ -620,7 +638,7 @@ static zx_value anim_frame(zx_value view, zx_value args) {
     return zxv_boolean(1);
   }
   if (anim_revision(deps) != u_num(view, "drawn")) {
-    return zxv_record("bindings", zxv_boolean(1));
+    return anim_move(view);
   }
   return next > time ? zxv_record("nextFrame", zxv_number(next)) : zxv_boolean(0);
 }
