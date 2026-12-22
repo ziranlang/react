@@ -1,10 +1,42 @@
 import React from "../index.c";
-import { Image, Pressable, Switch, Text, TextInput, View } from "../native.c";
+import {
+  AppRegistry,
+  renderApplication,
+  Image,
+  Pressable,
+  Switch,
+  Text,
+  TextInput,
+  View
+} from "../native.c";
 
 function expect(actual: unknown, wanted: unknown, label: string): void {
   if (actual !== wanted) {
     throw new Error(`${label}: expected ${wanted}, received ${actual}`);
   }
+}
+
+function visit(node: any): void {
+  if (typeof node === "function") {
+    visit(node());
+  } else if (Array.isArray(node)) {
+    node.forEach(visit);
+  } else if (node?.children) {
+    visit(node.children);
+  }
+}
+
+// A text field keeps state, so it needs a render around it.
+function textField(props: any): any {
+  let field: any = null;
+  const Holder = () => {
+    field = TextInput(props);
+    return null;
+  };
+  AppRegistry.registerComponent("Field", () => Holder);
+  AppRegistry.runApplication("Field", { rootTag: 1 });
+  visit(renderApplication(1));
+  return field;
 }
 
 export function probe() {
@@ -57,7 +89,7 @@ export function probe() {
   expect(tab.tag, "button", "named pressable");
   expect(Image.resolveAssetSource({ uri: "a.png" })?.uri, "a.png", "asset address");
   for (const multiline of [false, true]) {
-    const field: any = TextInput({
+    const field = textField({
       multiline,
       placeholder: "Search",
       placeholderTextColor: "#778899",
@@ -74,7 +106,7 @@ export function probe() {
     expect(field.props.style.includes("color:#222222;"), true, "typed text color");
   }
   // The native bridge can also receive an already processed numeric color.
-  const numeric: any = TextInput({ placeholderTextColor: 0x112233ff as any });
+  const numeric = textField({ placeholderTextColor: 0x112233ff });
   expect(
     numeric.props.style.includes("--rn-placeholder-color:rgba(17, 34, 51, 1)"),
     true,

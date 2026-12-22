@@ -92,6 +92,8 @@ function Screen() {
 }
 
 function text(node: any): string {
+  // The host calls the root component once its surface has a size.
+  if (typeof node === "function") return text(node());
   if (Array.isArray(node)) return node.map(text).join("");
   if (node && typeof node === "object") return text(node.children);
   return typeof node === "string" ? node : "";
