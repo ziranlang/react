@@ -1783,7 +1783,7 @@ static void zx_module_init(void) {
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
   zxv_export("TouchableNativeFeedback", touch_native());
-  list_scroll_by = scroll_delta;
+  scroll_place = zxv_import("ziran/scroll", "scrollTo");
   list_imperative = zxv_import("./react.c", "react_imperative");
   zx_value scroll_component =
       register_view("RCTScrollView", zxv_callback(scroll_entry));

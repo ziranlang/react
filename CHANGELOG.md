@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+- A `ScrollView` ref has `scrollTo`, `scrollToEnd` and React Native's other scroll methods. Horizontal lists scroll by command too, and an effect can follow contents that just grew.
+- Methods of a typed `ref` work: `useRef<HostInstance>` and `useRef<ScrollViewInstance>` calls no longer lose their view.
 - `Image` takes its size as in React Native: from its style, `width` and `height` props or the source, never from the downloaded file. Without a width it fills the column, and between two insets it stretches.
 - `aspectRatio` works on every view, also with limits and in rows.
-- React Native's public type names for events, lists, styles, text input and accessibility: `LayoutChangeEvent`, `ListRenderItemInfo` and 89 more. `LayoutHandler` is gone.
+- React Native's public type names for events, lists, styles, text input and accessibility: `LayoutChangeEvent`, `ListRenderItemInfo` and 98 more. `LayoutHandler` is gone.
 - A `ref` to a React Native view has React Native's element members: parents, children, sizes, `getBoundingClientRect`, `measureLayout`, `setNativeProps` and more. `Pressable` and touchables set their `ref` too.
 - `measure` gives x and y relative to the parent, as React Native does. An `Image` keeps its size with a border.
 - `Text` splits a word that is too long for its line, as on Android, now that other text keeps such words whole.

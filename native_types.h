@@ -187,6 +187,28 @@
   "export type ActivityIndicatorInstance = HostInstance;\n"                            \
   "export type ModalInstance = HostInstance;\n"                                        \
   "export type ProgressBarAndroidInstance = HostInstance;\n"                           \
+  "export interface ScrollViewImperativeMethods { scrollTo(options?: "                 \
+  "ScrollViewScrollToOptions | number, deprecatedX?: number, "                         \
+  "deprecatedAnimated?: boolean): void; scrollToEnd(options?: "                        \
+  "ScrollViewScrollToOptions): void; flashScrollIndicators(): void; "                  \
+  "getScrollResponder(): ScrollResponderType; getNativeScrollRef(): "                  \
+  "ScrollViewInstance | null; getScrollableNode(): number | undefined; "               \
+  "}\n"                                                                                \
+  "export type ScrollResponderType = ScrollViewImperativeMethods;\n"                   \
+  "export interface ScrollViewInstance extends HostInstance, "                         \
+  "ScrollViewImperativeMethods {}\n"                                                   \
+  "export type FlatListInstance = FlatList;\n"                                         \
+  "export interface SectionListInstance { scrollToLocation(params: "                   \
+  "ScrollToLocationParamsType): void; }\n"                                             \
+  "export type AccessibilityProps = Pick<ViewProps, \"accessible\" | "                 \
+  "\"accessibilityLabel\" | \"accessibilityHint\" | \"accessibilityRole\" | "          \
+  "\"accessibilityState\" | \"accessibilityValue\" | \"accessibilityActions\""         \
+  " | \"accessibilityLiveRegion\" | \"accessibilityViewIsModal\" | "                   \
+  "\"accessibilityElementsHidden\">;\n"                                                \
+  "export type TransformsStyle = Pick<ViewStyle, \"transform\" | "                     \
+  "\"transformOrigin\">;\n"                                                            \
+  "export interface NativeColorValue { dynamic: DynamicColorIOSTuple; }\n"             \
+  "export type OpaqueColorValue = NativeColorValue;\n"                                 \
   "export type SwitchInstance = HostInstance;\n"                                       \
   "export type TextInputInstance = HostInstance;\n"                                    \
   "export type TouchableOpacityProps = TouchableProps;\n"                              \

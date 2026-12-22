@@ -12,6 +12,11 @@ import {
   useWindowDimensions
 } from "../native.c";
 import type {
+  AccessibilityProps,
+  FlatListInstance,
+  ScrollViewInstance,
+  SectionListInstance,
+  TransformsStyle,
   GestureResponderEvent,
   LayoutChangeEvent,
   LayoutRectangle,
@@ -119,4 +124,19 @@ export function breathe(motion: Motion, onError: (id: string) => void) {
   AsyncStorage.getItem("key").then((saved) => onError(saved ?? ""));
   AsyncStorage.getAllKeys().then((keys) => keys.map((key) => key.length));
   return sized;
+}
+
+const views = {
+  scroll: { current: null as ScrollViewInstance | null },
+  list: { current: null as FlatListInstance | null },
+  sections: { current: null as SectionListInstance | null }
+};
+
+export function commands(shared: AccessibilityProps, turned: TransformsStyle) {
+  views.scroll.current?.scrollTo({ y: 10, animated: false });
+  views.scroll.current?.scrollTo(10, 0, false);
+  views.scroll.current?.getScrollResponder().scrollToEnd();
+  views.list.current?.scrollToIndex({ index: 3 });
+  views.sections.current?.scrollToLocation({ sectionIndex: 0, itemIndex: 1 });
+  return [shared.accessibilityLabel, turned.transform];
 }

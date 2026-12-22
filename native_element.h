@@ -1,8 +1,8 @@
 /* The element side of a view reference: React Native gives every mounted host view
  * the read-only DOM interface of ReactNativeElement. All views share one prototype.
  * Parents and children come from the last committed view, positions from the host. */
-static zx_value element_prototype, document_prototype, text_prototype, mounted_ids,
-    layout_requests;
+static zx_value element_prototype, scroll_prototype, document_prototype, text_prototype,
+    mounted_ids, layout_requests;
 
 /* A node of the committed view that React Native would call a host view. */
 static int element_node(zx_value node) {
@@ -499,9 +499,24 @@ static void define_getter(zx_value prototype, zx_value key, zx_value get) {
   define_getter(                                                                       \
       (prototype), zxv_string(name),                                                   \
       zxv_bind_receiver(fn, zxv_string(name), zxv_string(name), zxv_number(0)))
-#define element_method(prototype, name, fn, length)                                    \
-  u_set((prototype), name,                                                             \
-        zxv_bind_receiver(fn, zxv_undefined(), zxv_string(name), zxv_number(length)))
+/* A typed call through an interface has no `this`, so reading a method ties it to
+ * its element. */
+#define element_method(prototype, name, fn)                                            \
+  define_getter((prototype), zxv_string(name),                                         \
+                zxv_bind_receiver(element_bound, zxv_bind(fn, zxv_undefined()),        \
+                                  zxv_string(name), zxv_number(0)))
+
+static zx_value call_element(zx_value binding, zx_value args) {
+  zx_value list = zxv_list(u_get(binding, "element"));
+  for (size_t i = 0; i < u_length(args); i++) {
+    u_push(list, u_at(args, i));
+  }
+  return zxv_call(u_get(binding, "method"), list);
+}
+
+static zx_value element_bound(zx_value method, zx_value args) {
+  return zxv_bind(call_element, zxv_record("method", method, "element", u_at(args, 0)));
+}
 
 static void install_elements(void) {
   static const char *const relations[] = {"parentNode",
@@ -538,11 +553,11 @@ static void install_elements(void) {
   for (size_t i = 0; i < u_count(sizes); i++) {
     element_getter(element_prototype, sizes[i], element_size);
   }
-  element_method(element_prototype, "getBoundingClientRect", element_rect, 0);
-  element_method(element_prototype, "compareDocumentPosition", compare_position, 1);
-  element_method(element_prototype, "contains", element_contains, 1);
-  element_method(element_prototype, "getRootNode", element_root, 0);
-  element_method(element_prototype, "hasChildNodes", element_has_children, 0);
+  element_method(element_prototype, "getBoundingClientRect", element_rect);
+  element_method(element_prototype, "compareDocumentPosition", compare_position);
+  element_method(element_prototype, "contains", element_contains);
+  element_method(element_prototype, "getRootNode", element_root);
+  element_method(element_prototype, "hasChildNodes", element_has_children);
   u_set(element_prototype, "id", zxv_string(""));
   u_set(text_prototype, "nodeName", zxv_string("#text"));
   u_number(text_prototype, "nodeType", 3);

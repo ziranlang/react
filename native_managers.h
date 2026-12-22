@@ -127,14 +127,58 @@ static zx_value ref_native_props(zx_value unused, zx_value args) {
   return zxv_call1(apply, next);
 }
 
+/* The platform moves at once: `animated` changes when, not where. */
+static zx_value scroll_ref_to(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value id = u_get(u_at(args, 0), "_id"), place = u_at(args, 1);
+  int options = u_is_object(place);
+  double x = options ? u_num(place, "x") : u_at_number(args, 2),
+         y = options ? u_num(place, "y") : u_at_number(args, 1);
+  scroll_view_to(id, 1, x);
+  scroll_view_to(id, 0, y);
+  return zxv_undefined();
+}
+
+static zx_value scroll_ref_end(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value handle = u_at(args, 0);
+  scroll_view_to(u_get(handle, "_id"), zxv_truth(u_get(handle, "_horizontal")),
+                 2147483647);
+  return zxv_undefined();
+}
+
+/* Ziran's scroll bars stay visible while there is something to scroll. */
+static zx_value scroll_ref_flash(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
+  return zxv_undefined();
+}
+
+static zx_value scroll_ref_self(zx_value unused, zx_value args) {
+  (void)unused;
+  return u_at(args, 0);
+}
+
+static zx_value scroll_ref_tag(zx_value unused, zx_value args) {
+  (void)unused;
+  return u_get(u_at(args, 0), "_nativeTag");
+}
+
 static void install_handles(void) {
   install_elements();
-  element_method(element_prototype, "measure", ref_measure, 1);
-  element_method(element_prototype, "measureInWindow", ref_window, 1);
-  element_method(element_prototype, "measureLayout", ref_relative, 3);
-  element_method(element_prototype, "focus", ref_focus, 0);
-  element_method(element_prototype, "blur", ref_blur, 0);
-  element_method(element_prototype, "setNativeProps", ref_native_props, 1);
+  element_method(element_prototype, "measure", ref_measure);
+  element_method(element_prototype, "measureInWindow", ref_window);
+  element_method(element_prototype, "measureLayout", ref_relative);
+  element_method(element_prototype, "focus", ref_focus);
+  element_method(element_prototype, "blur", ref_blur);
+  element_method(element_prototype, "setNativeProps", ref_native_props);
+  scroll_prototype = with_prototype(zxv_object(), element_prototype);
+  element_method(scroll_prototype, "scrollTo", scroll_ref_to);
+  element_method(scroll_prototype, "scrollToEnd", scroll_ref_end);
+  element_method(scroll_prototype, "flashScrollIndicators", scroll_ref_flash);
+  element_method(scroll_prototype, "getScrollResponder", scroll_ref_self);
+  element_method(scroll_prototype, "getNativeScrollRef", scroll_ref_self);
+  element_method(scroll_prototype, "getScrollableNode", scroll_ref_tag);
 }
 
 static void assign_handle(zx_value ref, zx_value value) {
@@ -188,14 +232,18 @@ static zx_value animated_input(zx_value binding, zx_value args) {
 static zx_value render_handle(zx_value entry, zx_value args) {
   zx_value component = u_get(entry, "render"), props = u_at(args, 0),
            ref = u_get(props, "ref"), slot = zxv_call1(gesture_ref, zxv_null()),
-           handle = u_get(slot, "current");
+           handle = u_get(slot, "current"),
+           kind = u_get(u_get(entry, "config"), "uiViewClassName");
+  int scrolls = u_is(kind, "RCTScrollView");
   if (u_is_null(handle)) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
     handle = with_prototype(
-        zxv_record("_nativeTag", last_handle, "events", zxv_object(), "_name",
-                   u_get(u_get(entry, "config"), "uiViewClassName")),
-        element_prototype);
+        zxv_record("_nativeTag", last_handle, "events", zxv_object(), "_name", kind),
+        scrolls ? scroll_prototype : element_prototype);
     u_set(slot, "current", handle);
+  }
+  if (scrolls) {
+    u_set(handle, "_horizontal", u_read(props, "horizontal"));
   }
   zx_value input = zxv_object();
   merge(input, props);

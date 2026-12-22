@@ -1,5 +1,12 @@
-static zx_value list_ref_hook, list_imperative, list_scroll_by;
+static zx_value list_ref_hook, list_imperative, scroll_place;
 static unsigned list_id;
+
+/* Moves the contents of the scroll view ID along one axis. */
+static void scroll_view_to(zx_value id, int sideways, double offset) {
+  zx_value place = zxv_number(round(fmin(fmax(offset, 0), 2147483647)));
+  zxv_call3(scroll_place, id, sideways ? place : zxv_null(),
+            sideways ? zxv_null() : place);
+}
 
 static zx_value list_move(zx_value state, zx_value args) {
   zx_value options = u_at(args, 0), props = u_get(state, "props"),
@@ -26,17 +33,7 @@ static zx_value list_move(zx_value state, zx_value args) {
              u_num(options, "viewPosition") * (viewport - u_num(layout, "length")) -
              u_num(options, "viewOffset");
   }
-  if (zxv_truth(u_get(state, "horizontal"))) {
-    zxv_throw(zxv_error(zxv_string("Horizontal scroll commands are unavailable")));
-    return zxv_undefined();
-  }
-  if (offset < 0) {
-    offset = 0;
-  }
-  double delta = round(offset - u_num(state, "offset"));
-  if (delta != 0) {
-    zxv_call2(list_scroll_by, zxv_number(delta), u_get(state, "id"));
-  }
+  scroll_view_to(u_get(state, "id"), zxv_truth(u_get(state, "horizontal")), offset);
   return zxv_undefined();
 }
 

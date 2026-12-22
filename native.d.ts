@@ -548,6 +548,110 @@ export type RootTag = number;
 export type ActivityIndicatorInstance = HostInstance;
 export type ModalInstance = HostInstance;
 export type ProgressBarAndroidInstance = HostInstance;
+export interface ScrollViewImperativeMethods {
+  scrollTo: (
+    arg0?: ScrollViewScrollToOptions | number,
+    arg1?: number,
+    arg2?: boolean
+  ) => void;
+  scrollToEnd: (arg0?: ScrollViewScrollToOptions) => void;
+  flashScrollIndicators: () => void;
+  getScrollResponder: () => ScrollResponderType;
+  getNativeScrollRef: () => ScrollViewInstance | null;
+  getScrollableNode: () => number | undefined;
+}
+
+export interface ScrollViewInstance {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
+  parentNode: any;
+  parentElement: HostInstance | null;
+  ownerDocument: any;
+  nextSibling: any;
+  previousSibling: any;
+  nextElementSibling: HostInstance | null;
+  previousElementSibling: HostInstance | null;
+  childNodes: any[];
+  children: HostInstance[];
+  childElementCount: number;
+  firstChild: any;
+  lastChild: any;
+  firstElementChild: HostInstance | null;
+  lastElementChild: HostInstance | null;
+  id: string;
+  nodeName: string;
+  tagName: string;
+  nodeType: number;
+  nodeValue: string | null;
+  textContent: string;
+  isConnected: boolean;
+  offsetWidth: number;
+  offsetHeight: number;
+  offsetLeft: number;
+  offsetTop: number;
+  offsetParent: HostInstance | null;
+  clientLeft: number;
+  clientTop: number;
+  clientWidth: number;
+  clientHeight: number;
+  scrollLeft: number;
+  scrollTop: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  getBoundingClientRect: () => DOMRectReadOnly;
+  compareDocumentPosition: (arg0: any) => number;
+  contains: (arg0: any) => boolean;
+  getRootNode: () => any;
+  hasChildNodes: () => boolean;
+  scrollTo: (
+    arg0?: ScrollViewScrollToOptions | number,
+    arg1?: number,
+    arg2?: boolean
+  ) => void;
+  scrollToEnd: (arg0?: ScrollViewScrollToOptions) => void;
+  flashScrollIndicators: () => void;
+  getScrollResponder: () => ScrollResponderType;
+  getNativeScrollRef: () => ScrollViewInstance | null;
+  getScrollableNode: () => number | undefined;
+}
+
+export type ScrollResponderType = ScrollViewImperativeMethods;
+
+export type FlatListInstance = FlatList;
+
+export interface SectionListInstance {
+  scrollToLocation: (arg0: ScrollToLocationParamsType) => void;
+}
+
+export type AccessibilityProps = Pick<
+  ViewProps,
+  | "accessible"
+  | "accessibilityLabel"
+  | "accessibilityHint"
+  | "accessibilityRole"
+  | "accessibilityState"
+  | "accessibilityValue"
+  | "accessibilityActions"
+  | "accessibilityLiveRegion"
+  | "accessibilityViewIsModal"
+  | "accessibilityElementsHidden"
+>;
+
+export type TransformsStyle = Pick<ViewStyle, "transform" | "transformOrigin">;
+
+export interface NativeColorValue {
+  dynamic: DynamicColorIOSTuple;
+}
+
+export type OpaqueColorValue = NativeColorValue;
 export type SwitchInstance = HostInstance;
 export type TextInputInstance = HostInstance;
 export type TouchableOpacityProps = TouchableProps;
