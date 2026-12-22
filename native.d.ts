@@ -148,558 +148,17 @@ export interface NativeTouchEvent {
   timestamp: number;
 }
 
+export type LayoutChangeEvent = NativeSyntheticEvent<{
+  readonly layout: LayoutRectangle;
+  readonly target?: number;
+}>;
+
 export interface LayoutRectangle {
   readonly x: number;
   readonly y: number;
   readonly width: number;
   readonly height: number;
 }
-
-export type LayoutChangeEvent = NativeSyntheticEvent<{
-  readonly layout: LayoutRectangle;
-  readonly target?: number;
-}>;
-export interface TargetedEvent {
-  readonly target: number;
-}
-
-export type BlurEvent = NativeSyntheticEvent<TargetedEvent>;
-export type FocusEvent = NativeSyntheticEvent<TargetedEvent>;
-export interface KeyEvent {
-  readonly key: string;
-  readonly code: string;
-  readonly altKey: boolean;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly shiftKey: boolean;
-  readonly repeat?: boolean;
-  readonly isComposing?: boolean;
-}
-
-export type KeyDownEvent = NativeSyntheticEvent<KeyEvent>;
-export type KeyUpEvent = NativeSyntheticEvent<KeyEvent>;
-export type MouseEvent = NativeSyntheticEvent<{
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly timestamp: number;
-}>;
-export interface NativeUIEvent {
-  readonly detail: number;
-}
-
-export interface NativeMouseEvent {
-  readonly detail: number;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly x: number;
-  readonly y: number;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-  readonly metaKey: boolean;
-  readonly button: number;
-  readonly buttons: number;
-  readonly relatedTarget: null | number | HostInstance;
-  readonly offsetX: number;
-  readonly offsetY: number;
-}
-
-export interface NativePointerEvent {
-  readonly detail: number;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly x: number;
-  readonly y: number;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-  readonly metaKey: boolean;
-  readonly button: number;
-  readonly buttons: number;
-  readonly relatedTarget: null | number | HostInstance;
-  readonly offsetX: number;
-  readonly offsetY: number;
-  readonly pointerId: number;
-  readonly width: number;
-  readonly height: number;
-  readonly pressure: number;
-  readonly tangentialPressure: number;
-  readonly tiltX: number;
-  readonly tiltY: number;
-  readonly twist: number;
-  readonly pointerType: string;
-  readonly isPrimary: boolean;
-}
-
-export type PointerEvent = NativeSyntheticEvent<NativePointerEvent>;
-export type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
-export type SwitchChangeEvent = NativeSyntheticEvent<{
-  readonly target: number;
-  readonly value: boolean;
-}>;
-export type DrawerSlideEvent = NativeSyntheticEvent<{ readonly offset: number }>;
-export type ImageErrorEvent = NativeSyntheticEvent<{ readonly error: string }>;
-export type ImageLoadEvent = NativeSyntheticEvent<{
-  readonly source: { height: number; width: number; uri: string };
-}>;
-export type ImageProgressEventIOS = NativeSyntheticEvent<{
-  readonly loaded: number;
-  readonly total: number;
-}>;
-export type TextLayoutEvent = NativeSyntheticEvent<{
-  readonly lines: {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
-    readonly ascender: number;
-    readonly capHeight: number;
-    readonly descender: number;
-    readonly text: string;
-    readonly xHeight: number;
-  }[];
-}>;
-export type TextInputBlurEvent = BlurEvent;
-export type TextInputFocusEvent = FocusEvent;
-export type TextInputChangeEvent = NativeSyntheticEvent<{
-  readonly eventCount: number;
-  readonly target: number;
-  readonly text: string;
-  readonly selection?: { start: number; end: number };
-}>;
-export type TextInputContentSizeChangeEvent = NativeSyntheticEvent<{
-  readonly target: number;
-  readonly contentSize: { readonly width: number; readonly height: number };
-}>;
-export type TextInputEndEditingEvent = NativeSyntheticEvent<{
-  readonly target: number;
-  readonly eventCount: number;
-  readonly text: string;
-}>;
-export type TextInputSubmitEditingEvent = NativeSyntheticEvent<{
-  readonly target: number;
-  readonly eventCount: number;
-  readonly text: string;
-}>;
-export type TextInputKeyPressEvent = NativeSyntheticEvent<{
-  readonly key: string;
-  readonly target?: number;
-  readonly eventCount: number;
-}>;
-export type TextInputSelectionChangeEvent = NativeSyntheticEvent<{
-  readonly target: number;
-  readonly selection: { start: number; end: number };
-}>;
-export type AccessibilityActionEvent = NativeSyntheticEvent<{
-  readonly actionName: string;
-}>;
-export interface AccessibilityActionInfo {
-  readonly name: string;
-  readonly label?: string;
-}
-
-export type AccessibilityRole = string;
-export interface AccessibilityState {
-  disabled?: boolean;
-  selected?: boolean;
-  checked?: boolean | "mixed";
-  busy?: boolean;
-  expanded?: boolean;
-}
-
-export interface AccessibilityValue {
-  readonly min?: number;
-  readonly max?: number;
-  readonly now?: number;
-  readonly text?: string;
-}
-
-export type AlertType = "default" | "plain-text" | "secure-text" | "login-password";
-export type AlertButtonStyle = "default" | "cancel" | "destructive";
-export type AppStateEvent = "change" | "memoryWarning" | "blur" | "focus";
-export type AssetDestPathResolver = "android" | "generic";
-export type AutoCapitalize = "none" | "sentences" | "words" | "characters";
-export type BackPressEventName = "backPress" | "hardwareBackPress";
-export type SubmitBehavior = "submit" | "blurAndSubmit" | "newline";
-export type InputModeOptions =
-  "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
-export type KeyboardTypeOptions =
-  | "default"
-  | "email-address"
-  | "numeric"
-  | "phone-pad"
-  | "number-pad"
-  | "decimal-pad"
-  | "url"
-  | "ascii-capable"
-  | "numbers-and-punctuation"
-  | "name-phone-pad"
-  | "twitter"
-  | "web-search"
-  | "ascii-capable-number-pad"
-  | "visible-password";
-export type EnterKeyHintTypeOptions =
-  "done" | "go" | "next" | "search" | "send" | "previous" | "enter";
-export type ReturnKeyTypeOptions =
-  | "done"
-  | "go"
-  | "next"
-  | "search"
-  | "send"
-  | "default"
-  | "emergency-call"
-  | "google"
-  | "join"
-  | "route"
-  | "yahoo"
-  | "none"
-  | "previous";
-export type KeyboardEventEasing =
-  "easeIn" | "easeInEaseOut" | "easeOut" | "linear" | "keyboard";
-export type KeyboardEventName =
-  | "keyboardWillShow"
-  | "keyboardDidShow"
-  | "keyboardWillHide"
-  | "keyboardDidHide"
-  | "keyboardWillChangeFrame"
-  | "keyboardDidChangeFrame";
-export type PlatformOSType = "ios" | "android" | "macos" | "windows" | "web" | "native";
-export type StatusBarAnimation = "none" | "fade" | "slide";
-export type ImageResizeMode =
-  "center" | "contain" | "cover" | "repeat" | "stretch" | "none";
-export type ImageSource =
-  ImageRequireSource | ImageURISource | readonly ImageURISource[];
-export interface ImageSize {
-  width: number;
-  height: number;
-}
-
-export interface ImageResolvedAssetSource {
-  readonly height: number;
-  readonly width: number;
-  readonly scale: number;
-  readonly uri: string;
-}
-
-export interface PressableAndroidRippleConfig {
-  color?: ColorValue;
-  borderless?: boolean;
-  radius?: number;
-  foreground?: boolean;
-  alpha?: number;
-}
-
-export type DimensionValue = number | string | "auto" | null;
-export type CursorValue = "auto" | "pointer";
-export type ProcessedColorValue = number;
-export interface EdgeInsetsValue {
-  top: number;
-  left: number;
-  right: number;
-  bottom: number;
-}
-
-export interface EdgeInsetsProp {
-  top?: number;
-  left?: number;
-  right?: number;
-  bottom?: number;
-}
-
-export interface PointValue {
-  x: number;
-  y: number;
-}
-
-export interface BoxShadowValue {
-  offsetX: number | string;
-  offsetY: number | string;
-  color?: ColorValue;
-  blurRadius?: number | string;
-  spreadDistance?: number | string;
-  inset?: boolean;
-}
-
-export interface DropShadowValue {
-  offsetX: number | string;
-  offsetY: number | string;
-  standardDeviation?: number | string;
-  color?: ColorValue;
-}
-
-export type FilterFunction =
-  | { brightness: number | string }
-  | { blur: number | string }
-  | { contrast: number | string }
-  | { grayscale: number | string }
-  | { hueRotate: number | string }
-  | { invert: number | string }
-  | { opacity: number | string }
-  | { saturate: number | string }
-  | { sepia: number | string }
-  | { dropShadow: DropShadowValue | string };
-export interface DisplayMetrics {
-  width: number;
-  height: number;
-  scale: number;
-  fontScale: number;
-}
-
-export interface DisplayMetricsAndroid {
-  width: number;
-  height: number;
-  scale: number;
-  fontScale: number;
-  densityDpi: number;
-}
-
-export interface DimensionsPayload {
-  window?: DisplayMetrics;
-  screen?: DisplayMetrics;
-  windowPhysicalPixels?: DisplayMetricsAndroid;
-  screenPhysicalPixels?: DisplayMetricsAndroid;
-}
-
-export interface ShareAction {
-  action: "sharedAction" | "dismissedAction";
-  activityType?: string | null;
-}
-
-export interface ShareOptions {
-  dialogTitle?: string;
-  excludedActivityTypes?: string[];
-  tintColor?: ColorValue;
-  subject?: string;
-  anchor?: number;
-}
-
-export type ShareContent =
-  | { title?: string; url: string; message?: string }
-  | { title?: string; url?: string; message: string };
-export interface Separators {
-  highlight: () => void;
-  unhighlight: () => void;
-  updateProps: (arg0: "leading" | "trailing", arg1: any) => void;
-}
-
-export type ListRenderItemInfo<ItemT = any> = {
-  item: ItemT;
-  index: number;
-  separators: Separators;
-};
-export type ListRenderItem<ItemT = any> = (arg0: ListRenderItemInfo<ItemT>) => any;
-export interface ListViewToken {
-  item: any;
-  key: string;
-  index?: number;
-  isViewable: boolean;
-  section?: any;
-}
-
-export type SectionBase<ItemT = any> = {
-  data: readonly ItemT[];
-  key?: string;
-  renderItem?: (arg0: any) => any;
-  ItemSeparatorComponent?: any;
-  keyExtractor?: (arg0: ItemT, arg1: number) => string;
-};
-export type SectionListRenderItemInfo<ItemT = any, SectionT = any> = {
-  item: ItemT;
-  index: number;
-  separators: Separators;
-  section: SectionBase<ItemT> & SectionT;
-};
-export type SectionListRenderItem<ItemT = any, SectionT = any> = (
-  arg0: SectionListRenderItemInfo<ItemT, SectionT>
-) => any;
-export type SectionListData<ItemT = any, SectionT = any> = SectionBase<ItemT> &
-  SectionT;
-export interface ScrollToLocationParamsType {
-  animated?: boolean;
-  itemIndex: number;
-  sectionIndex: number;
-  viewOffset?: number;
-  viewPosition?: number;
-}
-
-export interface ScrollViewScrollToOptions {
-  x?: number;
-  y?: number;
-  animated?: boolean;
-}
-
-export type MeasureLayoutOnSuccessCallback = (
-  arg0: number,
-  arg1: number,
-  arg2: number,
-  arg3: number
-) => void;
-export type RootTag = number;
-export type ActivityIndicatorInstance = HostInstance;
-export type ModalInstance = HostInstance;
-export type ProgressBarAndroidInstance = HostInstance;
-export type SwitchInstance = HostInstance;
-export type TextInputInstance = HostInstance;
-export type TouchableOpacityProps = TouchableProps;
-export type TouchableHighlightProps = TouchableProps;
-export type TouchableWithoutFeedbackProps = PressableProps;
-export type TextContentType =
-  | "none"
-  | "URL"
-  | "addressCity"
-  | "addressCityAndState"
-  | "addressState"
-  | "countryName"
-  | "creditCardNumber"
-  | "creditCardExpiration"
-  | "creditCardExpirationMonth"
-  | "creditCardExpirationYear"
-  | "creditCardSecurityCode"
-  | "creditCardType"
-  | "creditCardName"
-  | "creditCardGivenName"
-  | "creditCardMiddleName"
-  | "creditCardFamilyName"
-  | "emailAddress"
-  | "familyName"
-  | "fullStreetAddress"
-  | "givenName"
-  | "jobTitle"
-  | "location"
-  | "middleName"
-  | "name"
-  | "namePrefix"
-  | "nameSuffix"
-  | "nickname"
-  | "organizationName"
-  | "postalCode"
-  | "streetAddressLine1"
-  | "streetAddressLine2"
-  | "sublocality"
-  | "telephoneNumber"
-  | "username"
-  | "password"
-  | "newPassword"
-  | "oneTimeCode"
-  | "birthdate"
-  | "birthdateDay"
-  | "birthdateMonth"
-  | "birthdateYear"
-  | "cellularEID"
-  | "cellularIMEI"
-  | "dateTime"
-  | "flightNumber"
-  | "shipmentTrackingNumber";
-export type Role =
-  | "alert"
-  | "alertdialog"
-  | "application"
-  | "article"
-  | "banner"
-  | "button"
-  | "cell"
-  | "checkbox"
-  | "columnheader"
-  | "combobox"
-  | "complementary"
-  | "contentinfo"
-  | "definition"
-  | "dialog"
-  | "directory"
-  | "document"
-  | "feed"
-  | "figure"
-  | "form"
-  | "grid"
-  | "group"
-  | "heading"
-  | "img"
-  | "link"
-  | "list"
-  | "listitem"
-  | "log"
-  | "main"
-  | "marquee"
-  | "math"
-  | "menu"
-  | "menubar"
-  | "menuitem"
-  | "meter"
-  | "navigation"
-  | "none"
-  | "note"
-  | "option"
-  | "presentation"
-  | "progressbar"
-  | "radio"
-  | "radiogroup"
-  | "region"
-  | "row"
-  | "rowgroup"
-  | "rowheader"
-  | "scrollbar"
-  | "searchbox"
-  | "separator"
-  | "slider"
-  | "spinbutton"
-  | "status"
-  | "summary"
-  | "switch"
-  | "tab"
-  | "table"
-  | "tablist"
-  | "tabpanel"
-  | "term"
-  | "timer"
-  | "toolbar"
-  | "tooltip"
-  | "tree"
-  | "treegrid"
-  | "treeitem";
-export type FontVariant =
-  | "small-caps"
-  | "oldstyle-nums"
-  | "lining-nums"
-  | "tabular-nums"
-  | "common-ligatures"
-  | "no-common-ligatures"
-  | "discretionary-ligatures"
-  | "no-discretionary-ligatures"
-  | "historical-ligatures"
-  | "no-historical-ligatures"
-  | "contextual"
-  | "no-contextual"
-  | "proportional-nums"
-  | "stylistic-one"
-  | "stylistic-two"
-  | "stylistic-three"
-  | "stylistic-four"
-  | "stylistic-five"
-  | "stylistic-six"
-  | "stylistic-seven"
-  | "stylistic-eight"
-  | "stylistic-nine"
-  | "stylistic-ten"
-  | "stylistic-eleven"
-  | "stylistic-twelve"
-  | "stylistic-thirteen"
-  | "stylistic-fourteen"
-  | "stylistic-fifteen"
-  | "stylistic-sixteen"
-  | "stylistic-seventeen"
-  | "stylistic-eighteen"
-  | "stylistic-nineteen"
-  | "stylistic-twenty";
 
 export type Insets =
   number | { top?: number; left?: number; bottom?: number; right?: number };
@@ -872,6 +331,7 @@ export type StyleProp<T> =
   | undefined
   | false
   | "";
+export type NativeSyntheticEvent<T = any> = { nativeEvent: T };
 
 export interface ActivityIndicatorProps {
   onStartShouldSetResponderCapture?: (arg0: GestureResponderEvent) => boolean;
@@ -3083,41 +2543,58 @@ export type SectionListProps<T = any> = ListBase<T> & {
   SectionSeparatorComponent?: any;
   stickySectionHeadersEnabled?: boolean;
 };
-export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";
 
-export interface StatusBarProps {
-  hidden?: boolean;
-  barStyle?: StatusBarStyle | null;
-  animated?: boolean;
-  showHideTransition?: "fade" | "slide" | "none" | null;
+export interface TargetedEvent {
+  readonly target: number;
 }
 
-export interface BlobData {
-  blobId: string;
-  offset: number;
-  size: number;
-  type?: string;
+export type BlurEvent = NativeSyntheticEvent<TargetedEvent>;
+export type FocusEvent = NativeSyntheticEvent<TargetedEvent>;
+
+export interface KeyEvent {
+  readonly key: string;
+  readonly code: string;
+  readonly altKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly shiftKey: boolean;
+  readonly repeat?: boolean;
+  readonly isComposing?: boolean;
 }
 
-export interface NetworkPart {
-  headers: readonly (readonly string[])[];
-  string?: string;
-  uri?: string;
-  blob?: BlobData;
-  base64?: string;
+export type KeyDownEvent = NativeSyntheticEvent<KeyEvent>;
+export type KeyUpEvent = NativeSyntheticEvent<KeyEvent>;
+export type MouseEvent = NativeSyntheticEvent<{
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly timestamp: number;
+}>;
+
+export interface NativeUIEvent {
+  readonly detail: number;
 }
 
-export interface NativeMethods {
-  focus: () => void;
-  blur: () => void;
-  measure: (arg0: MeasureOnSuccessCallback) => void;
-  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
-  measureLayout: (
-    arg0: HostInstance,
-    arg1: MeasureInWindowOnSuccessCallback,
-    arg2?: () => void
-  ) => void;
-  setNativeProps: (arg0: Record<string, unknown>) => void;
+export interface NativeMouseEvent {
+  readonly detail: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly x: number;
+  readonly y: number;
+  readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+  readonly button: number;
+  readonly buttons: number;
+  readonly relatedTarget: null | number | HostInstance;
+  readonly offsetX: number;
+  readonly offsetY: number;
 }
 
 export interface HostInstance {
@@ -3181,6 +2658,548 @@ export interface DOMRectReadOnly {
   left: number;
   bottom: number;
   right: number;
+}
+
+export interface NativePointerEvent {
+  readonly detail: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly x: number;
+  readonly y: number;
+  readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+  readonly button: number;
+  readonly buttons: number;
+  readonly relatedTarget: null | number | HostInstance;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly pointerId: number;
+  readonly width: number;
+  readonly height: number;
+  readonly pressure: number;
+  readonly tangentialPressure: number;
+  readonly tiltX: number;
+  readonly tiltY: number;
+  readonly twist: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
+}
+
+export type PointerEvent = NativeSyntheticEvent<NativePointerEvent>;
+export type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
+export type SwitchChangeEvent = NativeSyntheticEvent<{
+  readonly target: number;
+  readonly value: boolean;
+}>;
+export type DrawerSlideEvent = NativeSyntheticEvent<{ readonly offset: number }>;
+export type ImageErrorEvent = NativeSyntheticEvent<{ readonly error: string }>;
+export type ImageLoadEvent = NativeSyntheticEvent<{
+  readonly source: { height: number; width: number; uri: string };
+}>;
+export type ImageProgressEventIOS = NativeSyntheticEvent<{
+  readonly loaded: number;
+  readonly total: number;
+}>;
+export type TextLayoutEvent = NativeSyntheticEvent<{
+  readonly lines: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly ascender: number;
+    readonly capHeight: number;
+    readonly descender: number;
+    readonly text: string;
+    readonly xHeight: number;
+  }[];
+}>;
+export type TextInputBlurEvent = BlurEvent;
+export type TextInputFocusEvent = FocusEvent;
+export type TextInputChangeEvent = NativeSyntheticEvent<{
+  readonly eventCount: number;
+  readonly target: number;
+  readonly text: string;
+  readonly selection?: { start: number; end: number };
+}>;
+export type TextInputContentSizeChangeEvent = NativeSyntheticEvent<{
+  readonly target: number;
+  readonly contentSize: { readonly width: number; readonly height: number };
+}>;
+export type TextInputEndEditingEvent = NativeSyntheticEvent<{
+  readonly target: number;
+  readonly eventCount: number;
+  readonly text: string;
+}>;
+export type TextInputSubmitEditingEvent = NativeSyntheticEvent<{
+  readonly target: number;
+  readonly eventCount: number;
+  readonly text: string;
+}>;
+export type TextInputKeyPressEvent = NativeSyntheticEvent<{
+  readonly key: string;
+  readonly target?: number;
+  readonly eventCount: number;
+}>;
+export type TextInputSelectionChangeEvent = NativeSyntheticEvent<{
+  readonly target: number;
+  readonly selection: { start: number; end: number };
+}>;
+export type AccessibilityActionEvent = NativeSyntheticEvent<{
+  readonly actionName: string;
+}>;
+
+export interface AccessibilityActionInfo {
+  readonly name: string;
+  readonly label?: string;
+}
+
+export type AccessibilityRole = string;
+
+export interface AccessibilityState {
+  disabled?: boolean;
+  selected?: boolean;
+  checked?: boolean | "mixed";
+  busy?: boolean;
+  expanded?: boolean;
+}
+
+export interface AccessibilityValue {
+  readonly min?: number;
+  readonly max?: number;
+  readonly now?: number;
+  readonly text?: string;
+}
+
+export type AlertType = "default" | "plain-text" | "secure-text" | "login-password";
+export type AlertButtonStyle = "default" | "cancel" | "destructive";
+export type AppStateEvent = "change" | "memoryWarning" | "blur" | "focus";
+export type AssetDestPathResolver = "android" | "generic";
+export type AutoCapitalize = "none" | "sentences" | "words" | "characters";
+export type BackPressEventName = "backPress" | "hardwareBackPress";
+export type SubmitBehavior = "submit" | "blurAndSubmit" | "newline";
+export type InputModeOptions =
+  "none" | "text" | "decimal" | "numeric" | "tel" | "search" | "email" | "url";
+export type KeyboardTypeOptions =
+  | "default"
+  | "email-address"
+  | "numeric"
+  | "phone-pad"
+  | "number-pad"
+  | "decimal-pad"
+  | "url"
+  | "ascii-capable"
+  | "numbers-and-punctuation"
+  | "name-phone-pad"
+  | "twitter"
+  | "web-search"
+  | "ascii-capable-number-pad"
+  | "visible-password";
+export type EnterKeyHintTypeOptions =
+  "done" | "go" | "next" | "search" | "send" | "previous" | "enter";
+export type ReturnKeyTypeOptions =
+  | "done"
+  | "go"
+  | "next"
+  | "search"
+  | "send"
+  | "default"
+  | "emergency-call"
+  | "google"
+  | "join"
+  | "route"
+  | "yahoo"
+  | "none"
+  | "previous";
+export type KeyboardEventEasing =
+  "easeIn" | "easeInEaseOut" | "easeOut" | "linear" | "keyboard";
+export type KeyboardEventName =
+  | "keyboardWillShow"
+  | "keyboardDidShow"
+  | "keyboardWillHide"
+  | "keyboardDidHide"
+  | "keyboardWillChangeFrame"
+  | "keyboardDidChangeFrame";
+export type PlatformOSType = "ios" | "android" | "macos" | "windows" | "web" | "native";
+export type StatusBarAnimation = "none" | "fade" | "slide";
+export type ImageResizeMode =
+  "center" | "contain" | "cover" | "repeat" | "stretch" | "none";
+export type ImageSource =
+  ImageRequireSource | ImageURISource | readonly ImageURISource[];
+
+export interface ImageSize {
+  width: number;
+  height: number;
+}
+
+export interface ImageResolvedAssetSource {
+  readonly height: number;
+  readonly width: number;
+  readonly scale: number;
+  readonly uri: string;
+}
+
+export interface PressableAndroidRippleConfig {
+  color?: ColorValue;
+  borderless?: boolean;
+  radius?: number;
+  foreground?: boolean;
+  alpha?: number;
+}
+
+export type DimensionValue = number | string | "auto" | null;
+export type CursorValue = "auto" | "pointer";
+export type ProcessedColorValue = number;
+
+export interface EdgeInsetsValue {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+}
+
+export interface EdgeInsetsProp {
+  top?: number;
+  left?: number;
+  right?: number;
+  bottom?: number;
+}
+
+export interface PointValue {
+  x: number;
+  y: number;
+}
+
+export interface BoxShadowValue {
+  offsetX: number | string;
+  offsetY: number | string;
+  color?: ColorValue;
+  blurRadius?: number | string;
+  spreadDistance?: number | string;
+  inset?: boolean;
+}
+
+export interface DropShadowValue {
+  offsetX: number | string;
+  offsetY: number | string;
+  standardDeviation?: number | string;
+  color?: ColorValue;
+}
+
+export type FilterFunction =
+  | { brightness: number | string }
+  | { blur: number | string }
+  | { contrast: number | string }
+  | { grayscale: number | string }
+  | { hueRotate: number | string }
+  | { invert: number | string }
+  | { opacity: number | string }
+  | { saturate: number | string }
+  | { sepia: number | string }
+  | { dropShadow: DropShadowValue | string };
+
+export interface DisplayMetrics {
+  width: number;
+  height: number;
+  scale: number;
+  fontScale: number;
+}
+
+export interface DisplayMetricsAndroid {
+  width: number;
+  height: number;
+  scale: number;
+  fontScale: number;
+  densityDpi: number;
+}
+
+export interface DimensionsPayload {
+  window?: DisplayMetrics;
+  screen?: DisplayMetrics;
+  windowPhysicalPixels?: DisplayMetricsAndroid;
+  screenPhysicalPixels?: DisplayMetricsAndroid;
+}
+
+export interface ShareAction {
+  action: "sharedAction" | "dismissedAction";
+  activityType?: string | null;
+}
+
+export interface ShareOptions {
+  dialogTitle?: string;
+  excludedActivityTypes?: string[];
+  tintColor?: ColorValue;
+  subject?: string;
+  anchor?: number;
+}
+
+export type ShareContent =
+  | { title?: string; url: string; message?: string }
+  | { title?: string; url?: string; message: string };
+
+export interface Separators {
+  highlight: () => void;
+  unhighlight: () => void;
+  updateProps: (arg0: "leading" | "trailing", arg1: any) => void;
+}
+
+export type ListRenderItemInfo<ItemT = any> = {
+  item: ItemT;
+  index: number;
+  separators: Separators;
+};
+export type ListRenderItem<ItemT = any> = (arg0: ListRenderItemInfo<ItemT>) => any;
+
+export interface ListViewToken {
+  item: any;
+  key: string;
+  index?: number;
+  isViewable: boolean;
+  section?: any;
+}
+
+export type SectionBase<ItemT = any> = {
+  data: readonly ItemT[];
+  key?: string;
+  renderItem?: (arg0: any) => any;
+  ItemSeparatorComponent?: any;
+  keyExtractor?: (arg0: ItemT, arg1: number) => string;
+};
+export type SectionListRenderItemInfo<ItemT = any, SectionT = any> = {
+  item: ItemT;
+  index: number;
+  separators: Separators;
+  section: SectionBase<ItemT> & SectionT;
+};
+export type SectionListRenderItem<ItemT = any, SectionT = any> = (
+  arg0: SectionListRenderItemInfo<ItemT, SectionT>
+) => any;
+export type SectionListData<ItemT = any, SectionT = any> = SectionBase<ItemT> &
+  SectionT;
+
+export interface ScrollToLocationParamsType {
+  animated?: boolean;
+  itemIndex: number;
+  sectionIndex: number;
+  viewOffset?: number;
+  viewPosition?: number;
+}
+
+export interface ScrollViewScrollToOptions {
+  x?: number;
+  y?: number;
+  animated?: boolean;
+}
+
+export type MeasureLayoutOnSuccessCallback = (
+  arg0: number,
+  arg1: number,
+  arg2: number,
+  arg3: number
+) => void;
+export type RootTag = number;
+export type ActivityIndicatorInstance = HostInstance;
+export type ModalInstance = HostInstance;
+export type ProgressBarAndroidInstance = HostInstance;
+export type SwitchInstance = HostInstance;
+export type TextInputInstance = HostInstance;
+export type TouchableOpacityProps = TouchableProps;
+export type TouchableHighlightProps = TouchableProps;
+export type TouchableWithoutFeedbackProps = PressableProps;
+export type PressableStyle =
+  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
+
+export interface StyleRecord {
+  [field: string]: any;
+}
+
+export type TextContentType =
+  | "none"
+  | "URL"
+  | "addressCity"
+  | "addressCityAndState"
+  | "addressState"
+  | "countryName"
+  | "creditCardNumber"
+  | "creditCardExpiration"
+  | "creditCardExpirationMonth"
+  | "creditCardExpirationYear"
+  | "creditCardSecurityCode"
+  | "creditCardType"
+  | "creditCardName"
+  | "creditCardGivenName"
+  | "creditCardMiddleName"
+  | "creditCardFamilyName"
+  | "emailAddress"
+  | "familyName"
+  | "fullStreetAddress"
+  | "givenName"
+  | "jobTitle"
+  | "location"
+  | "middleName"
+  | "name"
+  | "namePrefix"
+  | "nameSuffix"
+  | "nickname"
+  | "organizationName"
+  | "postalCode"
+  | "streetAddressLine1"
+  | "streetAddressLine2"
+  | "sublocality"
+  | "telephoneNumber"
+  | "username"
+  | "password"
+  | "newPassword"
+  | "oneTimeCode"
+  | "birthdate"
+  | "birthdateDay"
+  | "birthdateMonth"
+  | "birthdateYear"
+  | "cellularEID"
+  | "cellularIMEI"
+  | "dateTime"
+  | "flightNumber"
+  | "shipmentTrackingNumber";
+export type Role =
+  | "alert"
+  | "alertdialog"
+  | "application"
+  | "article"
+  | "banner"
+  | "button"
+  | "cell"
+  | "checkbox"
+  | "columnheader"
+  | "combobox"
+  | "complementary"
+  | "contentinfo"
+  | "definition"
+  | "dialog"
+  | "directory"
+  | "document"
+  | "feed"
+  | "figure"
+  | "form"
+  | "grid"
+  | "group"
+  | "heading"
+  | "img"
+  | "link"
+  | "list"
+  | "listitem"
+  | "log"
+  | "main"
+  | "marquee"
+  | "math"
+  | "menu"
+  | "menubar"
+  | "menuitem"
+  | "meter"
+  | "navigation"
+  | "none"
+  | "note"
+  | "option"
+  | "presentation"
+  | "progressbar"
+  | "radio"
+  | "radiogroup"
+  | "region"
+  | "row"
+  | "rowgroup"
+  | "rowheader"
+  | "scrollbar"
+  | "searchbox"
+  | "separator"
+  | "slider"
+  | "spinbutton"
+  | "status"
+  | "summary"
+  | "switch"
+  | "tab"
+  | "table"
+  | "tablist"
+  | "tabpanel"
+  | "term"
+  | "timer"
+  | "toolbar"
+  | "tooltip"
+  | "tree"
+  | "treegrid"
+  | "treeitem";
+export type FontVariant =
+  | "small-caps"
+  | "oldstyle-nums"
+  | "lining-nums"
+  | "tabular-nums"
+  | "common-ligatures"
+  | "no-common-ligatures"
+  | "discretionary-ligatures"
+  | "no-discretionary-ligatures"
+  | "historical-ligatures"
+  | "no-historical-ligatures"
+  | "contextual"
+  | "no-contextual"
+  | "proportional-nums"
+  | "stylistic-one"
+  | "stylistic-two"
+  | "stylistic-three"
+  | "stylistic-four"
+  | "stylistic-five"
+  | "stylistic-six"
+  | "stylistic-seven"
+  | "stylistic-eight"
+  | "stylistic-nine"
+  | "stylistic-ten"
+  | "stylistic-eleven"
+  | "stylistic-twelve"
+  | "stylistic-thirteen"
+  | "stylistic-fourteen"
+  | "stylistic-fifteen"
+  | "stylistic-sixteen"
+  | "stylistic-seventeen"
+  | "stylistic-eighteen"
+  | "stylistic-nineteen"
+  | "stylistic-twenty";
+export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";
+
+export interface StatusBarProps {
+  hidden?: boolean;
+  barStyle?: StatusBarStyle | null;
+  animated?: boolean;
+  showHideTransition?: "fade" | "slide" | "none" | null;
+}
+
+export interface BlobData {
+  blobId: string;
+  offset: number;
+  size: number;
+  type?: string;
+}
+
+export interface NetworkPart {
+  headers: readonly (readonly string[])[];
+  string?: string;
+  uri?: string;
+  blob?: BlobData;
+  base64?: string;
+}
+
+export interface NativeMethods {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
 }
 
 export type ViewInstance = HostInstance;
@@ -3330,13 +3349,6 @@ export interface PressProps {
   unstable_pressDelay?: number | null;
 }
 
-export type PressableStyle =
-  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
-
-export interface StyleRecord {
-  [field: string]: any;
-}
-
 export interface RippleBackground {
   type: "RippleAndroid" | "ThemeAttrAndroid";
   borderless?: boolean;
@@ -3430,8 +3442,6 @@ export interface TouchableNativeFeedbackProps {
   background?: RippleBackground;
   useForeground?: boolean;
 }
-
-export type NativeSyntheticEvent<T = any> = { nativeEvent: T };
 
 export interface ImageProps {
   onStartShouldSetResponderCapture?: (arg0: GestureResponderEvent) => boolean;
