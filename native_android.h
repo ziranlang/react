@@ -26,13 +26,6 @@ static zx_value state_read(zx_value success, zx_value failure) {
 
 static zx_value forward_android_event(zx_value event, zx_value args) {
   zx_value value = u_at(args, 0);
-  if (u_is(event, "appStateDidChange")) {
-    value = zxv_record("app_state", value);
-  }
-  if (u_is(event, "focus") || u_is(event, "blur")) {
-    value = zxv_boolean(u_is(event, "focus"));
-    event = zxv_string("appStateFocusChange");
-  }
   return zxv_method2(android_events, "emit", event, value);
 }
 
@@ -41,13 +34,8 @@ static zx_value subscribe_android(zx_value owner, zx_value args) {
            entry = zxv_array();
   if (!u_length(subscriptions)) {
     if (u_is(u_get(owner, "name"), "AppState")) {
-      u_push(entry, lifecycle_add(zxv_string("change"),
-                                  zxv_bind(forward_android_event,
-                                           zxv_string("appStateDidChange"))));
-      u_push(entry, lifecycle_add(zxv_string("focus"), zxv_bind(forward_android_event,
-                                                                zxv_string("focus"))));
-      u_push(entry, lifecycle_add(zxv_string("blur"),
-                                  zxv_bind(forward_android_event, zxv_string("blur"))));
+      /* AppState already sends its events to this emitter. */
+      lifecycle_hold();
     } else if (u_is(u_get(owner, "name"), "Appearance")) {
       u_push(entry,
              observe_system(zxv_string("getColorScheme"),
@@ -66,8 +54,11 @@ static zx_value unsubscribe_android(zx_value owner, zx_value args) {
   while (n-- > 0 && u_length(subscriptions)) {
     zxv_method0(subscriptions, "pop");
   }
-  if (!u_length(subscriptions)) {
-    zx_value active = u_get(owner, "active");
+  zx_value active = u_get(owner, "active");
+  if (!u_length(subscriptions) && zxv_is_array(active)) {
+    if (u_is(u_get(owner, "name"), "AppState")) {
+      lifecycle_release();
+    }
     for (size_t i = 0; i < u_length(active); i++) {
       zxv_method0(u_at(active, i), "remove");
     }

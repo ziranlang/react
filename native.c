@@ -1027,6 +1027,7 @@ static void zx_module_init(void) {
   zxv_export("Platform", platform_api);
   zxv_export("LogBox", log_box());
   apple_events = events;
+  system_events = events;
   zxv_export("Settings", preference_api());
   zxv_export("ActionSheetIOS", sheet_api());
   zxv_export("PushNotificationIOS", notification_api());
