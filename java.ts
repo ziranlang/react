@@ -5,8 +5,8 @@ function callback(value: any): any {
   if (typeof value !== "object" || value === null) {
     return value;
   }
-  const names = Object.keys(value);
-  const only = names.length === 1 ? value[names[0]] : undefined;
+  const values = Object.values(value);
+  const only = values.length === 1 ? values[0] : undefined;
   return typeof only === "function" ? only : value;
 }
 
@@ -17,7 +17,8 @@ function props(...pairs: any[]): any {
   }
   const result: any = {};
   for (let i = 0; i < pairs.length; i += 2) {
-    result[pairs[i]] = callback(pairs[i + 1]);
+    const name: string = pairs[i];
+    result[name] = callback(pairs[i + 1]);
   }
   return result;
 }
