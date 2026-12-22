@@ -100,6 +100,10 @@ static zx_value attributes(zx_value props, int box) {
   if (!u_is_undefined(id)) {
     u_set(out, "id", id);
   }
+  zx_value key = u_get(props, "key");
+  if (!u_is_undefined(key) && !u_is_null(key)) {
+    u_set(out, "key", key);
+  }
   /* className is a ZX extension. The app's stylesheet then decides the look, and
    * the element brings nothing but the column of a view. */
   zx_value names = u_get(props, "className"), column = zxv_undefined();
@@ -658,8 +662,9 @@ static void zx_module_init(void) {
   zxv_export("UTFSequence", utf_sequences());
   zxv_export("VirtualViewMode", zxv_record("Visible", zxv_number(0), "Prerender",
                                            zxv_number(1), "Hidden", zxv_number(2)));
-  zxv_export("SectionList", zxv_callback(section_list));
-  zxv_export("VirtualizedSectionList", zxv_callback(virtual_sections));
+  zxv_export("SectionList", zxv_call1(wrap_component, zxv_callback(section_list)));
+  zxv_export("VirtualizedSectionList",
+             zxv_call1(wrap_component, zxv_callback(virtual_sections)));
   zxv_export("AppRegistry", app_registry());
   zxv_export("renderApplication", zxv_callback(app_view));
   gesture_ref = zxv_import("./react.c", "react_ref");
@@ -725,8 +730,9 @@ static void zx_module_init(void) {
   anim_hosts =
       zxv_list(view_component, text_component, image_component, scroll_component);
   zxv_export("Animated", motion_api());
-  zxv_export("FlatList", zxv_callback(flat_list));
-  zxv_export("VirtualizedList", zxv_callback(virtualized_list));
+  zxv_export("FlatList", zxv_call1(wrap_component, zxv_callback(flat_list)));
+  zxv_export("VirtualizedList",
+             zxv_call1(wrap_component, zxv_callback(virtualized_list)));
   zxv_export("ImageBackground", zxv_callback(image_background));
   zxv_export("Easing", easing());
   zx_value events = device_events();

@@ -30,6 +30,45 @@ static zx_value instance(zx_value render) {
   return frame;
 }
 
+/* Where the view renderer stands inside the active component: a path of child
+ * positions. Empty children and host elements count, so a sibling that comes or
+ * goes does not move the state of the others. Positions stay plain integers from
+ * `first` up to `depth`, after the text in `base`, and become text only when a
+ * component mounts. */
+#define PLACE_DEPTH 1024
+static int place_path[PLACE_DEPTH];
+static int place_first, place_depth;
+static zx_value place_base;
+
+static zx_value place_text(int end) {
+  zx_value text = place_base;
+  for (int i = place_first; i < end; i++) {
+    text = u_number_suffix(text, place_path[i], ".");
+  }
+  return text;
+}
+
+static void enter_place(zx_value base) {
+  place_base = base;
+  place_first = place_depth;
+}
+
+static int no_key(zx_value key) {
+  return u_is_undefined(key) || u_is_null(key);
+}
+
+/* A key replaces the position within its sibling group. Its length keeps any text
+ * in it from reading as part of a longer path. */
+static zx_value named_place(zx_value key) {
+  if (no_key(key)) {
+    return place_text(place_depth);
+  }
+  key = zxv_to_string(key);
+  int end = place_depth > place_first ? place_depth - 1 : place_depth;
+  zx_value mark = zxv_concat(place_text(end), zxv_string("$"));
+  return zxv_concat(u_number_suffix(mark, zxv_length(key), ":"), key);
+}
+
 static zx_value mount_child(zx_value type, zx_value render, zx_value key);
 static zx_value draw(zx_value frame, zx_value props, int root);
 static int valid_element(zx_value node);
@@ -40,20 +79,23 @@ static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key
 
 static zx_value element_key(zx_value node) {
   zx_value key = u_get(node, "key");
-  return u_is_undefined(key) || u_is_null(key) ? u_get(u_get(node, "props"), "key")
-                                               : key;
+  return no_key(key) ? u_get(u_get(node, "props"), "key") : key;
 }
 
 /* Children of a keyed group belong to its own frame, so a new key remounts them. */
 static zx_value snapshot_group(zx_value node) {
-  zx_value parent = active;
+  zx_value parent = active, base = place_base;
+  int first = place_first;
   zx_value frame =
       mount_child(zxv_string("#fragment"), zxv_undefined(), element_key(node));
+  enter_place(zxv_string(""));
   u_set(frame, "next", zxv_object());
   u_number(frame, "ordinal", 0);
   active = frame;
   zx_value view = snapshot_children(u_get(node, "children"));
   active = parent;
+  place_base = base;
+  place_first = first;
   finish_children(frame);
   return view;
 }
@@ -72,6 +114,29 @@ static zx_value snapshot_component(zx_value node) {
 #include "styles.h"
 #include "view_props.h"
 
+static zx_value snapshot_list(zx_value children) {
+  zx_value result = zxv_array(), outer = place_base;
+  int outer_first = place_first, outer_depth = place_depth, slot = place_depth;
+  if (slot == PLACE_DEPTH) {
+    /* A full path moves into the text, and its last slot serves this group. */
+    place_base = place_text(slot);
+    place_first = --slot;
+  }
+  zx_value base = place_base;
+  int first = place_first;
+  place_depth = slot + 1;
+  for (size_t i = 0; i < u_length(children); i++) {
+    place_path[slot] = (int)i;
+    u_push(result, snapshot_children(u_at(children, i)));
+    place_base = base;
+    place_first = first;
+  }
+  place_base = outer;
+  place_first = outer_first;
+  place_depth = outer_depth;
+  return result;
+}
+
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
@@ -85,11 +150,7 @@ static zx_value snapshot_children(zx_value child) {
     }
   }
   if (zxv_is_array(child)) {
-    zx_value result = zxv_array();
-    for (size_t i = 0; i < u_length(child); i++) {
-      u_push(result, snapshot_children(u_at(child, i)));
-    }
-    return result;
+    return snapshot_list(child);
   }
   if (u_is_object(child) && zxv_is_array(u_get(child, "children"))) {
     if (u_is_object(u_get(child, "component"))) {
@@ -103,6 +164,12 @@ static zx_value snapshot_children(zx_value child) {
     if (u_is_function(tag) && valid_element(child)) {
       return snapshot_component(child);
     }
+    zx_value own = element_key(child), base = place_base;
+    int first = place_first;
+    if (!no_key(own) || !u_is(tag, "div")) {
+      zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
+      enter_place(zxv_concat(named_place(own), name));
+    }
     zx_value result = zxv_object(), keys = zxv_keys(child);
     for (size_t i = 0; i < u_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
@@ -111,6 +178,8 @@ static zx_value snapshot_children(zx_value child) {
               : u_is(key, "props")  ? view_props(u_get(child, "tag"), value)
                                     : value);
     }
+    place_base = base;
+    place_first = first;
     return result;
   }
   return child;
@@ -118,7 +187,10 @@ static zx_value snapshot_children(zx_value child) {
 
 static zx_value draw(zx_value frame, zx_value props, int root) {
   zx_value parent = root ? zxv_undefined() : active;
+  zx_value base = place_base;
+  int first = place_first, depth = place_depth;
   active = frame;
+  enter_place(zxv_string(""));
   u_set(frame, "dirty", zxv_boolean(0));
   u_number(frame, "cursor", 0);
   u_number(frame, "ordinal", 0);
@@ -151,6 +223,9 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
   }
   u_set(frame, "memoView", zxv_undefined());
   active = parent;
+  place_base = base;
+  place_first = first;
+  place_depth = depth;
   if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
   }
@@ -272,9 +347,13 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   u_number(active, "ordinal", ordinal + 1);
   key = u_eval(key);
   /* Distinct prefixes keep an explicit key such as "0" separate from slot 0. */
-  zx_value identity = u_is_undefined(key) || u_is_null(key)
-                          ? u_number_suffix(zxv_string("slot:"), ordinal, "")
-                          : zxv_concat(zxv_string("key:"), zxv_to_string(key));
+  zx_value dom = u_get(active, "dom"), identity;
+  if (!u_is_object(dom)) {
+    identity = named_place(key);
+  } else {
+    identity = no_key(key) ? u_number_suffix(zxv_string("slot:"), ordinal, "")
+                           : zxv_concat(zxv_string("key:"), zxv_to_string(key));
+  }
   if (!u_is_undefined(zxv_get(next, identity))) {
     zxv_throw(zxv_string("Duplicate component key"));
   }
@@ -285,7 +364,6 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
     u_set(frame, "parent", active);
   }
   zxv_set(next, identity, frame);
-  zx_value dom = u_get(active, "dom");
   if (u_is_object(dom)) {
     u_set(frame, "dom", dom);
     u_set(frame, "slot", identity);

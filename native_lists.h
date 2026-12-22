@@ -42,10 +42,46 @@ static zx_value list_move(zx_value state, zx_value args) {
   return zxv_undefined();
 }
 
+static zx_value list_end(zx_value state, zx_value args) {
+  (void)args;
+  double end = u_num(state, "size") - u_num(state, "viewport");
+  return list_move(state, zxv_list(zxv_record("offset", zxv_number(end))));
+}
+
+static zx_value list_to_item(zx_value state, zx_value args) {
+  zx_value options = zxv_object(), getter = u_get(state, "getter"),
+           items = u_get(state, "items"), item = u_get(u_at(args, 0), "item");
+  merge(options, u_at(args, 0));
+  for (size_t i = 0; i < u_num(state, "count"); i++) {
+    zx_value found = u_is_function(getter) ? zxv_call2(getter, items, zxv_number(i))
+                                           : u_at(items, i);
+    if (zxv_equal(found, item)) {
+      u_number(options, "index", i);
+      return list_move(state, zxv_list(options));
+    }
+  }
+  return zxv_undefined();
+}
+
+/* A section occupies its header, its items and its footer. */
+static zx_value list_to_location(zx_value state, zx_value args) {
+  zx_value options = zxv_object();
+  merge(options, u_at(args, 0));
+  double section = u_num(options, "sectionIndex");
+  u_number(options, "index",
+           u_num(options, "itemIndex") + u_at_number(u_get(state, "offsets"), section));
+  return list_move(state, zxv_list(options));
+}
+
 static zx_value list_handle(zx_value state, zx_value args) {
   (void)args;
   zx_value move = zxv_bind(list_move, state);
-  return zxv_record("scrollToIndex", move, "scrollToOffset", move);
+  if (zxv_is_array(u_get(state, "offsets"))) {
+    return zxv_record("scrollToLocation", zxv_bind(list_to_location, state));
+  }
+  return zxv_record("scrollToIndex", move, "scrollToOffset", move, "scrollToEnd",
+                    zxv_bind(list_end, state), "scrollToItem",
+                    zxv_bind(list_to_item, state));
 }
 
 static zx_value list_bind(zx_value binding, zx_value props, zx_value items,
@@ -65,6 +101,7 @@ static zx_value list_bind(zx_value binding, zx_value props, zx_value items,
   u_set(state, "props", props);
   u_set(state, "items", items);
   u_set(state, "getter", getter);
+  u_set(state, "offsets", u_get(props, "sectionOffsets"));
   u_number(state, "count", count);
   u_set(state, "row", u_get(binding, "row"));
   u_set(state, "horizontal", u_get(binding, "horizontal"));
@@ -110,6 +147,7 @@ static void list_visible(zx_value binding, zx_value target) {
   if (row > 0 && size < count * row) {
     size = count * row;
   }
+  u_number(state, "size", size);
   double distance = size - viewport - offset;
   zx_value threshold = u_get(props, "onEndReachedThreshold");
   if (distance >

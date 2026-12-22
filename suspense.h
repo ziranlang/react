@@ -20,6 +20,8 @@ static zx_value suspense_try(zx_value binding, zx_value args) {
 static zx_value suspense(zx_value context, zx_value args) {
   (void)context;
   zx_value boundary = active, props = u_at(args, 0), slot = hook("suspense");
+  zx_value base = place_base;
+  int first = place_first, depth = place_depth;
   if (u_is_undefined(u_get(slot, "content"))) {
     u_set(slot, "content",
           react_component(zxv_bind(suspense_content, zxv_undefined())));
@@ -27,6 +29,9 @@ static zx_value suspense(zx_value context, zx_value args) {
   u_set(slot, "props", props);
   zx_value result = zxv_protect(zxv_bind(suspense_try, slot));
   active = boundary;
+  place_base = base;
+  place_first = first;
+  place_depth = depth;
   u_set(slot, "props", zxv_undefined());
   u_set(boundary, "boundary", zxv_string("complete"));
   if (zxv_truth(u_at(result, 0))) {
@@ -49,6 +54,8 @@ static zx_value suspense(zx_value context, zx_value args) {
   if (u_is_object(u_get(boundary, "dom"))) {
     u_set(boundary, "order", zxv_array());
   }
+  /* The fallback never takes over the state of the content it stands in for. */
+  enter_place(zxv_string("fallback"));
   return u_get(props, "fallback");
 }
 

@@ -10,6 +10,8 @@
 - Optional arguments can be left out, as in `new Sound(file)` and `Easing.back()`.
 - `Pressable` takes `style` and `children` functions; Return and Space press it.
 - `Switch` draws the Android switch and stays controlled by its owner.
+- Lists can come and go without a hook error, and state stays with its component when siblings change.
+- List refs add `scrollToEnd`, `scrollToItem` and `scrollToLocation`.
 - Animated views redraw only themselves and sleep while nothing moves.
 - Color scheme, window size, keyboard and app state no longer redraw the app on timers.
 - Accessibility roles, states, values and `aria-*` props reach the platform.

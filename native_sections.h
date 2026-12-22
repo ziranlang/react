@@ -89,6 +89,7 @@ static zx_value sections_view(zx_value props, int opaque) {
   merge(list, props);
   u_set(list, "keyExtractor", zxv_undefined());
   u_set(list, "renderItem", zxv_bind(section_render, props));
+  u_set(list, "sectionOffsets", offsets);
   return render_list(list, sections, zxv_bind(section_item, state), total);
 }
 
