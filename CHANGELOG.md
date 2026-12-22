@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `FlatList` has columns: `numColumns` and `columnWrapperStyle`, with React Native's rows, keys, viewable items and errors.
+- Lists draw `ListHeaderComponent`, `ItemSeparatorComponent`, `ListItemComponent` and the header and footer styles, and start at `initialScrollIndex` when they have `getItemLayout`.
 - `TextInput` calls `onFocus`, `onBlur`, `onEndEditing`, `onSubmitEditing` and `onKeyPress`, in Android's order and once per change. Return follows `submitBehavior` and `blurOnSubmit`.
 - A `TextInput` with only a `defaultValue` keeps what was typed when it is drawn again.
 - A `ScrollView` ref has `scrollTo`, `scrollToEnd` and React Native's other scroll methods. Horizontal lists scroll by command too, and an effect can follow contents that just grew.

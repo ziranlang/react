@@ -59,11 +59,6 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
     horizontal,
     initialNumToRender: 4,
     getItemLayout: layout,
-    getItem: (_data: unknown, index: number) => {
-      reads++;
-      return { id: index };
-    },
-    getItemCount: () => count,
     keyExtractor: (item: any) => String(item.id),
     renderItem: ({ item }: any) => {
       drawn.push(item.id);
@@ -79,9 +74,20 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
     onEndReached: () => ends++,
     onEndReachedThreshold: 0
   };
+  // React Native's FlatList refuses these two.
+  const accessors = {
+    getItem: (_data: unknown, index: number) => {
+      reads++;
+      return { id: index };
+    },
+    getItemCount: () => count
+  };
   AppRegistry.registerComponent(
     String(tag),
-    () => () => createElement(opaque ? VirtualizedList : FlatList, props)
+    () => () =>
+      opaque
+        ? createElement(VirtualizedList, { ...props, ...accessors })
+        : createElement(FlatList, props)
   );
   AppRegistry.runApplication(String(tag), { rootTag: tag });
   let tree: any = (renderApplication(tag) as any).children[0]();

@@ -90,6 +90,7 @@ static zx_value sections_view(zx_value props, int opaque) {
   u_set(list, "keyExtractor", zxv_undefined());
   u_set(list, "renderItem", zxv_bind(section_render, props));
   u_set(list, "sectionOffsets", offsets);
+  u_set(list, "ItemSeparatorComponent", zxv_undefined());
   return render_list(list, sections, zxv_bind(section_item, state), total);
 }
 

@@ -1217,6 +1217,7 @@ export type ViewToken<T = any> = {
 export type FlatListProps<T = any> = ListProps<T> & {
   data: readonly T[] | null | undefined;
   getItemLayout?: (arg0: any, arg1: number) => ItemLayout;
+  ListItemComponent?: any;
   numColumns?: number;
   columnWrapperStyle?: StyleProp<ViewStyle>;
 };

@@ -605,7 +605,18 @@ static void list_align(zx_value binding, zx_value node) {
 /* The host reports the scrollport's first layout and later resizes, so the
  * initial window grows from initialNumToRender to cover the viewport. */
 static zx_value list_layout(zx_value binding, zx_value args) {
+  zx_value state = u_get(binding, "state"),
+           index = u_get(u_get(state, "props"), "initialScrollIndex");
   list_align(binding, u_get(u_at(args, 0), "currentTarget"));
+  if (zxv_truth(u_get(state, "layout")) && u_value_number(index) > 0 &&
+      !zxv_truth(u_get(state, "placed")) && u_num(state, "count") > 0) {
+    u_set(state, "placed", zxv_boolean(1));
+    if (u_value_number(index) < u_num(state, "count")) {
+      list_move(state, zxv_list(zxv_record("index", index)));
+    } else {
+      list_end(state, zxv_undefined());
+    }
+  }
   return zxv_undefined();
 }
 
@@ -619,10 +630,20 @@ static zx_value list_scrolled(zx_value binding, zx_value args) {
   return scroll_reported(forward, node);
 }
 
+/* React Native accepts either a component type or an element for list chrome. */
+static zx_value chrome(zx_value component, zx_value props) {
+  if (!zxv_truth(component)) {
+    return zxv_null();
+  }
+  int element = u_is_object(component) && !u_is_undefined(u_get(component, "tag"));
+  return element ? component : u_element(component, props, zxv_array());
+}
+
 /* Known layouts keep one cell per index so the spacer sums stay exact.
  * Without virtualization a null row leaves no cell, as before. */
 static void list_row(zx_value rows, zx_value render, zx_value extractor, zx_value items,
-                     zx_value getter, size_t index, double row_size, int horizontal) {
+                     zx_value getter, size_t index, double row_size, int horizontal,
+                     zx_value separator) {
   zx_value position = zxv_number(index);
   zx_value item =
       u_is_function(getter) ? zxv_call2(getter, items, position) : u_at(items, index);
@@ -642,7 +663,10 @@ static void list_row(zx_value rows, zx_value render, zx_value extractor, zx_valu
     }
     wrapper = spacer_view(horizontal, row_size);
   } else {
-    wrapper = view(zxv_record("children", rendered));
+    zx_value between = chrome(
+        separator, zxv_record("highlighted", zxv_boolean(0), "leadingItem", item));
+    wrapper = view(zxv_record(
+        "children", u_is_null(between) ? rendered : zxv_list(rendered, between)));
   }
   zx_value key = zxv_to_string(u_is_undefined(id) ? position : id);
   u_set(wrapper, "key", key);
@@ -650,13 +674,18 @@ static void list_row(zx_value rows, zx_value render, zx_value extractor, zx_valu
   u_push(rows, wrapper);
 }
 
-/* React Native accepts either a component type or an element for list chrome. */
-static void list_component(zx_value rows, zx_value component) {
-  if (u_is_function(component)) {
-    u_push(rows, u_element(component, zxv_object(), zxv_array()));
-  } else if (u_is_object(component)) {
-    u_push(rows, component);
+static void list_component(zx_value rows, zx_value component, const char *key,
+                           zx_value style) {
+  zx_value element = chrome(component, zxv_object());
+  if (!u_is_null(element)) {
+    element = view(zxv_record("style", style, "children", element));
+    u_set(element, "key", zxv_string(key));
+    u_push(rows, element);
   }
+}
+
+static zx_value item_component(zx_value component, zx_value args) {
+  return u_element(component, u_at(args, 0), zxv_array());
 }
 
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
@@ -664,11 +693,19 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   int laid_out = u_is_function(u_get(props, "getItemLayout")) && count > 0;
   int horizontal = zxv_truth(u_read(props, "horizontal"));
   zx_value render = u_get(props, "renderItem"),
-           extractor = u_get(props, "keyExtractor");
+           extractor = u_get(props, "keyExtractor"),
+           separator = u_get(props, "ItemSeparatorComponent");
+  if (zxv_truth(u_get(props, "ListItemComponent"))) {
+    render = zxv_bind(item_component, u_get(props, "ListItemComponent"));
+  }
+  double from = u_num(props, "initialScrollIndex");
+  if (!laid_out || !(from > 0)) {
+    from = 0;
+  }
 
   /* The hooks run on every render in this order, before any branch. */
   zx_value hooks =
-      zxv_call1(state_hook, zxv_record("start", zxv_number(0), "span",
+      zxv_call1(state_hook, zxv_record("start", zxv_number(from), "span",
                                        zxv_number(list_initial_window(props, count))));
   zx_value window = u_at(hooks, 0), dispatch = u_at(hooks, 1);
   zx_value binding = zxv_record(
@@ -677,8 +714,13 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
 
   zx_value state = list_bind(binding, props, items, getter, count);
   zx_value rows = zxv_array();
+  list_component(rows, u_get(props, "ListHeaderComponent"), "$header",
+                 u_get(props, "ListHeaderComponentStyle"));
   if (count < 1) {
-    list_component(rows, u_get(props, "ListEmptyComponent"));
+    zx_value empty = chrome(u_get(props, "ListEmptyComponent"), zxv_object());
+    if (!u_is_null(empty)) {
+      u_push(rows, empty);
+    }
   } else if (laid_out) {
     double start = u_value_number(u_get(window, "start"));
     double span = u_value_number(u_get(window, "span"));
@@ -701,7 +743,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
     for (double index = start; index < start + span; index++) {
       double length = u_num(list_frame(props, items, index), "length");
       list_row(rows, render, extractor, items, getter, (size_t)index, length,
-               horizontal);
+               horizontal, index + 1 < count ? separator : zxv_undefined());
     }
     if (start + span < count) {
       zx_value last = list_frame(props, items, start + span - 1);
@@ -711,11 +753,13 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
     }
   } else {
     for (size_t i = 0; i < count; i++) {
-      list_row(rows, render, extractor, items, getter, i, 0, horizontal);
+      list_row(rows, render, extractor, items, getter, i, 0, horizontal,
+               i + 1 < count ? separator : zxv_undefined());
     }
   }
 
-  list_component(rows, u_get(props, "ListFooterComponent"));
+  list_component(rows, u_get(props, "ListFooterComponent"), "$footer",
+                 u_get(props, "ListFooterComponentStyle"));
 
   zx_value extra = zxv_record("onScroll", zxv_bind(list_scrolled, binding));
   u_set(extra, "id", u_get(state, "id"));
@@ -726,10 +770,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   return scroll_element(props, rows, extra);
 }
 
-static zx_value flat_list(zx_value props) {
-  zx_value items = u_read(props, "data");
-  return render_list(props, items, zxv_undefined(), (double)u_length(items));
-}
+#include "native_columns.h"
 
 /* VirtualizedList accepts opaque data. Never expand the backing store to
  * compute a window or access rows outside that window for a fixed layout. */
@@ -1519,8 +1560,9 @@ static void zx_module_init(void) {
       "export interface ListProps<T = any> extends ListBase<T> { renderItem?: "
       "((info: { item: T; index: number; separators: any }) => any) | null; }\n"
       "export interface FlatListProps<T = any> extends ListProps<T> { data: "
-      "ReadonlyArray<T> | null | undefined; getItemLayout?: (data: any, index: "
-      "number) => ItemLayout; numColumns?: number; columnWrapperStyle?: "
+      "ReadonlyArray<T> | null | undefined; ListItemComponent?: any; getItemLayout?: "
+      "(data: any, index: number) => ItemLayout; numColumns?: number; "
+      "columnWrapperStyle?: "
       "StyleProp<ViewStyle>; }\n"
       "export interface VirtualizedListProps<T = any> extends ListProps<T> { data?: "
       "any; getItemLayout?: (data: any, index: number) => ItemLayout; getItem: "
