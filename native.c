@@ -937,6 +937,7 @@ static zx_value constants(zx_value values);
 #include "native_layout.h"
 #include "native_apple.h"
 #include "native_android.h"
+#include "native_types.h"
 
 zx_value react_android_sync(zx_value op, zx_value args) {
   return host_sync(op, args);
@@ -944,6 +945,7 @@ zx_value react_android_sync(zx_value op, zx_value args) {
 
 static void zx_module_init(void) {
   zxv_type_source(
+      NATIVE_TYPES
       "export type PushNotificationEventName = \"notification\" | "
       "\"localNotification\" | \"register\" | \"registrationError\";\n"
       "export interface PushNotificationPermissions { alert: boolean; badge: "
@@ -1178,11 +1180,10 @@ static void zx_module_init(void) {
       "ReadonlyArray<any>): void; }\n"
       "type Insets = number | { top?: number; left?: number; bottom?: number; "
       "right?: number };\n"
-      "type LayoutHandler = (event: { nativeEvent: { layout: { x: number; y: number; "
-      "width: number; height: number } } }) => any;\n"
       "interface ViewBase extends GestureResponderHandlers { [name: string]: any; "
       "key?: string | number | null; children?: any; id?: string; nativeID?: string; "
-      "testID?: string; className?: string; onLayout?: LayoutHandler; hitSlop?: "
+      "testID?: string; className?: string; onLayout?: (event: "
+      "LayoutChangeEvent) => any; hitSlop?: "
       "Insets | null; pointerEvents?: \"auto\" | \"none\" | \"box-none\" | "
       "\"box-only\"; collapsable?: boolean; removeClippedSubviews?: boolean; "
       "focusable?: boolean; tabIndex?: number; onFocus?: ((event: any) => void) | "

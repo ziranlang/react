@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- React Native's public type names for events, lists, styles, text input and accessibility: `LayoutChangeEvent`, `ListRenderItemInfo` and 89 more. `LayoutHandler` is gone.
 - A `ref` to a React Native view has React Native's element members: parents, children, sizes, `getBoundingClientRect`, `measureLayout`, `setNativeProps` and more. `Pressable` and touchables set their `ref` too.
 - `measure` gives x and y relative to the parent, as React Native does. An `Image` keeps its size with a border.
 - `Text` splits a word that is too long for its line, as on Android, now that other text keeps such words whole.

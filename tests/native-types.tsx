@@ -4,11 +4,23 @@ import {
   Animated,
   AppRegistry,
   Dimensions,
+  FlatList,
   Pressable,
   renderApplication,
   Switch,
   Text,
   useWindowDimensions
+} from "../native.c";
+import type {
+  GestureResponderEvent,
+  LayoutChangeEvent,
+  LayoutRectangle,
+  ListRenderItemInfo,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleProp,
+  TextStyle,
+  ViewStyle
 } from "../native.c";
 import AsyncStorage from "../async-storage.c";
 import Sound from "../sound.c";
@@ -29,6 +41,24 @@ function Screen() {
       />
       <Switch value={on} onValueChange={(next) => setOn(next)} />
     </>
+  );
+}
+
+/* Handlers named by React Native's own types. */
+const place = (event: LayoutChangeEvent): LayoutRectangle => event.nativeEvent.layout;
+const scrolled = (event: NativeSyntheticEvent<NativeScrollEvent>): number =>
+  event.nativeEvent.contentOffset.y;
+const touched = (event: GestureResponderEvent): number => event.nativeEvent.pageX;
+const row = ({ item, index }: ListRenderItemInfo<string>): string => `${index} ${item}`;
+const box: StyleProp<ViewStyle> = { width: 1 };
+const text: StyleProp<TextStyle> = [{ fontSize: 1 }, null];
+
+function Typed() {
+  return (
+    <Pressable onLayout={place} onPress={touched} style={box}>
+      <FlatList data={["a"]} renderItem={row} onScroll={scrolled} />
+      <Text style={text}>typed</Text>
+    </Pressable>
   );
 }
 
