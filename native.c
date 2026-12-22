@@ -944,6 +944,7 @@ static void zx_module_init(void) {
   zxv_export("renderApplication", zxv_callback(app_view));
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
+  ahead_host = zxv_undefined();
   list_ref_hook = gesture_ref;
   zxv_export("LayoutAnimation", layout_animation());
   zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)));

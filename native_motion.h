@@ -94,6 +94,29 @@ static zx_value motion_reset(zx_value owner, zx_value args) {
   return zxv_undefined();
 }
 
+/* Only a loop around one animation runs without the program. */
+static int loop_native(zx_value owner) {
+  zx_value item = u_at(u_get(owner, "items"), 0);
+  return u_is(u_get(owner, "kind"), "loop") &&
+         u_is_function(u_get(item, "_isUsingNativeDriver")) &&
+         zxv_truth(zxv_method0(item, "_isUsingNativeDriver"));
+}
+
+static zx_value motion_is_native(zx_value owner, zx_value args) {
+  (void)args;
+  return zxv_boolean(loop_native(owner));
+}
+
+static zx_value motion_start_loop(zx_value kind, zx_value args) {
+  (void)args;
+  zxv_throw(zxv_error(zxv_concat(
+      zxv_concat(
+          zxv_string("Loops run using the native driver cannot contain Animated."),
+          kind),
+      zxv_string(" animations"))));
+  return zxv_undefined();
+}
+
 static zx_value motion_start(zx_value owner, zx_value args) {
   zx_value kind = u_get(owner, "kind"), items = u_get(owner, "items"),
            callback = u_at(args, 0),
@@ -103,6 +126,12 @@ static zx_value motion_start(zx_value owner, zx_value args) {
     return motion_done(callback, motion_finished());
   }
   if (u_is(kind, "loop")) {
+    zx_value item = u_at(items, 0);
+    if (loop_native(owner)) {
+      return zxv_method2(
+          item, "_startNativeLoop",
+          zxv_number(anim_num(u_get(owner, "options"), "iterations", -1)), callback);
+    }
     return loop_next(binding, zxv_list(motion_finished()));
   }
   if (u_is(kind, "sequence")) {
@@ -129,7 +158,9 @@ static zx_value motion_group(zx_value kind, zx_value args) {
                               zxv_number(0), "count", zxv_number(0));
   return zxv_record("start", zxv_bind(motion_start, owner), "stop",
                     zxv_bind(motion_stop, owner), "reset",
-                    zxv_bind(motion_reset, owner));
+                    zxv_bind(motion_reset, owner), "_startNativeLoop",
+                    zxv_bind(motion_start_loop, kind), "_isUsingNativeDriver",
+                    zxv_bind(motion_is_native, owner));
 }
 
 static zx_value motion_delay(zx_value ms) {

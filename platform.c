@@ -1,6 +1,7 @@
 #include "services.h"
 #include "../json/host.h"
 #include "ui/css/color.h"
+#include "numeric_text.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -29,7 +30,35 @@ static int color_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
 
 #include "markup.h"
 
+/* "ahead" asks whether the window moves animated views on by itself. "hold:OWNER" stops
+ * those of one value until the next picture and answers with the frame time they show.
+ */
+static int motion_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
+  if (request.type != ZX_STRING || request.heap->length < 5 ||
+      request.heap->length > 7 ||
+      (request.heap->text[0] != 'a' && request.heap->text[0] != 'h')) {
+    return 0;
+  }
+  char *text = zx_to_utf8(r, request);
+  int asks = !strcmp(text, "ahead"), holds = !strncmp(text, "hold:", 5);
+  if (asks || holds) {
+    *result = zx_void();
+    if (r->hold_motion) {
+      char answer[32] = "1";
+      if (holds) {
+        ascii_snprintf(answer, sizeof answer, "%.3f", r->hold_motion(atoi(text + 5)));
+      }
+      *result = zx_utf8(r, answer);
+    }
+  }
+  free(text);
+  return asks || holds;
+}
+
 static int content_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
+  if (motion_request(r, request, result)) {
+    return 1;
+  }
   if (color_request(r, request, result)) {
     return 1;
   }
