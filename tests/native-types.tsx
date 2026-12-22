@@ -1,6 +1,7 @@
 import { useState } from "../index.c";
 import {
   Alert,
+  Animated,
   AppRegistry,
   Dimensions,
   Pressable,
@@ -9,6 +10,8 @@ import {
   Text,
   useWindowDimensions
 } from "../native.c";
+import AsyncStorage from "../async-storage.c";
+import Sound from "../sound.c";
 import { SafeAreaProvider, useSafeAreaFrame, useSafeAreaInsets } from "../safe-area.c";
 
 let seen = "";
@@ -61,4 +64,29 @@ export function probe() {
   if (seen !== "none:false") {
     throw new Error(`Unexpected first render: ${seen}`);
   }
+}
+
+/* Animated is an object and a namespace of types. Sound names a class. */
+export interface Motion {
+  breath: Animated.Value;
+  players: Map<string, Sound>;
+}
+
+export function breathe(motion: Motion, onError: (id: string) => void) {
+  const player = new Sound("bell", "", (error, { duration }) => {
+    if (error) onError(String(duration));
+    else motion.players.set("bell", player);
+  });
+  const sized: Animated.AnimatedInterpolation = motion.breath.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.5, 1]
+  });
+  const run: Animated.CompositeAnimation = Animated.sequence([
+    Animated.timing(motion.breath, { toValue: 1, useNativeDriver: true }),
+    Animated.delay(10)
+  ]);
+  run.start(({ finished }) => finished && motion.breath.setValue(0));
+  AsyncStorage.getItem("key").then((saved) => onError(saved ?? ""));
+  AsyncStorage.getAllKeys().then((keys) => keys.map((key) => key.length));
+  return sized;
 }

@@ -37,7 +37,16 @@ static zx_value packager_asset(zx_value asset) {
   return result;
 }
 
+/* The compiler numbers the files that an app declares as numbers from here. */
+static zx_value numbered_resource(zx_value source) {
+  const double first = 1073741824;
+  return zxv_is_number(source) && u_value_number(source) >= first
+             ? zxv_record("__ziranResource", zxv_number(u_value_number(source) - first))
+             : source;
+}
+
 static zx_value resolve_asset(zx_value source) {
+  source = numbered_resource(source);
   if (zxv_is_number(source)) {
     return packager_asset(get_asset(source));
   }

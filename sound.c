@@ -249,7 +249,69 @@ static zx_value sound_session(zx_value ignored, zx_value args) {
   return zxv_undefined();
 }
 
+typedef struct SoundProps {
+  ZX_OPTIONAL double duration;
+  ZX_OPTIONAL double numberOfChannels;
+} SoundProps;
+
+/* An annotation applies to the first declaration on its source line. */
+// clang-format off
+ZX_TYPE_NAME("default") typedef struct Sound {
+  _Bool (*isLoaded)(void);
+  struct Sound (*play)(
+      ZX_OPTIONAL void (*onEnd)(_Bool successfully));
+  struct Sound (*pause)(
+      ZX_OPTIONAL void (*callback)(void));
+  struct Sound (*stop)(
+      ZX_OPTIONAL void (*callback)(void));
+  struct Sound (*reset)(void);
+  struct Sound (*release)(void);
+  const char *(*getFilename)(void);
+  double (*getDuration)(void);
+  double (*getNumberOfChannels)(void);
+  double (*getVolume)(void);
+  double (*getSpeed)(void);
+  double (*getPitch)(void);
+  double (*getPan)(void);
+  double (*getNumberOfLoops)(void);
+  struct Sound (*setVolume)(double value);
+  struct Sound (*setPan)(double value);
+  struct Sound (*setNumberOfLoops)(double value);
+  struct Sound (*setSpeed)(double value);
+  struct Sound (*setPitch)(double value);
+  void (*getCurrentTime)(void (*callback)(double seconds, _Bool isPlaying));
+  struct Sound (*setCurrentTime)(double value);
+  _Bool (*isPlaying)(void);
+} Sound;
+
+typedef union SoundBase {
+  const char *path;
+  void (*ready)(zx_value error, SoundProps props);
+} SoundBase;
+
+typedef struct SoundClass {
+  ZX_NAME("new") Sound (*create)(const char *filename,
+      ZX_OPTIONAL SoundBase basePath,
+      ZX_OPTIONAL void (*onError)(zx_value error, SoundProps props),
+      ZX_OPTIONAL zx_value options);
+  void (*setCategory)(const char *value,
+      ZX_OPTIONAL _Bool mixWithOthers);
+  void (*enableInSilenceMode)(_Bool enabled);
+  void (*setActive)(_Bool active);
+  void (*setMode)(const char *value);
+  void (*enable)(_Bool enabled);
+  void (*setSpeakerPhone)(_Bool enabled);
+  const char *MAIN_BUNDLE;
+  const char *DOCUMENT;
+  const char *LIBRARY;
+  const char *CACHES;
+} SoundClass;
+
+ZX_NAME("default") extern const SoundClass sound_class;
+// clang-format on
+
 static void zx_module_init(void) {
+  zxv_declared_public();
   find_resource = zxv_import("./native.c", "react_resource");
   mixer_play = zxv_import("ziran/audio/audio", "play");
   mixer_sequence = zxv_import("ziran/audio/audio", "playSequence");

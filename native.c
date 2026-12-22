@@ -282,7 +282,8 @@ static zx_value image(zx_value props) {
                                   : zxv_string("cover"));
   }
   u_set(input, "style", style);
-  zx_value out = attributes(input, BOX_OTHER), source = u_read(props, "source");
+  zx_value out = attributes(input, BOX_OTHER),
+           source = numbered_resource(u_read(props, "source"));
   if (zxv_is_number(source)) {
     source = get_asset(source);
     if (!u_is_object(source)) {
@@ -677,12 +678,12 @@ typedef struct AlertOptions {
   ZX_OPTIONAL void (*onDismiss)(void);
 } AlertOptions;
 
-/* ZX_OPTIONAL applies to the first parameter on its source line. */
+/* An annotation applies to the first declaration on its source line. */
 // clang-format off
 typedef struct AlertStatic {
   void (*alert)(const char *title,
                 ZX_OPTIONAL const char *message,
-                ZX_OPTIONAL ZX_ARRAY AlertButton *buttons,
+                ZX_OPTIONAL ZX_ARRAY AlertButton buttons,
                 ZX_OPTIONAL AlertOptions options);
 } AlertStatic;
 
@@ -723,6 +724,183 @@ typedef struct SwitchProps {
 } SwitchProps;
 
 extern zx_value Switch(SwitchProps props);
+
+/* Animated names both an object and a namespace of types. Numbers, colors and
+ * props of the animated components are accepted without a check. */
+// clang-format off
+typedef struct AnimatedEndResult {
+  _Bool finished;
+} AnimatedEndResult;
+
+typedef struct AnimatedValueState {
+  double value;
+} AnimatedValueState;
+
+ZX_TYPE_NAME("Animated.InterpolationConfigType") typedef struct AnimatedInterpolationConfig {
+  ZX_ARRAY double inputRange;
+  ZX_ARRAY zx_value outputRange;
+  ZX_OPTIONAL double (*easing)(double input);
+  ZX_OPTIONAL const char *extrapolate;
+  ZX_OPTIONAL const char *extrapolateLeft;
+  ZX_OPTIONAL const char *extrapolateRight;
+} AnimatedInterpolationConfig;
+
+ZX_TYPE_NAME("Animated.AnimatedInterpolation") typedef struct AnimatedInterpolation {
+  struct AnimatedInterpolation (*interpolate)(AnimatedInterpolationConfig config);
+  const char *(*addListener)(void (*callback)(AnimatedValueState state));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  _Bool (*hasListeners)(void);
+} AnimatedInterpolation;
+
+ZX_TYPE_NAME("Animated.Value") typedef struct AnimatedValue {
+  void (*setValue)(double value);
+  void (*setOffset)(double offset);
+  void (*flattenOffset)(void);
+  void (*extractOffset)(void);
+  const char *(*addListener)(void (*callback)(AnimatedValueState state));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  _Bool (*hasListeners)(void);
+  void (*stopAnimation)(
+      ZX_OPTIONAL void (*callback)(double value));
+  void (*resetAnimation)(
+      ZX_OPTIONAL void (*callback)(double value));
+  AnimatedInterpolation (*interpolate)(AnimatedInterpolationConfig config);
+} AnimatedValue;
+
+typedef struct AnimatedPoint {
+  double x;
+  double y;
+} AnimatedPoint;
+
+ZX_TYPE_NAME("Animated.ValueXY") typedef struct AnimatedValueXY {
+  AnimatedValue x;
+  AnimatedValue y;
+  void (*setValue)(AnimatedPoint value);
+  void (*setOffset)(AnimatedPoint offset);
+  void (*flattenOffset)(void);
+  void (*extractOffset)(void);
+  const char *(*addListener)(void (*callback)(AnimatedPoint value));
+  void (*removeListener)(const char *id);
+  void (*removeAllListeners)(void);
+  void (*stopAnimation)(
+      ZX_OPTIONAL void (*callback)(AnimatedPoint value));
+  void (*resetAnimation)(
+      ZX_OPTIONAL void (*callback)(AnimatedPoint value));
+  zx_value (*getLayout)(void);
+  zx_value (*getTranslateTransform)(void);
+} AnimatedValueXY;
+
+ZX_TYPE_NAME("Animated.CompositeAnimation") typedef struct AnimatedComposite {
+  void (*start)(
+      ZX_OPTIONAL void (*callback)(AnimatedEndResult result));
+  void (*stop)(void);
+  void (*reset)(void);
+} AnimatedComposite;
+
+ZX_TYPE_NAME("Animated.TimingAnimationConfig") typedef struct AnimatedTimingConfig {
+  zx_value toValue;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL double (*easing)(double value);
+  ZX_OPTIONAL double duration;
+  ZX_OPTIONAL double delay;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedTimingConfig;
+
+ZX_TYPE_NAME("Animated.SpringAnimationConfig") typedef struct AnimatedSpringConfig {
+  zx_value toValue;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL _Bool overshootClamping;
+  ZX_OPTIONAL double restDisplacementThreshold;
+  ZX_OPTIONAL double restSpeedThreshold;
+  ZX_OPTIONAL zx_value velocity;
+  ZX_OPTIONAL double bounciness;
+  ZX_OPTIONAL double speed;
+  ZX_OPTIONAL double tension;
+  ZX_OPTIONAL double friction;
+  ZX_OPTIONAL double stiffness;
+  ZX_OPTIONAL double mass;
+  ZX_OPTIONAL double damping;
+  ZX_OPTIONAL double delay;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedSpringConfig;
+
+ZX_TYPE_NAME("Animated.DecayAnimationConfig") typedef struct AnimatedDecayConfig {
+  zx_value velocity;
+  _Bool useNativeDriver;
+  ZX_OPTIONAL double deceleration;
+  ZX_OPTIONAL _Bool isInteraction;
+} AnimatedDecayConfig;
+
+ZX_TYPE_NAME("Animated.LoopAnimationConfig") typedef struct AnimatedLoopConfig {
+  ZX_OPTIONAL double iterations;
+  ZX_OPTIONAL _Bool resetBeforeIteration;
+} AnimatedLoopConfig;
+
+typedef struct AnimatedParallelConfig {
+  ZX_OPTIONAL _Bool stopTogether;
+} AnimatedParallelConfig;
+
+typedef struct AnimatedNativeConfig {
+  _Bool useNativeDriver;
+} AnimatedNativeConfig;
+
+typedef struct AnimatedValueClass {
+  ZX_NAME("new") AnimatedValue (*create)(double value,
+                                         ZX_OPTIONAL AnimatedNativeConfig config);
+} AnimatedValueClass;
+
+typedef struct AnimatedValueXYClass {
+  ZX_NAME("new") AnimatedValueXY (*create)(
+      ZX_OPTIONAL zx_value value,
+      ZX_OPTIONAL AnimatedNativeConfig config);
+} AnimatedValueXYClass;
+
+typedef struct AnimatedAPI {
+  AnimatedValueClass Value;
+  AnimatedValueXYClass ValueXY;
+  zx_value Color;
+  zx_value View;
+  zx_value Text;
+  zx_value Image;
+  zx_value ScrollView;
+  zx_value FlatList;
+  zx_value SectionList;
+  zx_value Event;
+  zx_value Interpolation;
+  zx_value Node;
+  zx_value (*createAnimatedComponent)(zx_value component);
+  AnimatedComposite (*timing)(zx_value value, AnimatedTimingConfig config);
+  AnimatedComposite (*spring)(zx_value value, AnimatedSpringConfig config);
+  AnimatedComposite (*decay)(zx_value value, AnimatedDecayConfig config);
+  AnimatedInterpolation (*add)(zx_value a, zx_value b);
+  AnimatedInterpolation (*subtract)(zx_value a, zx_value b);
+  AnimatedInterpolation (*multiply)(zx_value a, zx_value b);
+  AnimatedInterpolation (*divide)(zx_value a, zx_value b);
+  AnimatedInterpolation (*modulo)(zx_value a, double modulus);
+  AnimatedInterpolation (*diffClamp)(zx_value a, double min, double max);
+  AnimatedComposite (*delay)(double time);
+  AnimatedComposite (*sequence)(
+      ZX_ARRAY AnimatedComposite animations);
+  AnimatedComposite (*parallel)(
+      ZX_ARRAY AnimatedComposite animations,
+      ZX_OPTIONAL AnimatedParallelConfig config);
+  AnimatedComposite (*stagger)(double time,
+                               ZX_ARRAY AnimatedComposite animations);
+  AnimatedComposite (*loop)(AnimatedComposite animation,
+                            ZX_OPTIONAL AnimatedLoopConfig config);
+  zx_value (*event)(
+      ZX_ARRAY zx_value argMapping,
+      ZX_OPTIONAL zx_value config);
+  zx_value (*forkEvent)(zx_value event, zx_value listener);
+  void (*unforkEvent)(zx_value event, zx_value listener);
+} AnimatedAPI;
+
+// clang-format on
+
+extern const AnimatedAPI Animated;
+extern AnimatedValue useAnimatedValue(double initialValue);
 
 #include "native_surfaces.h"
 #include "native_status.h"

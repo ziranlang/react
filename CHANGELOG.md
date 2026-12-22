@@ -12,7 +12,8 @@
 - `Pressable` takes `style` and `children` functions; Return and Space press it.
 - `Switch` draws the Android switch and stays controlled by its owner.
 - Lists can come and go without a hook error, and state stays with its component when siblings change.
-- `Alert`, `Dimensions`, `Pressable`, `Switch`, the safe-area hooks and `useState<T>()` have their React types.
+- `Alert`, `Animated`, `AsyncStorage`, `Dimensions`, `Pressable`, `Sound`, `Switch`, the safe-area hooks and `useState<T>()` have their types.
+- `Image` and `Sound` take imported files as the numbers React Native gives them.
 - `useWindowDimensions` renders again when the window opens or changes size.
 - List refs add `scrollToEnd`, `scrollToItem` and `scrollToLocation`.
 - Animated views redraw only themselves and sleep while nothing moves.
