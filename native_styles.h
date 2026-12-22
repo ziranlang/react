@@ -29,6 +29,34 @@ static zx_value set_processor(zx_value property, zx_value process) {
   return zxv_undefined();
 }
 
+static double style_number(zx_value style, const char *name) {
+  zx_value value = u_get(style, name);
+  return zxv_is_number(value) ? u_value_number(value) : 0;
+}
+
+/* Yoga keeps the ratio of a box in a row and carries limits over to the other side,
+ * where CSS stretches the box and limits only the side that is named. */
+static void ratio_style(zx_value style) {
+  double ratio = style_number(style, "aspectRatio");
+  if (!(ratio > 0) || style_number(style, "flex") > 0 ||
+      style_number(style, "flexGrow") > 0 ||
+      !u_is_undefined(u_get(style, "flexBasis"))) {
+    return;
+  }
+  int wide = !u_is_undefined(u_get(style, "width")),
+      high = !u_is_undefined(u_get(style, "height"));
+  double width = style_number(style, "width"), limit = style_number(style, "maxHeight");
+  if (!high && limit > 0 && u_is_undefined(u_get(style, "maxWidth"))) {
+    u_number(style, "maxWidth", limit * ratio);
+    width = width > limit * ratio ? limit * ratio : width;
+  }
+  if (width > 0 && !high && u_is_undefined(u_get(style, "minHeight"))) {
+    u_number(style, "height", width / ratio);
+  } else if (!wide && style_number(style, "height") > 0) {
+    u_number(style, "width", style_number(style, "height") * ratio);
+  }
+}
+
 /* STYLE is owned by the caller. Lengths are density-independent pixels, also
  * for the line height, which CSS would read as a multiple of the font size. */
 static void native_style(zx_value style) {
@@ -39,6 +67,7 @@ static void native_style(zx_value style) {
       zxv_set(style, key, zxv_call1(zxv_get(style_processors, key), value));
     }
   }
+  ratio_style(style);
   zx_value height = u_get(style, "lineHeight");
   if (zxv_is_number(height)) {
     u_set(style, "lineHeight", u_suffix(height, "px"));

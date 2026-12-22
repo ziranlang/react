@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `Image` takes its size as in React Native: from its style, `width` and `height` props or the source, never from the downloaded file. Without a width it fills the column, and between two insets it stretches.
+- `aspectRatio` works on every view, also with limits and in rows.
 - React Native's public type names for events, lists, styles, text input and accessibility: `LayoutChangeEvent`, `ListRenderItemInfo` and 89 more. `LayoutHandler` is gone.
 - A `ref` to a React Native view has React Native's element members: parents, children, sizes, `getBoundingClientRect`, `measureLayout`, `setNativeProps` and more. `Pressable` and touchables set their `ref` too.
 - `measure` gives x and y relative to the parent, as React Native does. An `Image` keeps its size with a border.
