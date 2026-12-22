@@ -1,9 +1,11 @@
 /* Keep callbacks, promises and subscription lifetimes inside the C99 module.
  * Providers receive only the serializable arguments of the requested operation. */
-static zx_value android_host, system_effect;
+static zx_value system_effect;
 
 static zx_value host_reply(zx_value op, zx_value args) {
-  if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea")) {
+  if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea") ||
+      u_is(op, "getColorScheme") || u_is(op, "isRTL") || u_is(op, "localeIdentifier") ||
+      u_is(op, "doLeftAndRightSwapInRTL")) {
     zx_value request = zxv_json_stringify(zxv_record("op", op, "args", args));
     zx_value result = zxv_call1(zxv_service("react"), request);
     if (zxv_is_string(result)) {
@@ -99,21 +101,62 @@ static zx_value color_scheme(void) {
   return host_sync(zxv_string("getColorScheme"), zxv_array());
 }
 
-/* Only mounted subscribers need observations. Each removal invalidates its
- * scheduled sample, including the cleanup from useColorScheme on unmount. */
+/* The platform reports this state only on request. While something listens, the
+ * frames of the mounted root sample it. Subscribers to the same state share one
+ * request, and a sample without a change never renders. */
+static zx_value observers, observed, watch_system;
+
+static zx_value observe_frame(zx_value time) {
+  double now = u_value_number(time), next = 9007199254740991.0;
+  zx_value entries = observers;
+  observed = zxv_object();
+  for (size_t i = 0; i < u_length(entries); i++) {
+    zx_value state = u_at(entries, i);
+    if (!u_is_function(u_get(state, "listener"))) {
+      continue;
+    }
+    if (u_num(state, "due") <= now) {
+      u_number(state, "due", now + u_num(state, "period"));
+      zxv_call1(u_get(state, "sample"), state);
+    }
+    next = u_min(next, u_num(state, "due"));
+  }
+  return zxv_number(next);
+}
+
 static zx_value end_observation(zx_value state, zx_value ignored) {
   (void)ignored;
+  zx_value keep = zxv_array();
   u_set(state, "listener", zxv_undefined());
+  for (size_t i = 0; i < u_length(observers); i++) {
+    if (!zxv_equal(u_at(observers, i), state)) {
+      u_push(keep, u_at(observers, i));
+    }
+  }
+  observers = keep;
+  if (!u_length(keep)) {
+    zxv_call1(watch_system, zxv_undefined());
+  }
   return zxv_undefined();
 }
 
-static zx_value sample_system(zx_value state, zx_value ignored) {
-  (void)ignored;
-  zx_value listener = u_get(state, "listener");
-  if (!u_is_function(listener)) {
-    return zxv_undefined();
+/* STATE holds the listener until its observation ends. */
+static zx_value observe(zx_value state, zx_value sample, double period) {
+  u_set(state, "sample", sample);
+  u_number(state, "period", period);
+  u_number(state, "due", 0);
+  u_push(observers, state);
+  zxv_call1(watch_system, zxv_callback(observe_frame));
+  return zxv_record("remove", zxv_bind(end_observation, state));
+}
+
+static zx_value sample_system(zx_value state) {
+  zx_value listener = u_get(state, "listener"), op = u_get(state, "op"),
+           value = zxv_get(observed, op);
+  if (u_is_undefined(value)) {
+    value = host_sync(op, zxv_array());
+    zxv_set(observed, op, value);
   }
-  zx_value op = u_get(state, "op"), value = host_sync(op, zxv_array());
   zx_value previous = u_get(state, "previous");
   u_set(state, "previous", value);
   if (u_is(op, "keyboard")) {
@@ -132,10 +175,6 @@ static zx_value sample_system(zx_value state, zx_value ignored) {
   } else if (!zxv_equal(value, previous)) {
     zxv_call1(listener,
               u_is(op, "getColorScheme") ? zxv_record("colorScheme", value) : value);
-  }
-  if (u_is_function(u_get(state, "listener"))) {
-    zxv_method1(zxv_delay(zxv_number(u_is(op, "keyboard") ? 120 : 500)), "then",
-                zxv_bind(sample_system, state));
   }
   return zxv_undefined();
 }
@@ -158,8 +197,7 @@ static zx_value observe_system(zx_value op, zx_value args) {
   }
   zx_value state = zxv_record("op", op, "event", event, "listener", listener,
                               "previous", host_sync(op, zxv_array()));
-  zxv_method1(zxv_delay(zxv_number(100)), "then", zxv_bind(sample_system, state));
-  return zxv_record("remove", zxv_bind(end_observation, state));
+  return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
 }
 
 static zx_value scheme_changed(zx_value setter, zx_value args) {
@@ -249,7 +287,7 @@ static zx_value permission_names(void) {
 
 /* Queue pause/resume on the Android side. A suspended renderer must deliver
  * both transitions even when it resumes in its original state. */
-static zx_value lifecycle_events, lifecycle_token;
+static zx_value lifecycle_events, lifecycle_watch;
 
 static int lifecycle_count(void) {
   zx_value count = u_get(lifecycle_events, "listenerCount");
@@ -258,11 +296,8 @@ static int lifecycle_count(void) {
                u_value_number(zxv_call1(count, zxv_string("blur"))));
 }
 
-static zx_value lifecycle_tick(zx_value token, zx_value ignored) {
-  (void)ignored;
-  if (!zxv_equal(token, lifecycle_token)) {
-    return zxv_undefined();
-  }
+static zx_value lifecycle_tick(zx_value state) {
+  (void)state;
   zx_value changes = host_sync(zxv_string("stateEvents"), zxv_array());
   for (size_t i = 0; i < u_length(changes); i++) {
     zx_value change = u_at(changes, i), event = u_at(zxv_keys(change), 0);
@@ -273,17 +308,15 @@ static zx_value lifecycle_tick(zx_value token, zx_value ignored) {
       zxv_call1(emit, event);
     }
   }
-  if (zxv_equal(token, lifecycle_token)) {
-    zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(lifecycle_tick, token));
-  }
   return zxv_undefined();
 }
 
 static zx_value lifecycle_remove(zx_value subscription, zx_value ignored) {
   (void)ignored;
   zxv_call0(u_get(subscription, "remove"));
-  if (!lifecycle_count() && u_is_object(lifecycle_token)) {
-    lifecycle_token = zxv_undefined();
+  if (!lifecycle_count() && u_is_object(lifecycle_watch)) {
+    zxv_method0(lifecycle_watch, "remove");
+    lifecycle_watch = zxv_undefined();
     host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(0)));
   }
   return zxv_undefined();
@@ -296,9 +329,8 @@ static zx_value lifecycle_add(zx_value name, zx_value handler) {
   }
   if (!lifecycle_count()) {
     host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(1)));
-    lifecycle_token = zxv_object();
-    zxv_method1(zxv_delay(zxv_number(150)), "then",
-                zxv_bind(lifecycle_tick, lifecycle_token));
+    lifecycle_watch = observe(zxv_record("listener", zxv_callback(lifecycle_tick)),
+                              zxv_callback(lifecycle_tick), 150);
   }
   zx_value subscription =
       zxv_call2(u_get(lifecycle_events, "addListener"), name, handler);
@@ -314,9 +346,10 @@ static zx_value app_state(void) {
 }
 
 static zx_value direction_constants(void) {
-  return zxv_record("isRTL", host_sync(zxv_string("isRTL"), zxv_array()),
-                    "doLeftAndRightSwapInRTL",
-                    host_sync(zxv_string("doLeftAndRightSwapInRTL"), zxv_array()));
+  return zxv_record(
+      "isRTL", host_sync(zxv_string("isRTL"), zxv_array()), "doLeftAndRightSwapInRTL",
+      host_sync(zxv_string("doLeftAndRightSwapInRTL"), zxv_array()), "localeIdentifier",
+      host_sync(zxv_string("localeIdentifier"), zxv_array()));
 }
 
 static zx_value direction_manager(void) {

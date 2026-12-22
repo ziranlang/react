@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Give plain React Native views, text, pressables, switches, scroll views and
+  modals the defaults of React Native 0.88.1 on Android. Views are border-box
+  columns, text starts at 14 px black, and line heights are pixels. Elements
+  with a `className` keep the look of the app's own stylesheet.
+- `Pressable` accepts `style` and `children` functions of `{ pressed }`, and
+  Return or Space press it. `Switch` draws the Android switch with `trackColor`
+  and `thumbColor` and stays controlled by its owner.
+- Map accessibility roles, states, values, live regions and the `aria-*`
+  aliases, and accept transform arrays, `fontVariant` and `numberOfLines={1}`.
+- Animated views advance on the display clock and redraw only themselves. They
+  sleep while nothing moves. Animated component props outside `style` render
+  again as before.
+- Sample the color scheme, window size, keyboard and app state between frames.
+  Listeners no longer run timers that redraw the whole app several times a
+  second, and `useColorScheme` in many components shares one request.
+- Add `react-native-sound` as `ziran/react/sound`, `Image.resolveAssetSource`,
+  the AsyncStorage 3 calls `getMany`, `setMany` and `removeMany`, and
+  `I18nManager.getConstants().localeIdentifier`.
+- Complete the earlier parity work: optional AppRegistry arguments, `memo`
+  without a comparison, image resize modes, list empty and footer components,
+  Escape as Back on desktop and the desktop color scheme.
+
 - Add `react-dom/server`, `react-dom/static`, `react-dom/test-utils`, both JSX
   runtimes and the compiler runtime. React DOM 19.3.1 now has all 31 exports.
 - Draw components where they stand in the tree. Context now reaches children that

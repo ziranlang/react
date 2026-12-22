@@ -131,18 +131,11 @@ static zx_value android_read_dimensions(void) {
                     dimensions(zxv_string("screen")));
 }
 
-static zx_value dimension_sample(zx_value state, zx_value args) {
-  (void)args;
-  if (!u_is_function(u_get(state, "listener"))) {
-    return zxv_undefined();
-  }
+static zx_value dimension_sample(zx_value state) {
   zx_value next = android_read_dimensions(), serialized = zxv_json_stringify(next);
   if (!zxv_equal(serialized, u_get(state, "previous"))) {
     u_set(state, "previous", serialized);
     zxv_call1(u_get(state, "listener"), next);
-  }
-  if (u_is_function(u_get(state, "listener"))) {
-    zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(dimension_sample, state));
   }
   return zxv_undefined();
 }
@@ -154,8 +147,7 @@ static zx_value subscribe_dimensions(zx_value event, zx_value listener) {
   }
   zx_value state = zxv_record("listener", listener, "previous",
                               zxv_json_stringify(android_read_dimensions()));
-  zxv_method1(zxv_delay(zxv_number(150)), "then", zxv_bind(dimension_sample, state));
-  return zxv_record("remove", zxv_bind(end_observation, state));
+  return observe(state, zxv_callback(dimension_sample), 150);
 }
 
 static zx_value android_dev_action(zx_value action, zx_value args) {

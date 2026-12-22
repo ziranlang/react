@@ -1,5 +1,5 @@
-/* Android Back reaches the focused ZX path as Escape after built-in dialogs
- * have been offered dismissal. Process a bubbling packet only once. */
+/* Native Back and desktop Escape reach the focused ZX path after built-in
+ * dialogs have been offered dismissal. Process a bubbling packet only once. */
 static zx_value back_listeners, last_back;
 
 static zx_value back_key(zx_value event) {
@@ -53,17 +53,15 @@ static zx_value modal(zx_value props) {
   if (!open) {
     return zxv_null();
   }
-  zx_value attrs = attributes(props, 1), screen = window_size();
-  zx_value style =
-      zxv_record("width", u_get(screen, "width"), "height", u_get(screen, "height"),
-                 "padding", zxv_number(0), "margin", zxv_number(0), "borderWidth",
-                 zxv_number(0), "backgroundColor",
-                 zxv_truth(u_get(props, "transparent")) ? zxv_string("transparent")
-                                                        : zxv_string("white"));
-  /* ZX dialogs otherwise reserve a 16px margin on all edges. */
-  u_set(style, "maxWidth", u_get(screen, "width"));
-  u_set(style, "maxHeight", u_get(screen, "height"));
-  u_set(attrs, "style", zxv_concat(u_get(attrs, "style"), style_text(style)));
+  zx_value attrs = attributes(props, BOX_MODAL), screen = window_size(),
+           color = u_read(props, "backdropColor");
+  if (zxv_truth(u_get(props, "transparent"))) {
+    color = zxv_string("transparent");
+  } else if (u_is_undefined(color) || u_is_null(color)) {
+    color = zxv_string("white");
+  }
+  add_style(attrs, zxv_record("width", u_get(screen, "width"), "height",
+                              u_get(screen, "height"), "backgroundColor", color));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));
@@ -218,8 +216,8 @@ static zx_value progress_indicator(zx_value props) {
   }
   zx_value children = zxv_array();
   if (active && line) {
-    u_set(attrs, "style",
-          u_suffix(u_get(attrs, "style"), "background-color:rgba(128,128,128,0.22);"));
+    add_style(attrs,
+              zxv_record("backgroundColor", zxv_string("rgba(128, 128, 128, 0.22)")));
     zx_value bar =
         zxv_record("backgroundColor", color, "height", zxv_string("100%"), "width",
                    u_suffix(zxv_number(spinning ? 32 : value * 100), "%"), "marginLeft",

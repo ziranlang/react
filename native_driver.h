@@ -45,7 +45,7 @@ static zx_value graph_read(zx_value node, int depth) {
       zxv_set(item, u_get(t, "property"), value);
       u_push(out, item);
     }
-    return anim_transform(out, zxv_array());
+    return transform_text(out);
   }
   zx_value inputs = u_get(config, "input");
   if (u_is(kind, "modulus") || u_is(kind, "diffclamp")) {

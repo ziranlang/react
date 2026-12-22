@@ -45,6 +45,15 @@ export function prepare() {
             }
           });
         }
+        if (op === "isRTL") {
+          return JSON.stringify({ value: document.dir === "rtl" });
+        }
+        if (op === "doLeftAndRightSwapInRTL") {
+          return JSON.stringify({ value: true });
+        }
+        if (op === "localeIdentifier") {
+          return JSON.stringify({ value: navigator.language.replace("-", "_") });
+        }
         if (op === "safeArea") {
           const probe = document.createElement("div");
           probe.style.cssText =

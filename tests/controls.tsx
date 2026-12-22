@@ -1,0 +1,58 @@
+import React from "../index.c";
+import { Image, Pressable, Switch, Text, View } from "../native.c";
+
+function expect(actual: unknown, wanted: unknown, label: string): void {
+  if (actual !== wanted) {
+    throw new Error(`${label}: expected ${wanted}, received ${actual}`);
+  }
+}
+
+export function probe() {
+  const values: boolean[] = [];
+  const toggle: any = Switch({
+    value: true,
+    thumbColor: "white",
+    trackColor: { true: "green", false: "gray" },
+    onValueChange: (value: boolean) => values.push(value)
+  });
+  expect(toggle.props.role, "switch", "switch role");
+  expect(toggle.props["aria-checked"], true, "switch state");
+  toggle.props.onClick({});
+  toggle.props.onClick({});
+  // The owner keeps the value, so an ignored change asks for the same one again.
+  expect(values.join(), "false,false", "controlled switch");
+
+  let presses = 0;
+  const press: any = Pressable({ onPress: () => presses++, children: "Go" });
+  press.props.onClick({});
+  expect(press.props.onKeyDown({ key: " " }), true, "space");
+  expect(press.props.onKeyDown({ key: "Enter" }), true, "enter");
+  expect(presses, 3, "presses");
+  const disabled: any = Pressable({ disabled: true, onPress: () => presses++ });
+  expect(disabled.props.tabIndex, undefined, "disabled focus");
+  expect(disabled.props["aria-disabled"], true, "disabled state");
+
+  const heading: any = Text({ accessibilityRole: "header", numberOfLines: 1 });
+  expect(heading.props.role, "heading", "header role");
+  expect(heading.props.style.includes("text-overflow:ellipsis"), true, "one line");
+  const state: any = View({
+    accessibilityState: { selected: true, checked: false },
+    "aria-checked": true
+  });
+  expect(state.props["aria-selected"], true, "selected state");
+  expect(state.props["aria-checked"], true, "aria alias");
+  const box: any = View({ style: [{ lineHeight: 20 }, { paddingHorizontal: 4 }] });
+  expect(
+    box.props.style,
+    "line-height:20px;padding-left:4px;padding-right:4px;",
+    "lengths"
+  );
+  expect(box.props.className, "rn-view", "view defaults");
+  // An app stylesheet that names the element decides its look.
+  const named: any = View({ className: "card" });
+  expect(named.props.className, "card", "own class");
+  const tab: any = Pressable({ className: "tab", onPress: () => presses++ });
+  expect(tab.tag, "button", "named pressable");
+  expect(Image.resolveAssetSource({ uri: "a.png" })?.uri, "a.png", "asset address");
+  return 43;
+}

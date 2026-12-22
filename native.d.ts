@@ -1,4 +1,20 @@
 // Generated from the ZX01 image descriptor table.
+export type BackResult = boolean | null | undefined;
+
+export interface BackSubscription {
+  remove: () => void;
+}
+
+export interface BackHandlerAPI {
+  addEventListener: (
+    arg0: "hardwareBackPress",
+    arg1: () => BackResult
+  ) => BackSubscription;
+  exitApp: () => void;
+}
+
+export declare function react_resource(arg0: any): any;
+
 export declare function react_android_sync(arg0: any, arg1: any): any;
 
 export declare const TurboModuleRegistry: any;
@@ -22,7 +38,11 @@ export declare function useColorScheme(...args: any[]): any;
 
 export declare const Appearance: any;
 export declare const Keyboard: any;
-export declare const Share: { share: unknown; sharedAction: unknown; dismissedAction: unknown };
+export declare const Share: {
+  share: unknown;
+  sharedAction: unknown;
+  dismissedAction: unknown;
+};
 export declare const Linking: any;
 export declare const Clipboard: any;
 export declare const Vibration: { vibrate: unknown; cancel: unknown };
@@ -36,7 +56,7 @@ export declare const KeyboardAvoidingView: any;
 export declare const SafeAreaView: any;
 export declare const Modal: any;
 export declare const DrawerLayoutAndroid: any;
-export declare const BackHandler: { addEventListener: unknown; exitApp: unknown };
+export declare const BackHandler: BackHandlerAPI;
 export declare const Systrace: any;
 export declare const StatusBar: any;
 export declare const DevMenu: { show: unknown };
@@ -67,6 +87,7 @@ export declare function VirtualizedList(...args: any[]): any;
 
 export declare function FlatList(...args: any[]): any;
 
+export declare const Animated: any;
 export declare const ScrollView: any;
 export declare const TouchableNativeFeedback: any;
 
@@ -112,7 +133,10 @@ export declare function callRegisteredModule(...args: any[]): any;
 export declare function registerCallableModule(...args: any[]): any;
 
 export declare const UIManager: any;
-export declare const NativeComponentRegistry: { get: unknown; unstable_hasStaticViewConfig: unknown };
+export declare const NativeComponentRegistry: {
+  get: unknown;
+  unstable_hasStaticViewConfig: unknown;
+};
 
 export declare function codegenNativeCommands(...args: any[]): any;
 
@@ -133,7 +157,6 @@ export declare function useAnimatedValueXY(...args: any[]): any;
 export declare function useAnimatedValue(...args: any[]): any;
 
 export declare const LayoutAnimation: any;
-export declare const Animated: any;
 
 export declare function renderApplication(...args: any[]): any;
 
@@ -143,7 +166,11 @@ export declare function VirtualizedSectionList(...args: any[]): any;
 
 export declare function SectionList(...args: any[]): any;
 
-export declare const VirtualViewMode: { Visible: unknown; Prerender: unknown; Hidden: unknown };
+export declare const VirtualViewMode: {
+  Visible: unknown;
+  Prerender: unknown;
+  Hidden: unknown;
+};
 export declare const UTFSequence: any;
 export declare const ReactNativeVersion: any;
 export declare const RootTagContext: any;

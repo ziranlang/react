@@ -52,6 +52,10 @@
       "source": "netinfo.c",
       "kind": "library"
     },
+    "sound": {
+      "source": "sound.c",
+      "kind": "library"
+    },
     "safe-area": {
       "source": "safe-area.c",
       "kind": "library"
@@ -82,6 +86,7 @@
     }
   },
   "dependencies": {
+    "ziran/audio": "14230938933d3433dd928b18996cb2ec063cd0a6",
     "ziran/json": "e56febd41e5243fa43a86ed0062d282b5ea600f3",
     "ziran/bytes": "088119b7cfea01cd8d94c22e28276c6c62181f70",
     "ziran/websocket": "9b17b6237e393ef12dd1b3c84b030b3ff00a07c5",
@@ -89,7 +94,8 @@
     "ziran/ui": "a7e1001cdb0bb1ca79230b8dba57e888b9940fde"
   },
   "assets": [
-    "LICENSE"
+    "LICENSE",
+    "native.css"
   ],
   "hosts": {
     "service": "service.json",

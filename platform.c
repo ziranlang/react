@@ -79,7 +79,9 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
 }
 #else
 #include "platform/posix/network.h"
+#include <locale.h>
 #include <sys/utsname.h>
+#include <gtk/gtk.h>
 
 static int matches(ZxValue value, const char *name) {
   if (value.type != ZX_STRING || value.heap->length != strlen(name)) {
@@ -132,6 +134,44 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
       return zx_void();
     }
     ZxValue op = zx_get(r, body, zx_utf8(r, "op"));
+    if (matches(op, "getColorScheme")) {
+      /* GTK reads the desktop's XSettings/theme preference. A headless host
+         has no system appearance, matching React Native's nullable result. */
+      if (!gtk_init_check(NULL, NULL)) {
+        return zx_utf8(r, "{\"value\":null}");
+      }
+      g_main_context_iteration(NULL, FALSE);
+      GtkSettings *settings = gtk_settings_get_default();
+      if (!settings) {
+        return zx_utf8(r, "{\"value\":null}");
+      }
+      gboolean prefer_dark = FALSE;
+      gchar *theme = NULL;
+      g_object_get(settings, "gtk-application-prefer-dark-theme", &prefer_dark,
+                   "gtk-theme-name", &theme, NULL);
+      gchar *lower = theme ? g_ascii_strdown(theme, -1) : NULL;
+      int dark = prefer_dark || (lower && strstr(lower, "-dark"));
+      g_free(lower);
+      g_free(theme);
+      return zx_utf8(r, dark ? "{\"value\":\"dark\"}" : "{\"value\":\"light\"}");
+    }
+    if (matches(op, "isRTL")) {
+      return zx_utf8(r, gtk_get_locale_direction() == GTK_TEXT_DIR_RTL
+                            ? "{\"value\":true}"
+                            : "{\"value\":false}");
+    }
+    if (matches(op, "doLeftAndRightSwapInRTL")) {
+      return zx_utf8(r, "{\"value\":true}");
+    }
+    if (matches(op, "localeIdentifier")) {
+      /* POSIX adds an encoding and a variant: de_CH.UTF-8@euro. */
+      const char *locale = setlocale(LC_MESSAGES, NULL);
+      char name[24], data[48];
+      snprintf(name, sizeof name, "%.*s", (int)strcspn(locale, ".@"), locale);
+      int plain = !strcmp(name, "C") || !strcmp(name, "POSIX") || strchr(name, '/');
+      snprintf(data, sizeof data, "{\"value\":\"%s\"}", plain ? "en_US" : name);
+      return zx_utf8(r, data);
+    }
     if (matches(op, "safeArea")) {
       /* The desktop viewport is the client area, inside all window decorations. */
       return zx_utf8(r, "{\"value\":{\"paddingTop\":0,\"paddingBottom\":0,"

@@ -833,6 +833,8 @@ public final class ReactPlatform {
             case "swapLeftAndRightInRTL":
                 direction.edit().putBoolean(op, args.getBoolean(0)).apply();
                 return null;
+            case "localeIdentifier":
+                return context.getResources().getConfiguration().locale.toString();
             case "isRTL":
                 return direction.getBoolean("allowRTL", true)
                     && (direction.getBoolean("forceRTL", false)

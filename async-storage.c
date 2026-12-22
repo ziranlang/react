@@ -28,9 +28,40 @@ static zx_value storage_read(zx_value keys) {
   return zxv_call2(storage_call, zxv_string("storageRead"), keys);
 }
 
+/* The object forms of the batches: names in, a record of values out. */
+static zx_value storage_record(zx_value pairs) {
+  zx_value out = zxv_object();
+  for (size_t i = 0; i < u_length(pairs); i++) {
+    zx_value value = u_at(u_at(pairs, i), 1);
+    zxv_set(out, u_at(u_at(pairs, i), 0), u_is_undefined(value) ? zxv_null() : value);
+  }
+  return out;
+}
+
+static zx_value storage_pairs(zx_value record) {
+  zx_value out = zxv_array(), keys = zxv_keys(record);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    u_push(out, zxv_list(u_at(keys, i), zxv_get(record, u_at(keys, i))));
+  }
+  return out;
+}
+
 static zx_value storage_run(zx_value state, zx_value ignored) {
   (void)ignored;
   zx_value op = u_get(state, "op"), args = u_get(state, "args"), key = u_at(args, 0);
+  if (u_is(op, "getMany") || u_is(op, "setMany") || u_is(op, "removeMany")) {
+    int get = u_is(op, "getMany"), set = u_is(op, "setMany");
+    if (set && !u_is_object(key)) {
+      zxv_throw(zxv_type_error(zxv_string("Expected a record of storage entries")));
+    }
+    zx_value batch = zxv_record("op",
+                                zxv_string(get   ? "multiGet"
+                                           : set ? "multiSet"
+                                                 : "multiRemove"),
+                                "args", zxv_list(set ? storage_pairs(key) : key)),
+             result = storage_run(batch, zxv_undefined());
+    return get ? storage_record(result) : result;
+  }
   if (u_is(op, "getAllKeys")) {
     return zxv_call2(storage_call, zxv_string("storageKeys"), zxv_array());
   }
@@ -101,12 +132,12 @@ static zx_value storage_operation(zx_value op, zx_value args) {
 static void zx_module_init(void) {
   storage_call = zxv_import("./native.c", "react_android_sync");
   zx_value api = zxv_object();
-  const char *ops[] = {"getItem",    "setItem",  "mergeItem",   "removeItem",
-                       "multiGet",   "multiSet", "multiRemove", "multiMerge",
-                       "getAllKeys", "clear"};
+  const char *ops[] = {"getItem",  "setItem",  "mergeItem",   "removeItem",
+                       "multiGet", "multiSet", "multiRemove", "multiMerge",
+                       "getMany",  "setMany",  "removeMany",  "getAllKeys",
+                       "clear"};
   for (size_t i = 0; i < u_count(ops); i++) {
     u_set(api, ops[i], zxv_bind(storage_operation, zxv_string(ops[i])));
   }
-  zxv_export(
-      "default", api);
+  zxv_export("default", api);
 }

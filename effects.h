@@ -1,7 +1,16 @@
 /* A ZX refresh produces a complete view synchronously. Commit the child
  * frames first, clean up stale subscriptions before creating replacements,
  * and repeat the render if committing an effect changed its state. */
+static double updates;
+
+/* Native frame callbacks compare this count to learn whether they caused an
+ * update that needs a render. */
+zx_value react_update_count(void) {
+  return zxv_number(updates);
+}
+
 static void dirty(zx_value frame) {
+  updates++;
   while (u_is_object(frame)) {
     u_set(frame, "dirty", zxv_boolean(1));
     zx_value parent = u_get(frame, "parent");

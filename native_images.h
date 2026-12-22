@@ -37,6 +37,7 @@ static zx_value image_base64(zx_value uri, zx_value success, zx_value failure) {
 
 static zx_value image_static(void) {
   zx_value api = register_view("RCTImageView", zxv_callback(image));
+  u_set(api, "resolveAssetSource", zxv_callback(resolve_asset));
   u_set(api, "getSize", zxv_bind(image_size, zxv_boolean(0)));
   u_set(api, "getSizeWithHeaders", zxv_bind(image_size, zxv_boolean(1)));
   u_set(api, "prefetch", zxv_bind(image_prefetch, zxv_null()));

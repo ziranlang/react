@@ -69,6 +69,12 @@ static zx_value register_component(zx_value key, zx_value provider, zx_value sec
   return key;
 }
 
+/* Public optional arguments use the bound argument array, preserving omission. */
+static zx_value register_component_args(zx_value ignored, zx_value args) {
+  (void)ignored;
+  return register_component(u_at(args, 0), u_at(args, 1), u_at(args, 2));
+}
+
 static zx_value register_section(zx_value key, zx_value provider) {
   return register_component(key, provider, zxv_boolean(1));
 }
@@ -177,6 +183,11 @@ static zx_value cancel_task(zx_value id, zx_value key) {
   return zxv_undefined();
 }
 
+static zx_value run_application_args(zx_value ignored, zx_value args) {
+  (void)ignored;
+  return run_application(u_at(args, 0), u_at(args, 1), u_at(args, 2));
+}
+
 static zx_value app_registry(void) {
   applications = zxv_object();
   section_apps = zxv_object();
@@ -184,7 +195,7 @@ static zx_value app_registry(void) {
   task_providers = zxv_object();
   mounted_apps = zxv_object();
   zx_value api = zxv_object();
-  u_set(api, "registerComponent", zxv_callback(register_component));
+  u_set(api, "registerComponent", zxv_bind(register_component_args, zxv_undefined()));
   u_set(api, "registerSection", zxv_callback(register_section));
   u_set(api, "registerRunnable", zxv_callback(register_runnable));
   u_set(api, "registerConfig", zxv_callback(register_config));
@@ -193,12 +204,12 @@ static zx_value app_registry(void) {
   u_set(api, "getSections", zxv_callback(app_sections));
   u_set(api, "getSectionKeys", zxv_callback(section_keys));
   u_set(api, "getRegistry", zxv_callback(registry_snapshot));
-  u_set(api, "setSurfaceProps", zxv_callback(run_application));
+  u_set(api, "setSurfaceProps", zxv_bind(run_application_args, zxv_undefined()));
   u_set(api, "registerHeadlessTask", zxv_callback(register_simple_task));
   u_set(api, "registerCancellableHeadlessTask", zxv_callback(register_task));
   u_set(api, "startHeadlessTask", zxv_callback(start_task));
   u_set(api, "cancelHeadlessTask", zxv_callback(cancel_task));
-  u_set(api, "runApplication", zxv_callback(run_application));
+  u_set(api, "runApplication", zxv_bind(run_application_args, zxv_undefined()));
   u_set(api, "unmountApplicationComponentAtRootTag", zxv_callback(unmount_app));
   return api;
 }

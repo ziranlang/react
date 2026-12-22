@@ -29,6 +29,7 @@ static void queue_update(zx_value slot, zx_value action, zx_value types) {
   u_set(entry, "action", action);
   u_set(entry, "types", types);
   u_push(work, entry);
+  updates++;
   u_number(slot, "pending", u_num(slot, "pending") + 1);
   /* Window roots read their queue on each frame. Document roots ask for a turn. */
   if (u_is_function(u_get(root, "defer"))) {
@@ -102,18 +103,48 @@ static zx_value advance(zx_value binding, zx_value args) {
   return zxv_boolean(1);
 }
 
-/* Install a one-frame callback on a fresh copy of the root element's props.
+/* The native adapter samples system state between renders. Its callback runs with
+ * the frames of a mounted root and returns when it wants to run again. It costs a
+ * render only when one of its listeners updates a component. */
+static zx_value system_watch;
+
+void react_watch(zx_value watch) {
+  system_watch = watch;
+}
+
+static zx_value watch_frame(zx_value binding, zx_value args) {
+  double before = updates;
+  zx_value handler = u_get(binding, "handler"), result = zxv_undefined(),
+           next = u_is_function(system_watch) ? zxv_call(system_watch, args)
+                                              : zxv_number(9007199254740991.0);
+  if (u_is_function(handler)) {
+    result = zxv_call(handler, args);
+  }
+  if (updates != before) {
+    return zxv_boolean(1);
+  }
+  if (!u_is_function(handler)) {
+    return zxv_record("nextFrame", next);
+  }
+  zx_value wanted = u_is_object(result) ? u_get(result, "nextFrame") : zxv_undefined();
+  return zxv_is_number(wanted)
+             ? zxv_record("nextFrame", zxv_number(u_min(u_value_number(wanted),
+                                                        u_value_number(next))))
+             : result;
+}
+
+/* Install a frame callback on a fresh copy of the root element's props.
  * A memoized view can be shared by several refreshes. Never modify its props. */
-static int attach_frame(zx_value node, zx_value binding) {
+static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
   if (zxv_is_array(node)) {
     for (size_t i = 0; i < u_length(node); i++) {
-      if (attach_frame(u_at(node, i), binding)) {
+      if (attach_frame(u_at(node, i), binding, frame)) {
         return 1;
       }
     }
   } else if (valid_element(node)) {
     if (u_is(u_get(node, "tag"), "window")) {
-      return attach_frame(u_get(node, "children"), binding);
+      return attach_frame(u_get(node, "children"), binding, frame);
     }
     zx_value props = zxv_object();
     zx_value source = u_get(node, "props"), keys = zxv_keys(source);
@@ -122,7 +153,7 @@ static int attach_frame(zx_value node, zx_value binding) {
       zxv_set(props, key, zxv_get(source, key));
     }
     u_set(binding, "handler", u_get(props, "onFrame"));
-    u_set(props, "onFrame", zxv_bind(advance, binding));
+    u_set(props, "onFrame", frame);
     zx_value types = u_get(binding, "types");
     if (zxv_is_array(types)) {
       u_set(props, "viewTransitionTypes", types);
@@ -136,6 +167,10 @@ static int attach_frame(zx_value node, zx_value binding) {
 static void schedule_frame(zx_value root, zx_value view) {
   zx_value work = u_get(root, "work");
   if (!zxv_is_array(work) || !u_length(work)) {
+    if (u_is_function(system_watch)) {
+      zx_value binding = zxv_object();
+      attach_frame(view, binding, zxv_bind(watch_frame, binding));
+    }
     return;
   }
   zx_value binding = zxv_object(), types = zxv_undefined();
@@ -152,7 +187,7 @@ static void schedule_frame(zx_value root, zx_value view) {
     }
   }
   u_set(binding, "types", types);
-  if (!attach_frame(view, binding)) {
+  if (!attach_frame(view, binding, zxv_bind(advance, binding))) {
     zxv_throw(zxv_string("Deferred work requires a rendered ZX element"));
   }
 }

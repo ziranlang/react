@@ -160,6 +160,11 @@ typedef struct FormEvent {
 
 typedef FormEvent JSXFormEvent;
 
+/* React.memo has an optional comparator; bound calls accept either arity. */
+static zx_value memo_args(zx_value pure, zx_value args) {
+  return zxv_call2(pure, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)));
+}
+
 /* JSX passes one child value. Direct calls list any number of children. */
 static zx_value rest_children(zx_value args) {
   double count = zxv_length(args);
@@ -239,7 +244,7 @@ static void zx_module_init(void) {
   zxv_export("Fragment", zxv_import("./react.c", "react_fragment"));
   zxv_set(api, zxv_string("Fragment"), Fragment);
 
-  zx_value memo = zxv_import("./react.c", "react_pure");
+  zx_value memo = zxv_bind(memo_args, zxv_import("./react.c", "react_pure"));
   zxv_export("memo", memo);
   zxv_set(api, zxv_string("memo"), memo);
 

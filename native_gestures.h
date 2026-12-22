@@ -83,7 +83,7 @@ static zx_value gesture_packet(zx_value binding, zx_value args) {
 }
 
 static zx_value responder_view(zx_value props) {
-  zx_value lock = zxv_call1(gesture_ref, zxv_null()), out = attributes(props, 1);
+  zx_value lock = zxv_call1(gesture_ref, zxv_null()), out = attributes(props, BOX_VIEW);
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
                          "onPointerCancel"};
   const char *phases[] = {"down", "move", "up", "cancel"};

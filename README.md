@@ -33,8 +33,13 @@ manifest, including `android.permission.VIBRATE` for vibration. Embedded guests
 need the corresponding operations enabled on their service broker. These
 Android calls are unavailable in the Linux and browser hosts.
 
+Views, text and controls start from the defaults of React Native 0.88.1 on
+Android, listed in `native.css`. `className` is a ZX extension for elements that
+the app's own stylesheet draws; such an element gets none of these defaults.
+
 `Animated.View`, `Text`, `ScrollView` and `Image` observe animated style
-values. The ZX scheduler drives timing, spring and decay animations in C99.
+values. A mounted view advances its values on the display clock and redraws only
+itself. Timing, spring and decay animations run in C99.
 Compose them with `sequence`, `parallel`, `stagger` and `loop`. The Android
 registry also exposes animated nodes, value listeners and view connections.
 Numeric interpolation, offsets, XY channels, colors, listeners and cancellation
@@ -146,6 +151,7 @@ react = "ziran/react"
 "@react-native-async-storage/async-storage" = "ziran/react/async-storage"
 "@react-native-community/netinfo" = "ziran/react/netinfo"
 "react-native-safe-area-context" = "ziran/react/safe-area"
+"react-native-sound" = "ziran/react/sound"
 "react-native-webview" = "ziran/react/webview"
 "react-native-svg" = "ziran/react/svg"
 "react-native-screens" = "ziran/react/screens"
@@ -165,6 +171,9 @@ react = "ziran/react"
   callbacks, reload and cancellation. Scripts, browser navigation, embedded
   frames, remote assets and a browser messaging bridge are unavailable.
 - SVG maps the shapes and paint elements in `svg.d.ts` to ZX graphics.
+- Sound plays imported Opus and WAV files through the shared audio mixer. Take
+  the address of an import from `Image.resolveAssetSource`. Pan, speed and pitch
+  changes throw, because the mixer has none, and so far it loads no other files.
 - AsyncStorage uses private Android preferences. NetInfo reads the active
   connection on Android with `android.permission.ACCESS_NETWORK_STATE`.
   Linux checks active, addressed interfaces and browsers use `navigator.onLine`.

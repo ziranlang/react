@@ -60,19 +60,10 @@ static zx_value stylesheet(void) {
   return sheet;
 }
 
-static void edges(zx_value style, const char *key, const char *a, const char *b) {
-  zx_value value = u_get(style, key);
-  if (u_is_undefined(value)) {
-    return;
-  }
-  if (u_is_undefined(u_get(style, a))) {
-    u_set(style, a, value);
-  }
-  if (u_is_undefined(u_get(style, b))) {
-    u_set(style, b, value);
-  }
-  u_set(style, key, zxv_undefined());
-}
+static zx_value android_host;
+
+#include "native_styles.h"
+#include "native_access.h"
 
 static zx_value content(zx_value props) {
   zx_value children = u_get(props, "children");
@@ -81,6 +72,12 @@ static zx_value content(zx_value props) {
 
 static zx_value back_callback;
 static zx_value text_content(zx_value props);
+
+/* The base styles live in native.css. */
+enum { BOX_OTHER, BOX_VIEW, BOX_TEXT, BOX_SCROLL, BOX_MODAL };
+
+static const char *const box_names[] = {NULL, "rn-view", "rn-text", "rn-view rn-scroll",
+                                        "rn-view rn-modal"};
 
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
@@ -94,49 +91,40 @@ static zx_value attributes(zx_value props, int box) {
   if (!u_is_undefined(id)) {
     u_set(out, "id", id);
   }
-  if (!u_is_undefined(u_get(props, "className"))) {
-    u_set(out, "className", u_get(props, "className"));
-  }
-  if (!u_is_undefined(u_get(props, "accessibilityLabel"))) {
-    u_set(out, "aria-label", u_get(props, "accessibilityLabel"));
-  }
-  if (!u_is_undefined(u_get(props, "accessibilityRole"))) {
-    u_set(out, "role", u_get(props, "accessibilityRole"));
-  }
-  zx_value input_style = u_read(props, "style");
-  if (u_is_undefined(input_style) && u_is_undefined(u_get(props, "color"))) {
-    if (box) {
-      u_set(out, "style",
-            zxv_string("display:flex;flex-direction:column;flex-shrink:0;"));
+  /* className is a ZX extension. The app's stylesheet then decides the look, and
+   * the element brings nothing but the column of a view. */
+  zx_value names = u_get(props, "className"), column = zxv_undefined();
+  if (!u_is_undefined(names)) {
+    u_set(out, "className", names);
+    if (box == BOX_VIEW || box == BOX_MODAL) {
+      column = zxv_string("display:flex;flex-direction:column;flex-shrink:0;");
     }
-    return out;
+  } else if (box != BOX_OTHER) {
+    u_set(out, "className", zxv_string(box_names[box]));
   }
+  access_props(out, props);
   zx_value style = zxv_object();
-  if (box) {
-    u_set(style, "display", zxv_string("flex"));
-    u_set(style, "flexDirection", zxv_string("column"));
-    u_number(style, "flexShrink", 0);
-  }
-  merge(style, input_style);
-  edges(style, "paddingHorizontal", "paddingLeft", "paddingRight");
-  edges(style, "paddingVertical", "paddingTop", "paddingBottom");
-  edges(style, "marginHorizontal", "marginLeft", "marginRight");
-  edges(style, "marginVertical", "marginTop", "marginBottom");
-  zx_value height = u_get(style, "lineHeight");
-  if (zxv_is_number(height)) {
-    u_set(style, "lineHeight", u_suffix(height, "px"));
-  }
+  merge(style, u_read(props, "style"));
+  native_style(style);
   if (!u_is_undefined(u_get(props, "color"))) {
     u_set(style, "backgroundColor", u_read(props, "color"));
   }
   if (u_length(zxv_keys(style))) {
-    u_set(out, "style", style_text(style));
+    zx_value text = style_text(style);
+    u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
+  } else if (!u_is_undefined(column)) {
+    u_set(out, "style", column);
   }
   return out;
 }
 
+static void add_style(zx_value attrs, zx_value style) {
+  zx_value previous = u_get(attrs, "style"), text = style_text(style);
+  u_set(attrs, "style", u_is_undefined(previous) ? text : zxv_concat(previous, text));
+}
+
 static zx_value view(zx_value props) {
-  return u_element(zxv_string("div"), attributes(props, 1), content(props));
+  return u_element(zxv_string("div"), attributes(props, BOX_VIEW), content(props));
 }
 
 static zx_value press(zx_value fn, zx_value args) {
@@ -166,13 +154,47 @@ static void press_handlers(zx_value out, zx_value props) {
 }
 
 static zx_value text(zx_value props) {
-  zx_value out = attributes(props, 0);
+  zx_value out = attributes(props, BOX_TEXT);
+  double lines = u_num(props, "numberOfLines");
+  if (lines == 1) {
+    int clip = u_is(u_read(props, "ellipsizeMode"), "clip");
+    add_style(out, zxv_record("whiteSpace", zxv_string("nowrap"), "overflow",
+                              zxv_string("hidden"), "textOverflow",
+                              zxv_string(clip ? "clip" : "ellipsis")));
+  } else if (lines > 1) {
+    add_style(out, zxv_record("overflow", zxv_string("hidden"), "lineClamp",
+                              zxv_number(lines)));
+  }
   press_handlers(out, props);
   return u_element(zxv_string("span"), out, text_content(props));
 }
 
-static zx_value pressable(zx_value props) {
-  zx_value out = attributes(props, 0);
+/* Return and Space press the focused view, as they do for a platform button. */
+static zx_value press_key(zx_value attrs, zx_value args) {
+  zx_value event = u_at(args, 0), key = u_get(event, "key"),
+           click = u_get(attrs, "onClick");
+  if ((u_is(key, "Enter") || u_is(key, " ")) && u_is_function(click)) {
+    zxv_call1(click, event);
+    return zxv_boolean(1);
+  }
+  return u_is_function(back_callback) ? zxv_call1(back_callback, event)
+                                      : zxv_boolean(0);
+}
+
+/* A press surface is an ordinary view. A button element would impose its own
+ * text layout on the children. */
+static zx_value press_surface(zx_value attrs, zx_value props, zx_value children) {
+  if (zxv_truth(u_get(attrs, "disabled"))) {
+    u_set(attrs, "aria-disabled", zxv_boolean(1));
+  } else if (!zxv_equal(u_read(props, "focusable"), zxv_boolean(0))) {
+    u_number(attrs, "tabIndex", 0);
+    u_set(attrs, "onKeyDown", zxv_bind(press_key, attrs));
+  }
+  return u_element(zxv_string("div"), attrs, children);
+}
+
+static zx_value button(zx_value props) {
+  zx_value out = attributes(props, BOX_OTHER);
   press_handlers(out, props);
   zx_value title = u_get(props, "title");
   return u_element(zxv_string("button"), out,
@@ -200,57 +222,62 @@ static zx_value submit(zx_value state, zx_value args) {
                    zxv_record("nativeEvent", event));
 }
 
-static zx_value control(zx_value props, int toggle) {
-  zx_value out = attributes(props, 0), value = u_read(props, "value");
+static zx_value text_input(zx_value props) {
+  zx_value out = attributes(props, BOX_OTHER), value = u_read(props, "value");
   if (u_is_undefined(value)) {
     value = u_read(props, "defaultValue");
   }
   if (!u_is_undefined(value)) {
-    u_set(out, toggle ? "checked" : "value", value);
+    u_set(out, "value", value);
   }
   if (zxv_truth(u_read(props, "disabled")) ||
       zxv_equal(u_read(props, "editable"), zxv_boolean(0))) {
     u_set(out, "disabled", zxv_boolean(1));
   }
-  if (!toggle) {
-    u_set(out, "placeholder", u_get(props, "placeholder"));
-  }
-  if (toggle) {
-    u_set(out, "type", zxv_string("checkbox"));
-  } else if (zxv_truth(u_read(props, "secureTextEntry"))) {
+  u_set(out, "placeholder", u_get(props, "placeholder"));
+  if (zxv_truth(u_read(props, "secureTextEntry"))) {
     u_set(out, "type", zxv_string("password"));
   }
-  zx_value state = zxv_record("props", props, "key",
-                              zxv_string(toggle ? "value" : "text"), "last", value);
+  zx_value state = zxv_record("props", props, "key", zxv_string("text"), "last", value);
   u_set(out, "onInput", zxv_bind(input_event, state));
   if (u_is_function(u_get(props, "onSubmitEditing"))) {
     u_set(out, "onSubmit", zxv_bind(submit, state));
   }
-  int multiline = !toggle && zxv_truth(u_read(props, "multiline")) &&
+  int multiline = zxv_truth(u_read(props, "multiline")) &&
                   !zxv_truth(u_read(props, "secureTextEntry"));
   return u_element(zxv_string(multiline ? "textarea" : "input"), out, zxv_array());
-}
-
-static zx_value text_input(zx_value props) {
-  return control(props, 0);
-}
-
-static zx_value toggle_input(zx_value props) {
-  return control(props, 1);
 }
 
 #include "native_assets.h"
 
 static zx_value image(zx_value props) {
-  zx_value out = attributes(props, 0), source = u_read(props, "source");
+  zx_value input = zxv_object(), style = zxv_object();
+  merge(input, props);
+  merge(style, u_read(props, "style"));
+  zx_value mode = u_read(props, "resizeMode");
+  if (u_is_undefined(mode)) {
+    mode = u_get(style, "resizeMode");
+  }
+  if (u_is_undefined(u_get(style, "objectFit"))) {
+    u_set(style, "objectFit",
+          u_is(mode, "contain")   ? zxv_string("contain")
+          : u_is(mode, "stretch") ? zxv_string("fill")
+                                  : zxv_string("cover"));
+  }
+  u_set(input, "style", style);
+  zx_value out = attributes(input, BOX_OTHER), source = u_read(props, "source");
   if (zxv_is_number(source)) {
     source = get_asset(source);
     if (!u_is_object(source)) {
       zxv_throw(zxv_error(zxv_string("Unregistered image asset")));
     }
   }
-  zx_value uri = u_is_object(source) ? u_get(source, "uri") : zxv_undefined();
-  u_set(out, "src", u_is_undefined(uri) ? source : uri);
+  zx_value uri = u_is_object(source) ? u_get(source, "uri") : zxv_undefined(),
+           resource = react_resource(uri);
+  u_set(out, "src",
+        !u_is_undefined(resource) ? resource
+        : u_is_undefined(uri)     ? source
+                                  : uri);
   return u_element(zxv_string("img"), out, zxv_array());
 }
 
@@ -270,7 +297,7 @@ static zx_value image_background(zx_value props) {
   zx_value wrapper = zxv_object();
   merge(wrapper, props);
   u_set(wrapper, "style", outer);
-  return u_element(zxv_string("div"), attributes(wrapper, 1), layers);
+  return u_element(zxv_string("div"), attributes(wrapper, BOX_VIEW), layers);
 }
 
 /* React Native scrolls report the viewport and content sizes inside
@@ -297,13 +324,9 @@ static zx_value view_scrolled(zx_value handler, zx_value args) {
 
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
   int horizontal = zxv_truth(u_read(props, "horizontal"));
-  zx_value out = attributes(props, 0), style = u_get(out, "style");
-  if (u_is_undefined(style)) {
-    style = zxv_string("");
-  }
-  u_set(out, "style",
-        u_suffix(style, horizontal ? "overflow-x:auto;overflow-y:hidden;"
-                                   : "overflow-y:auto;overflow-x:hidden;"));
+  zx_value out = attributes(props, BOX_SCROLL);
+  add_style(out, zxv_record("overflowX", zxv_string(horizontal ? "auto" : "hidden"),
+                            "overflowY", zxv_string(horizontal ? "hidden" : "auto")));
   if (u_is_object(extra)) {
     zx_value names = zxv_keys(extra);
     for (size_t i = 0; i < u_length(names); i++) {
@@ -470,6 +493,15 @@ static void list_row(zx_value rows, zx_value render, zx_value extractor, zx_valu
   u_push(rows, wrapper);
 }
 
+/* React Native accepts either a component type or an element for list chrome. */
+static void list_component(zx_value rows, zx_value component) {
+  if (u_is_function(component)) {
+    u_push(rows, u_element(component, zxv_object(), zxv_array()));
+  } else if (u_is_object(component)) {
+    u_push(rows, component);
+  }
+}
+
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
   double row = list_row_size(props, items, count);
@@ -489,9 +521,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   zx_value state = list_bind(binding, props, items, getter, count);
   zx_value rows = zxv_array();
   if (count < 1) {
-    if (u_is_function(u_get(props, "ListEmptyComponent"))) {
-      u_push(rows, u_read(props, "ListEmptyComponent"));
-    }
+    list_component(rows, u_get(props, "ListEmptyComponent"));
   } else if (row > 0) {
     double start = u_value_number(u_get(window, "start"));
     double span = u_value_number(u_get(window, "span"));
@@ -521,6 +551,8 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
       list_row(rows, render, extractor, items, getter, i, 0, horizontal);
     }
   }
+
+  list_component(rows, u_get(props, "ListFooterComponent"));
 
   zx_value extra = zxv_record("onScroll", zxv_bind(list_scrolled, binding));
   u_set(extra, "id", u_get(state, "id"));
@@ -561,9 +593,32 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_sections.h"
 #include "native_gestures.h"
 #include "native_touch.h"
+#include "native_switch.h"
 #include "native_animated.h"
 #include "native_motion.h"
 #include "native_managers.h"
+
+/* Public signatures share the C99 descriptor used by every frontend. */
+enum BackEvent { hardwareBackPress };
+
+typedef union BackResult {
+  _Bool handled;
+  ZX_NULL zx_value null_result;
+  ZX_UNDEFINED zx_value undefined_result;
+} BackResult;
+
+typedef struct BackSubscription {
+  void (*remove)(void);
+} BackSubscription;
+
+typedef struct BackHandlerAPI {
+  BackSubscription (*addEventListener)(enum BackEvent eventName,
+                                       BackResult (*handler)(void));
+  void (*exitApp)(void);
+} BackHandlerAPI;
+
+extern const BackHandlerAPI BackHandler;
+
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"
@@ -582,18 +637,18 @@ zx_value react_android_sync(zx_value op, zx_value args) {
 }
 
 static void zx_module_init(void) {
+  zxv_declared_public();
+  zxv_load("./native.css");
   make_root = zxv_import("./react.c", "react_native_root");
   wrap_component = zxv_import("./react.c", "react_component");
   state_hook = zxv_import("./react.c", "react_state");
   zx_value make_context = zxv_import("./react.c", "react_context");
   root_context = zxv_call1(make_context, zxv_number(0));
-  zxv_export(
-      "RootTagContext", root_context);
+  zxv_export("RootTagContext", root_context);
   zxv_export("ReactNativeVersion", rn_version());
   zxv_export("UTFSequence", utf_sequences());
-  zxv_export("VirtualViewMode",
-             zxv_record("Visible", zxv_number(0), "Prerender", zxv_number(1), "Hidden",
-                        zxv_number(2)));
+  zxv_export("VirtualViewMode", zxv_record("Visible", zxv_number(0), "Prerender",
+                                           zxv_number(1), "Hidden", zxv_number(2)));
   zxv_export("SectionList", zxv_callback(section_list));
   zxv_export("VirtualizedSectionList", zxv_callback(virtual_sections));
   zxv_export("AppRegistry", app_registry());
@@ -601,7 +656,6 @@ static void zx_module_init(void) {
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
   list_ref_hook = gesture_ref;
-  zxv_export("Animated", motion_api());
   zxv_export("LayoutAnimation", layout_animation());
   zxv_export("useAnimatedValue", zxv_bind(anim_hook, zxv_callback(anim_value)));
   zxv_export("useAnimatedValueXY", zxv_bind(anim_hook, zxv_callback(anim_xy)));
@@ -609,8 +663,7 @@ static void zx_module_init(void) {
   next_pan = zxv_number(0);
   gesture_view = zxv_call1(wrap_component, zxv_callback(responder_view));
   zxv_export("PanResponder", zxv_record("create", zxv_callback(pan_create)));
-  zxv_export(
-      "usePressability", zxv_callback(use_pressability));
+  zxv_export("usePressability", zxv_callback(use_pressability));
   managers = zxv_object();
   mounted_views = zxv_object();
   callable_modules = zxv_object();
@@ -626,32 +679,43 @@ static void zx_module_init(void) {
   zxv_export("UIManager", manager_api());
   zxv_export("registerCallableModule", zxv_callback(register_callable));
   zxv_export("callRegisteredModule", zxv_callback(call_registered));
-  plain_view = register_view("RCTView", zxv_callback(native_view));
-  plain_text = register_view("RCTText", zxv_callback(text));
+  zx_value view_component = register_view("RCTView", zxv_callback(native_view)),
+           text_component = register_view("RCTText", zxv_callback(text));
+  plain_view = view_component;
+  plain_text = text_component;
 #include "native_virtual_exports.h"
-  zxv_export("View", plain_view);
-  zxv_export("Text", plain_text);
-  zxv_export("TouchableOpacity", zxv_call1(wrap_component, zxv_callback(touch_opacity)));
+  zxv_export("View", view_component);
+  zxv_export("Text", text_component);
+  zxv_export("TouchableOpacity",
+             zxv_call1(wrap_component, zxv_callback(touch_opacity)));
   zxv_export("TouchableHighlight",
              zxv_call1(wrap_component, zxv_callback(touch_highlight)));
   captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
   captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
   zxv_export("TouchableWithoutFeedback", zxv_callback(touch_child));
-  zxv_export("Pressable", zxv_callback(touch_button));
+  feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));
+  zxv_export("Pressable", zxv_callback(touch_pressable));
   zxv_export("Button", zxv_callback(touch_button));
   zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)));
-  zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(toggle_input)));
+  zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(switch_view)));
   zxv_export("AssetRegistry", asset_registry());
-  zxv_export(
-      "Image", image_static());
+  zx_value image_component = image_static();
+  zxv_export("Image", image_component);
   scroll_delta = zxv_import("ziran/scroll/client.c", "scroll_by");
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
-  zxv_export(
-      "TouchableNativeFeedback", touch_native());
+  zxv_export("TouchableNativeFeedback", touch_native());
   list_scroll_by = scroll_delta;
   list_imperative = zxv_import("./react.c", "react_imperative");
-  zxv_export("ScrollView", register_view("RCTScrollView", zxv_callback(scroll_entry)));
+  zx_value scroll_component =
+      register_view("RCTScrollView", zxv_callback(scroll_entry));
+  zxv_export("ScrollView", scroll_component);
+  observers = zxv_array();
+  watch_system = zxv_import("./react.c", "react_watch");
+  react_updates = zxv_import("./react.c", "react_update_count");
+  anim_hosts =
+      zxv_list(view_component, text_component, image_component, scroll_component);
+  zxv_export("Animated", motion_api());
   zxv_export("FlatList", zxv_callback(flat_list));
   zxv_export("VirtualizedList", zxv_callback(virtualized_list));
   zxv_export("ImageBackground", zxv_callback(image_background));
@@ -669,26 +733,20 @@ static void zx_module_init(void) {
   zxv_export("LogBox", log_box());
   apple_events = events;
   zxv_export("Settings", preference_api());
-  zxv_export(
-      "ActionSheetIOS", sheet_api());
+  zxv_export("ActionSheetIOS", sheet_api());
   zxv_export("PushNotificationIOS", notification_api());
   zxv_export("InputAccessoryView", zxv_callback(input_accessory));
   zxv_export("DynamicColorIOS", zxv_callback(dynamic_color));
   developer_items = zxv_object();
-  zxv_export("DevSettings",
-             zxv_record("reload", zxv_callback(developer_reload), "addMenuItem",
-                        zxv_callback(developer_item)));
+  zxv_export("DevSettings", zxv_record("reload", zxv_callback(developer_reload),
+                                       "addMenuItem", zxv_callback(developer_item)));
   zxv_export("DevMenu", zxv_record("show", zxv_callback(developer_menu)));
-  zxv_export(
-      "StatusBar", status_bar());
+  zxv_export("StatusBar", status_bar());
   zxv_export("Systrace", systrace());
   back_listeners = zxv_array();
-  if (zxv_truth(android_host)) {
-    back_callback = zxv_callback(back_key);
-  }
-  zxv_export("BackHandler",
-             zxv_record("addEventListener", zxv_callback(add_back), "exitApp",
-                        host_method("exitApp")));
+  back_callback = zxv_callback(back_key);
+  zxv_export("BackHandler", zxv_record("addEventListener", zxv_callback(add_back),
+                                       "exitApp", host_method("exitApp")));
   drawer_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("DrawerLayoutAndroid",
              zxv_call1(wrap_component, zxv_callback(drawer_view)));
@@ -704,15 +762,13 @@ static void zx_module_init(void) {
   if (zxv_truth(android_host)) {
     install_android(events, linking, toast, clipboard, appearance);
   }
-  zxv_export(
-      "processColor", zxv_callback(process_color));
+  zxv_export("processColor", zxv_callback(process_color));
   zxv_export("PlatformColor", zxv_bind(platform_color, zxv_undefined()));
   zxv_export("Dimensions",
              zxv_record("get", zxv_callback(dimensions), "addEventListener",
                         zxv_callback(subscribe_dimensions)));
   zxv_export("useWindowDimensions", zxv_callback(window_size));
-  zxv_export(
-      "PixelRatio", pixel_ratio());
+  zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
   u_set(native_modules, "DeviceInfo", device);
   zxv_export("DeviceInfo", device);

@@ -141,11 +141,11 @@ static zx_value drawer_view(zx_value props) {
   zxv_call3(drawer_imperative, u_get(props, "ref"), zxv_bind(drawer_handle, state),
             zxv_array());
   zxv_call2(system_effect, zxv_bind(drawer_lock, state), zxv_list(lock));
-  zx_value attrs = attributes(props, 1), body = zxv_array(), items = content(props);
+  zx_value attrs = attributes(props, BOX_VIEW), body = zxv_array(),
+           items = content(props);
   for (size_t i = 0; i < u_length(items); i++) {
     u_push(body, u_at(items, i));
   }
-  u_set(attrs, "style", u_suffix(u_get(attrs, "style"), "position:relative;"));
   int right = u_is(u_get(props, "drawerPosition"), "right"),
       unlocked = !u_is(lock, "locked-closed") && !u_is(lock, "locked-open");
   double progress = u_at_number(offset, 0);

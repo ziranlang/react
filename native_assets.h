@@ -15,8 +15,34 @@ static zx_value get_asset(zx_value id) {
   return u_at(assets, (size_t)index - 1);
 }
 
+/* An imported file is a resource of the app. React Native code passes assets on
+ * as a URI, so each resource gets a name that leads back to it. */
+static zx_value resources;
+
+static zx_value resolve_asset(zx_value source) {
+  if (zxv_is_number(source)) {
+    source = get_asset(source);
+    return u_is_undefined(source) ? zxv_null() : source;
+  }
+  zx_value index =
+      u_is_object(source) ? u_get(source, "__ziranResource") : zxv_undefined();
+  if (!zxv_is_number(index)) {
+    return source;
+  }
+  zx_value uri = zxv_concat(zxv_string("resource_"), zxv_to_string(index));
+  zxv_set(resources, uri, source);
+  return zxv_record("__packager_asset", zxv_boolean(1), "uri", uri, "scale",
+                    zxv_number(1));
+}
+
+/* The resource that URI names, or undefined for any other address. */
+zx_value react_resource(zx_value uri) {
+  return zxv_is_string(uri) ? zxv_get(resources, uri) : zxv_undefined();
+}
+
 static zx_value asset_registry(void) {
   assets = zxv_array();
+  resources = zxv_object();
   return zxv_record("registerAsset", zxv_callback(register_asset), "getAssetByID",
                     zxv_callback(get_asset));
 }

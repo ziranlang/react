@@ -18,25 +18,30 @@ static zx_value touch_change(zx_value binding, zx_value args) {
   return zxv_undefined();
 }
 
-static zx_value touch_feedback(zx_value props, int highlight) {
-  zx_value state = zxv_call1(state_hook, zxv_boolean(0));
-  zx_value out = attributes(props, 1), children = content(props);
-  press_handlers(out, props);
+/* Keep SETTER informed about a press until its release or cancellation. */
+static void track_press(zx_value out, zx_value props, zx_value setter, int highlight) {
   zx_value config = zxv_object();
   merge(config, props);
   if (!zxv_truth(u_get(out, "disabled"))) {
-    zx_value binding = zxv_record("props", props, "next", zxv_boolean(1), "set",
-                                  u_at(state, 1), "highlight", zxv_boolean(highlight));
-    u_set(out, "onPointerDown", zxv_bind(touch_change, binding));
-    zx_value release = zxv_bind(
-        touch_change, zxv_record("props", props, "next", zxv_boolean(0), "set",
-                                 u_at(state, 1), "highlight", zxv_boolean(highlight)));
-    u_set(out, "onPointerUp", release);
-    u_set(out, "onPointerCancel", release);
-    u_set(config, "onPressIn", u_get(out, "onPointerDown"));
-    u_set(config, "onPressOut", release);
+    const char *names[] = {"onPressIn", "onPressOut"};
+    for (int i = 0; i < 2; i++) {
+      u_set(config, names[i],
+            zxv_bind(touch_change,
+                     zxv_record("props", props, "next", zxv_boolean(i == 0), "set",
+                                setter, "highlight", zxv_boolean(highlight))));
+    }
+    u_set(out, "onPointerDown", u_get(config, "onPressIn"));
+    u_set(out, "onPointerUp", u_get(config, "onPressOut"));
+    u_set(out, "onPointerCancel", u_get(config, "onPressOut"));
   }
   capture_press(out, config);
+}
+
+static zx_value touch_feedback(zx_value props, int highlight) {
+  zx_value state = zxv_call1(state_hook, zxv_boolean(0));
+  zx_value out = attributes(props, BOX_VIEW), children = content(props);
+  press_handlers(out, props);
+  track_press(out, props, u_at(state, 1), highlight);
   int active = zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"));
   zx_value alpha = u_read(props, "activeOpacity");
   if (!zxv_is_number(alpha)) {
@@ -48,18 +53,15 @@ static zx_value touch_feedback(zx_value props, int highlight) {
       color = zxv_string("black");
     }
     if (active) {
-      u_set(out, "style",
-            zxv_concat(u_get(out, "style"),
-                       style_text(zxv_record("backgroundColor", color))));
+      add_style(out, zxv_record("backgroundColor", color));
     }
     children = u_children(
         view(zxv_record("style", zxv_record("opacity", active ? alpha : zxv_number(1)),
                         "children", children)));
   } else if (active) {
-    u_set(out, "style",
-          zxv_concat(u_get(out, "style"), style_text(zxv_record("opacity", alpha))));
+    add_style(out, zxv_record("opacity", alpha));
   }
-  return u_element(zxv_string("button"), out, children);
+  return press_surface(out, props, children);
 }
 
 static zx_value touch_opacity(zx_value props) {
@@ -81,13 +83,60 @@ static zx_value touch_without_feedback(zx_value props) {
   zx_value node = zxv_object(), out = zxv_object();
   merge(node, child);
   merge(out, u_get(child, "props"));
-  merge(out, attributes(props, 0));
+  merge(out, attributes(props, BOX_OTHER));
   press_handlers(out, props);
   u_set(node, "props", out);
   return node;
 }
 
-static zx_value captured_button, captured_child;
+static zx_value captured_button, captured_child, feedback_button;
+
+/* The style and the children of a Pressable may be functions of its state. A
+ * function call returns its element behind one more binding in some frontends. */
+static zx_value pressed_value(zx_value value, zx_value state) {
+  for (int i = 0; i < 2 && u_is_function(value); i++) {
+    value = zxv_call1(value, state);
+  }
+  return value;
+}
+
+static zx_value pressable_feedback(zx_value props) {
+  zx_value hook = zxv_call1(state_hook, zxv_boolean(0));
+  int disabled = zxv_truth(u_read(props, "disabled"));
+  zx_value state =
+      zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))),
+                 "hovered", zxv_boolean(0));
+  zx_value view = zxv_object(), children = zxv_array(), items = content(props);
+  merge(view, props);
+  u_set(view, "style", pressed_value(u_get(props, "style"), state));
+  for (size_t i = 0; i < u_length(items); i++) {
+    u_push(children, pressed_value(u_at(items, i), state));
+  }
+  zx_value out = attributes(view, BOX_VIEW);
+  press_handlers(out, props);
+  track_press(out, props, u_at(hook, 1), 0);
+  return press_surface(out, props, children);
+}
+
+/* A child that takes the pressed state declares a parameter. A lazily evaluated
+ * element is also a function, but without one. */
+static int takes_state(zx_value value) {
+  if (zxv_is_array(value)) {
+    for (size_t i = 0; i < u_length(value); i++) {
+      if (takes_state(u_at(value, i))) {
+        return 1;
+      }
+    }
+    return 0;
+  }
+  return u_is_function(value) && u_num(value, "length") > 0;
+}
+
+static zx_value pressable(zx_value props) {
+  zx_value out = attributes(props, BOX_VIEW);
+  press_handlers(out, props);
+  return press_surface(out, props, content(props));
+}
 
 static int needs_capture(zx_value props) {
   return zxv_truth(android_host) && (u_is_function(u_get(props, "onPressIn")) ||
@@ -96,7 +145,7 @@ static int needs_capture(zx_value props) {
 }
 
 static zx_value pressable_capture(zx_value props) {
-  zx_value node = pressable(props);
+  zx_value node = button(props);
   capture_press(u_get(node, "props"), props);
   return node;
 }
@@ -108,7 +157,17 @@ static zx_value child_capture(zx_value props) {
 }
 
 static zx_value touch_button(zx_value props) {
-  return needs_capture(props) ? zxv_call1(captured_button, props) : pressable(props);
+  return needs_capture(props) ? zxv_call1(captured_button, props) : button(props);
+}
+
+static zx_value touch_pressable(zx_value props) {
+  if (!u_is_undefined(u_get(props, "className"))) {
+    return touch_button(props);
+  }
+  int feedback =
+      u_is_function(u_get(props, "style")) || takes_state(u_get(props, "children"));
+  return feedback || needs_capture(props) ? zxv_call1(feedback_button, props)
+                                          : pressable(props);
 }
 
 static zx_value touch_child(zx_value props) {

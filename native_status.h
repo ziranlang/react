@@ -6,6 +6,9 @@ static void bar_apply(void) {
   for (size_t i = 0; i < u_length(bar_stack); i++) {
     merge(merged, u_at(bar_stack, i));
   }
+  if (!zxv_truth(android_host)) {
+    return;
+  }
   host_sync(zxv_string("statusBar"), zxv_list(merged));
 }
 
