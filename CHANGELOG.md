@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Import React Native and React DOM types again, such as `ViewStyle`, `TextStyle` and `FlatListProps`.
+- The more specific style property wins in any order, as in React Native 0.88.1. `start`, `end`, `marginStart` and `paddingStart` now apply.
 - Programs link only the React members they use.
 - Plain React Native views, text and controls have React Native 0.88.1's Android defaults.
 - Animations, gestures, press timing, colors and platform calls follow React Native 0.88.1's rules.

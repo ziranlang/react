@@ -166,6 +166,47 @@ ZX_ANY typedef zx_value ReactNode;
 /* Every export re-exports one sibling value without running code, so a
    program links only the hooks, values and namespace it reads. */
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export type CSSProperties = { [name: string]: string | number | undefined };\n"
+      "export interface KeyboardEvent { currentTarget: any; target: any; "
+      "nativeEvent: any; type: string; preventDefault: () => void; stopPropagation: "
+      "() => void; defaultPrevented: boolean; key: string; code: string; altKey: "
+      "boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; }\n"
+      "export declare const createElement: (type: any, props?: any, ...children: "
+      "any[]) => any;\n"
+      "export declare const cloneElement: (element: any, props?: any, ...children: "
+      "any[]) => any;\n"
+      "export declare const isValidElement: (node: any) => boolean;\n"
+      "export declare function createContext<T = any>(value: any): { Provider: "
+      "(props: { value: T; children: (() => any)[] }) => any; Consumer: (props: { "
+      "children: (value: T) => any }) => any };\n"
+      "export declare function forwardRef<T = any, P = any>(render: (props: P, ref: "
+      "any) => any): FunctionComponent;\n"
+      "export declare function memo<P = any>(render: (props: P) => any, compare?: "
+      "(previous: P, next: P) => boolean): any;\n"
+      "export declare const createRef: () => { current: any };\n"
+      "export declare const useId: () => string;\n"
+      "export declare function useContext<T>(context: { Provider: (props: { value: "
+      "T; children: (() => any)[] }) => any; Consumer: (props: { children: (value: "
+      "T) => any }) => any }): T;\n"
+      "export declare function useReducer(reducer: (state: any, action: any) => "
+      "any, initial: any, init?: (value: any) => any): [any, (action?: any) => "
+      "void];\n"
+      "export declare function useTransition(): [boolean, (action: () => any) => "
+      "void];\n"
+      "export declare function useOptimistic(value: any, reduce?: (state: any, "
+      "action: any) => any): [any, (action: any) => void];\n"
+      "export declare function useActionState(action: (state: any, payload: any) => "
+      "any, initial: any, permalink?: string): [any, (payload?: any) => void, "
+      "boolean];\n"
+      "export declare const use: (resource: any) => any;\n"
+      "export declare const useEffectEvent: (handler: any) => any;\n"
+      "export declare function useSyncExternalStore<T = any>(subscribe: (update: () "
+      "=> void) => any, snapshot: () => any, serverSnapshot?: () => any): T;\n"
+      "export declare const cache: (fn: any) => any;\n"
+      "export declare const cacheSignal: () => any;\n"
+      "export declare const startTransition: (action: () => any) => void;\n"
+      "export declare const addTransitionType: (type: string) => void;\n");
   zxv_declared_public();
   zxv_export("createRoot", zxv_import("./react.c", "react_root"));
   zxv_export("component", zxv_import("./react.c", "react_component"));

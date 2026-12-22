@@ -576,7 +576,7 @@ static zx_value anim_paint(zx_value view, zx_value args) {
   zx_value style = anim_style(u_get(view, "moving"), zxv_array(), zxv_undefined());
   native_style(style);
   u_number(view, "drawn", anim_revision(u_get(view, "deps")));
-  return zxv_concat(u_get(view, "style"), style_text(style));
+  return zxv_concat(u_get(view, "style"), style_text(ranked_style(style)));
 }
 
 /* Advance NODE on the display clock. The result is the time of its next change:
@@ -628,6 +628,10 @@ static zx_value anim_render(zx_value target, zx_value args) {
   merge(props, u_at(args, 0));
   merge(style, u_read(props, "style"));
   u_set(props, "style", anim_style(style, host ? deps : redraw, moving));
+  if (weak_style(moving)) {
+    /* The moving entries are painted last. Paint the ones that beat them too. */
+    merge(moving, style);
+  }
   zx_value keys = zxv_keys(props);
   for (size_t i = 0; i < u_length(keys); i++) {
     zx_value key = u_at(keys, i);

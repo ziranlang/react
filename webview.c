@@ -148,6 +148,18 @@ static zx_value document_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
+  zxv_type_source(
+      "export interface WebViewHandle { reload(): void; stopLoading(): void; }\n"
+      "export interface WebViewProps { source: { html: string; baseUrl?: string } | "
+      "{ uri: string; headers?: Record<string, string> }; javaScriptEnabled?: "
+      "boolean; style?: any; ref?: any; testID?: string; onLoadStart?: (event: { "
+      "nativeEvent: { url: string; loading: boolean; description?: string } }) => "
+      "any; onLoad?: (event: { nativeEvent: { url: string; loading: boolean; "
+      "description?: string } }) => any; onError?: (event: { nativeEvent: { url: "
+      "string; loading: boolean; description?: string } }) => any; onLoadEnd?: "
+      "(event: { nativeEvent: { url: string; loading: boolean; description?: string "
+      "} }) => any; }\n"
+      "export declare const WebView: (props: WebViewProps) => any;\n");
   document_scroll = zxv_import("./native.c", "ScrollView");
   document_net = zxv_import("./native.c", "Networking");
   document_effect = zxv_import("./react.c", "react_effect");

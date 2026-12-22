@@ -1,0 +1,94 @@
+import React from "../index.c";
+import { Animated, AppRegistry, renderApplication, View } from "../native.c";
+
+/** The value a side ends up with once CSS has applied TEXT in order. */
+function side(text: string, names: string[]): string {
+  let found = "";
+  for (const entry of text.split(";")) {
+    const at = entry.indexOf(":");
+    if (at > 0 && names.includes(entry.slice(0, at))) {
+      found = entry.slice(at + 1);
+    }
+  }
+  return found;
+}
+
+function expect(actual: unknown, wanted: unknown, label: string): void {
+  if (actual !== wanted) {
+    throw new Error(`${label}: expected ${wanted}, received ${actual}`);
+  }
+}
+
+function reversed(style: any): any {
+  const out: any = {};
+  for (const key of Object.keys(style).reverse()) {
+    out[key] = style[key];
+  }
+  return out;
+}
+
+// Each style, the CSS names that reach one side, and what React Native 0.88.1 uses.
+const cases: [any, string[], string][] = [
+  [{ margin: 1, marginTop: 2 }, ["margin", "margin-top"], "2px"],
+  [{ margin: 1, marginVertical: 4 }, ["margin", "margin-top"], "4px"],
+  [{ marginVertical: 4, marginTop: 2, margin: 1 }, ["margin", "margin-top"], "2px"],
+  [{ marginHorizontal: 4, marginInline: 6 }, ["margin-left"], "6px"],
+  [{ marginTop: 2, marginBlockStart: 8 }, ["margin-top"], "2px"],
+  [{ marginLeft: 3, marginStart: 6 }, ["margin-left", "margin-inline-start"], "6px"],
+  [
+    { padding: 1, paddingLeft: 9, paddingHorizontal: 5 },
+    ["padding", "padding-left"],
+    "9px"
+  ],
+  [{ inset: 0, top: 5, insetBlock: 3 }, ["inset", "top"], "5px"],
+  [{ left: 1, start: 7 }, ["left"], "7px"],
+  [{ borderWidth: 1, borderTopWidth: 4 }, ["border-width", "border-top-width"], "4px"],
+  [
+    { borderLeftColor: "blue", borderStartColor: "green", borderColor: "red" },
+    ["border-color", "border-inline-start-color", "border-left-color"],
+    "blue"
+  ],
+  [
+    { borderTopLeftRadius: 9, borderTopStartRadius: 3, borderRadius: 1 },
+    ["border-radius", "border-start-start-radius", "border-top-left-radius"],
+    "9px"
+  ],
+  [{ rowGap: 2, gap: 1 }, ["gap", "row-gap"], "2px"],
+  [{ flexGrow: 3, flex: 1 }, ["flex", "flex-grow"], "3"],
+  [{ marginTop: undefined, margin: 1 }, ["margin", "margin-top"], "1px"]
+];
+
+const moving = new Animated.Value(5);
+
+function Screen() {
+  return <Animated.View style={{ marginTop: 60, margin: moving }} />;
+}
+
+function animated(node: any): any {
+  if (Array.isArray(node)) {
+    return node.map(animated).find(Boolean);
+  }
+  if (!node || typeof node !== "object") {
+    return undefined;
+  }
+  return node.props?.onFrame ? node : animated(node.children);
+}
+
+export function probe() {
+  for (const [style, names, wanted] of cases) {
+    for (const written of [style, reversed(style)]) {
+      const view: any = View({ style: written });
+      expect(side(view.props.style, names), wanted, Object.keys(written).join());
+    }
+  }
+
+  // An animated general property leaves the side that a style sets on its own.
+  AppRegistry.registerComponent("Order", () => Screen);
+  AppRegistry.runApplication("Order", { rootTag: 93 }, 1);
+  const { props } = animated(renderApplication(93));
+  const text: string = props.style();
+  expect(side(text, ["margin"]), "5px", "moving margin");
+  expect(side(text, ["margin", "margin-top"]), "60px", "side beside a moving margin");
+  AppRegistry.unmountApplicationComponentAtRootTag(93);
+  return 44;
+}
