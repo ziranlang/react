@@ -13,6 +13,44 @@ export interface BackHandlerAPI {
   exitApp: () => void;
 }
 
+export interface AlertButton {
+  text?: string;
+  style?: string;
+  onPress?: () => void;
+}
+
+export interface AlertOptions {
+  cancelable?: boolean;
+  onDismiss?: () => void;
+}
+
+export interface AlertStatic {
+  alert: (arg0: string, arg1?: string, arg2?: any[], arg3?: AlertOptions) => void;
+}
+
+export interface PressableStateCallbackType {
+  pressed: boolean;
+}
+
+export interface StyleRecord {
+  [field: string]: any;
+}
+
+export type PressableStyle =
+  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
+
+export interface PressableProps {
+  style?: PressableStyle;
+  onPress?: (arg0: any) => void;
+  [prop: string]: any;
+}
+
+export interface SwitchProps {
+  value?: boolean;
+  onValueChange?: (arg0: boolean) => void;
+  [prop: string]: any;
+}
+
 export declare function react_resource(arg0: any): any;
 
 export declare function react_android_sync(arg0: any, arg1: any): any;
@@ -24,11 +62,7 @@ export declare const PixelRatio: any;
 
 export declare function useWindowDimensions(...args: any[]): any;
 
-export declare const Dimensions: {
-  get: unknown;
-  set: unknown;
-  addEventListener: unknown;
-};
+export declare const Dimensions: { get: unknown; addEventListener: unknown };
 
 export declare function PlatformColor(...args: any[]): any;
 
@@ -51,7 +85,7 @@ export declare const Linking: any;
 export declare const Clipboard: any;
 export declare const Vibration: { vibrate: unknown; cancel: unknown };
 export declare const ToastAndroid: any;
-export declare const Alert: { alert: unknown; prompt: unknown };
+export declare const Alert: AlertStatic;
 export declare const PermissionsAndroid: any;
 export declare const Networking: any;
 export declare const ProgressBarAndroid: any;
@@ -87,8 +121,7 @@ export declare const Easing: any;
 
 export declare function ImageBackground(...args: any[]): any;
 
-export declare function VirtualizedList(...args: any[]): any;
-
+export declare const VirtualizedList: any;
 export declare const FlatList: any;
 export declare const Animated: any;
 export declare const ScrollView: any;
@@ -98,12 +131,14 @@ export declare function RefreshControl(...args: any[]): any;
 
 export declare const Image: any;
 export declare const AssetRegistry: any;
-export declare const Switch: any;
+
+export declare function Switch(arg0: SwitchProps): any;
+
 export declare const TextInput: any;
 
 export declare function Button(...args: any[]): any;
 
-export declare function Pressable(...args: any[]): any;
+export declare function Pressable(arg0: PressableProps): any;
 
 export declare function TouchableWithoutFeedback(...args: any[]): any;
 
@@ -164,12 +199,13 @@ export declare const LayoutAnimation: any;
 export declare function renderApplication(...args: any[]): any;
 
 export declare const AppRegistry: any;
-
-export declare function VirtualizedSectionList(...args: any[]): any;
-
-export declare function SectionList(...args: any[]): any;
-
-export declare const VirtualViewMode: any;
+export declare const VirtualizedSectionList: any;
+export declare const SectionList: any;
+export declare const VirtualViewMode: {
+  Visible: unknown;
+  Prerender: unknown;
+  Hidden: unknown;
+};
 export declare const UTFSequence: any;
 export declare const ReactNativeVersion: any;
 export declare const RootTagContext: any;

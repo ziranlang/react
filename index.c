@@ -92,8 +92,6 @@ ZX_TUPLE typedef struct HookState {
   void (*set)(HookUpdate next);
 } HookState;
 
-extern HookState useState(ZX_OPTIONAL HookInitial initial);
-
 typedef union HookRefValue {
   HookValue value;
   ZX_NULL zx_value null_value;
@@ -115,6 +113,23 @@ typedef union HookUndefinedValue {
 typedef struct HookUndefinedRef {
   HookUndefinedValue current;
 } HookUndefinedRef;
+
+typedef union HookUndefinedUpdate {
+  HookUndefinedValue value;
+  HookUndefinedValue (*updater)(HookUndefinedValue previous);
+} HookUndefinedUpdate;
+
+ZX_TUPLE typedef struct HookUndefinedState {
+  HookUndefinedValue value;
+  void (*set)(HookUndefinedUpdate next);
+} HookUndefinedState;
+
+ZX_OVERLOAD typedef union HookStateOverloads {
+  HookState (*present)(HookInitial initial);
+  HookUndefinedState (*undefined)(void);
+} HookStateOverloads;
+
+extern HookStateOverloads useState;
 
 ZX_OVERLOAD typedef union HookRefOverloads {
   HookRef (*present)(HookValue initial);

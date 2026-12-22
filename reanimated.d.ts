@@ -13,6 +13,44 @@ export interface BackHandlerAPI {
   exitApp: () => void;
 }
 
+export interface AlertButton {
+  text?: string;
+  style?: string;
+  onPress?: () => void;
+}
+
+export interface AlertOptions {
+  cancelable?: boolean;
+  onDismiss?: () => void;
+}
+
+export interface AlertStatic {
+  alert: (arg0: string, arg1?: string, arg2?: any[], arg3?: AlertOptions) => void;
+}
+
+export interface PressableStateCallbackType {
+  pressed: boolean;
+}
+
+export interface StyleRecord {
+  [field: string]: any;
+}
+
+export type PressableStyle =
+  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
+
+export interface PressableProps {
+  style?: PressableStyle;
+  onPress?: (arg0: any) => void;
+  [prop: string]: any;
+}
+
+export interface SwitchProps {
+  value?: boolean;
+  onValueChange?: (arg0: boolean) => void;
+  [prop: string]: any;
+}
+
 export declare function useAnimatedStyle(...args: any[]): any;
 
 export declare function cancelAnimation(...args: any[]): any;

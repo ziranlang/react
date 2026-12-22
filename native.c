@@ -636,6 +636,64 @@ typedef struct BackHandlerAPI {
 
 extern const BackHandlerAPI BackHandler;
 
+typedef struct AlertButton {
+  ZX_OPTIONAL const char *text;
+  ZX_OPTIONAL const char *style;
+  ZX_OPTIONAL void (*onPress)(void);
+} AlertButton;
+
+typedef struct AlertOptions {
+  ZX_OPTIONAL _Bool cancelable;
+  ZX_OPTIONAL void (*onDismiss)(void);
+} AlertOptions;
+
+/* ZX_OPTIONAL applies to the first parameter on its source line. */
+// clang-format off
+typedef struct AlertStatic {
+  void (*alert)(const char *title,
+                ZX_OPTIONAL const char *message,
+                ZX_OPTIONAL ZX_ARRAY AlertButton *buttons,
+                ZX_OPTIONAL AlertOptions options);
+} AlertStatic;
+
+// clang-format on
+
+extern const AlertStatic Alert;
+
+/* These props type the callbacks that applications pass. Every other view prop
+ * is accepted without a check. */
+typedef struct PressableStateCallbackType {
+  _Bool pressed;
+} PressableStateCallbackType;
+
+typedef struct StyleRecord {
+  ZX_STRING_INDEX zx_value field;
+} StyleRecord;
+
+typedef union PressableStyle {
+  StyleRecord style;
+  zx_value list[1];
+  zx_value (*pressed)(PressableStateCallbackType state);
+  ZX_NULL zx_value null_style;
+  ZX_UNDEFINED zx_value undefined_style;
+} PressableStyle;
+
+typedef struct PressableProps {
+  ZX_OPTIONAL PressableStyle style;
+  ZX_OPTIONAL void (*onPress)(zx_value event);
+  ZX_STRING_INDEX zx_value prop;
+} PressableProps;
+
+extern zx_value Pressable(PressableProps props);
+
+typedef struct SwitchProps {
+  ZX_OPTIONAL _Bool value;
+  ZX_OPTIONAL void (*onValueChange)(_Bool value);
+  ZX_STRING_INDEX zx_value prop;
+} SwitchProps;
+
+extern zx_value Switch(SwitchProps props);
+
 #include "native_surfaces.h"
 #include "native_status.h"
 #include "native_interactions.h"

@@ -1,4 +1,34 @@
 #include "../ui/components.h"
+
+/* The provider receives its children as functions, so they render inside it and
+ * can read the insets. */
+typedef zx_value SafeAreaChild(void);
+
+typedef struct SafeAreaProviderProps {
+  ZX_OPTIONAL zx_value initialMetrics;
+  ZX_OPTIONAL zx_value style;
+  ZX_OPTIONAL zx_value key;
+  ZX_ARRAY SafeAreaChild *children;
+} SafeAreaProviderProps;
+
+typedef struct EdgeInsets {
+  double top;
+  double right;
+  double bottom;
+  double left;
+} EdgeInsets;
+
+typedef struct Rect {
+  double x;
+  double y;
+  double width;
+  double height;
+} Rect;
+
+extern zx_value SafeAreaProvider(SafeAreaProviderProps props);
+extern EdgeInsets useSafeAreaInsets(void);
+extern Rect useSafeAreaFrame(void);
+
 static zx_value area_sync, area_view, area_dimensions, area_state, area_effect,
     area_context, area_read;
 
@@ -87,6 +117,7 @@ static zx_value area_render(zx_value props) {
 }
 
 static void zx_module_init(void) {
+  zxv_declared_public();
   area_sync = zxv_import("./native.c", "react_android_sync");
   area_view = zxv_import("./native.c", "View");
   area_dimensions = zxv_import("./native.c", "Dimensions");
@@ -99,8 +130,7 @@ static void zx_module_init(void) {
              u_is(u_get(zxv_import("./native.c", "Platform"), "OS"), "android")
                  ? area_metrics()
                  : zxv_null());
-  zxv_export(
-      "SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)));
+  zxv_export("SafeAreaProvider", zxv_call1(wrap, zxv_callback(area_provider)));
   zxv_export("SafeAreaView", zxv_call1(wrap, zxv_callback(area_render)));
   zxv_export("useSafeAreaInsets", zxv_bind(area_hook, zxv_string("insets")));
   zxv_export("useSafeAreaFrame", zxv_bind(area_hook, zxv_string("frame")));

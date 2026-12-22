@@ -1,4 +1,27 @@
 // Generated from the ZX01 image descriptor table.
+export type SafeAreaChild = () => any;
+
+export interface SafeAreaProviderProps {
+  initialMetrics?: any;
+  style?: any;
+  key?: any;
+  children: SafeAreaChild[];
+}
+
+export interface EdgeInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export type BackResult = boolean | null | undefined;
 
 export interface BackSubscription {
@@ -13,10 +36,50 @@ export interface BackHandlerAPI {
   exitApp: () => void;
 }
 
-export declare function useSafeAreaFrame(...args: any[]): any;
+export interface AlertButton {
+  text?: string;
+  style?: string;
+  onPress?: () => void;
+}
 
-export declare function useSafeAreaInsets(...args: any[]): any;
+export interface AlertOptions {
+  cancelable?: boolean;
+  onDismiss?: () => void;
+}
+
+export interface AlertStatic {
+  alert: (arg0: string, arg1?: string, arg2?: any[], arg3?: AlertOptions) => void;
+}
+
+export interface PressableStateCallbackType {
+  pressed: boolean;
+}
+
+export interface StyleRecord {
+  [field: string]: any;
+}
+
+export type PressableStyle =
+  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
+
+export interface PressableProps {
+  style?: PressableStyle;
+  onPress?: (arg0: any) => void;
+  [prop: string]: any;
+}
+
+export interface SwitchProps {
+  value?: boolean;
+  onValueChange?: (arg0: boolean) => void;
+  [prop: string]: any;
+}
+
+export declare function useSafeAreaFrame(): Rect;
+
+export declare function useSafeAreaInsets(): EdgeInsets;
 
 export declare const SafeAreaView: any;
-export declare const SafeAreaProvider: any;
+
+export declare function SafeAreaProvider(arg0: SafeAreaProviderProps): any;
+
 export declare const initialWindowMetrics: any | any;
