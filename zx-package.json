@@ -90,8 +90,8 @@
     "ziran/json": "6a65096726a205d848f3cee6206cf96b1e5e4d49",
     "ziran/bytes": "252354dbeda159ec2e3f27fc8fa4f93275a5cd51",
     "ziran/websocket": "674f5a5851c16126874e012f4d499cd50c2d927f",
-    "ziran/scroll": "075f87c40da99e2427bdc605854d637af6d7270c",
-    "ziran/ui": "050c3485ad0943bd7550c059769c6ee0b693c48b"
+    "ziran/scroll": "cefd9803409d99bc81e41e49e8960a30718bc90e",
+    "ziran/ui": "0b2a305a4145b8333a0c14eca3cb0c6f96be49d7"
   },
   "assets": [
     "LICENSE",
