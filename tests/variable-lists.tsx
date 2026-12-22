@@ -14,6 +14,7 @@ function expect(actual: unknown, wanted: unknown, label: string) {
 }
 
 function scrollport(node: any): any {
+  if (typeof node === "function") return scrollport(node());
   if (!node || typeof node !== "object") {
     return null;
   }
@@ -83,7 +84,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
     () => () => createElement(opaque ? VirtualizedList : FlatList, props)
   );
   AppRegistry.runApplication(String(tag), { rootTag: tag });
-  let tree: any = renderApplication(tag);
+  let tree: any = (renderApplication(tag) as any).children[0]();
   expect(drawn.join(","), "0,1,2,3", "initial bounded window");
   const node: any = scrollport(tree);
   if (!node) {
@@ -101,7 +102,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   reads = 0;
   drawn.length = 0;
   node.props.onScrollLayout({ currentTarget: target });
-  tree = renderApplication(tag);
+  tree = (renderApplication(tag) as any).children[0]();
   expect(drawn.join(","), "998,999,1000,1001,1002,1003", "variable window");
   expect(visible, "1000,1001", "visible variable rows");
   expect(ends, 0, "middle is not end");
@@ -116,7 +117,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   target.scrollLeft = horizontal ? 249900 : 0;
   const next: any = scrollport(tree);
   next.props.onScrollLayout({ currentTarget: target });
-  tree = renderApplication(tag);
+  tree = (renderApplication(tag) as any).children[0]();
   expect(drawn.join(","), "4996,4997,4998,4999", "end window");
   expect(visible, "4998,4999", "end visible rows");
   expect(ends, 1, "end reached once");

@@ -86,6 +86,7 @@ static zx_value content(zx_value props) {
 
 static zx_value back_callback;
 static zx_value text_content(zx_value props);
+static zx_value color_css(zx_value input);
 
 /* The base styles live in native.css. */
 enum { BOX_OTHER, BOX_VIEW, BOX_TEXT, BOX_SCROLL, BOX_MODAL };
@@ -255,6 +256,13 @@ static zx_value text_input(zx_value props) {
     u_set(out, "disabled", zxv_boolean(1));
   }
   u_set(out, "placeholder", u_get(props, "placeholder"));
+  zx_value placeholder = color_css(u_read(props, "placeholderTextColor"));
+  if (!u_is_undefined(placeholder) && !u_is_null(placeholder)) {
+    zx_value names = u_get(out, "className");
+    u_set(out, "className",
+          zxv_is_string(names) ? u_suffix(names, " rn-input") : zxv_string("rn-input"));
+    add_style(out, zxv_record("--rn-placeholder-color", placeholder));
+  }
   if (zxv_truth(u_read(props, "secureTextEntry"))) {
     u_set(out, "type", zxv_string("password"));
   }

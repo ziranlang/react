@@ -27,10 +27,10 @@ export function probe() {
   AppRegistry.registerComponent("Area", () => Screen);
   AppRegistry.runApplication("Area", { rootTag: 94 }, 1);
   for (let turn = 1; turn < 4; turn++) {
-    renderApplication(94);
+    (renderApplication(94) as any).children[0]();
     again(turn);
   }
-  renderApplication(94);
+  (renderApplication(94) as any).children[0]();
   const [frame, insets]: any = seen[0];
   if (seen.length < 4 || typeof frame.width !== "number" || insets.top !== 0) {
     throw new Error("The safe area has no metrics");

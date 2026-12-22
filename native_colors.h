@@ -53,6 +53,16 @@ static double color_byte(double value, double divisor) {
   return floor(value / divisor) - floor(value / (divisor * 256)) * 256;
 }
 
+static zx_value color_css(zx_value input) {
+  zx_value rgba = color_rgba(input);
+  if (!zxv_is_number(rgba)) {
+    return rgba;
+  }
+  double value = u_value_number(rgba);
+  return rgba_text(color_byte(value, 16777216), color_byte(value, 65536),
+                   color_byte(value, 256), color_byte(value, 1) / 255);
+}
+
 static zx_value platform_color(zx_value ignored, zx_value args) {
   (void)ignored;
   double argb = u_value_number(host_sync(zxv_string("platformColor"), args));

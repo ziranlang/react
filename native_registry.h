@@ -35,10 +35,10 @@ static zx_value app_view(zx_value tag) {
     return zxv_null();
   }
   /* React Native mounts an app inside a root view that fills its surface. */
-  zx_value view = zxv_call0(u_get(state, "root"));
-  if (u_is_object(view) && u_is(u_get(view, "tag"), "window")) {
-    return view;
-  }
+  /* The host establishes the surface bounds before visiting its children.
+   * Calling the root here would initialize hooks against the default viewport,
+   * before the enclosing window has been visited. Keep the render deferred. */
+  zx_value view = u_get(state, "root");
   /* A key reaches the document handler even when nothing has the focus. */
   return u_element(zxv_string("div"),
                    zxv_record("onDocumentKeyDown", back_callback, "style",

@@ -232,7 +232,7 @@ function probePlaces() {
     tag++;
     AppRegistry.registerComponent(name, () => Screen);
     AppRegistry.runApplication(name, { rootTag: tag });
-    renderApplication(tag);
+    text(renderApplication(tag));
     place = 1;
     update({});
     const actual = text(renderApplication(tag));

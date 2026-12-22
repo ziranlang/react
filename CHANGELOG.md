@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Registered apps initialize window dimensions against the real surface before mounting their hooks.
+- TextInput draws its placeholder in `placeholderTextColor`, independently of entered text.
 - React Native programs start again on Linux; React now loads the HTML reader it uses.
 - Import React Native and React DOM types again, such as `ViewStyle`, `TextStyle` and `FlatListProps`. `StyleSheet.create` keeps the types of its styles.
 - Packages such as `react/webview` and `react/sound` no longer export React Native's own type names; import those from `react-native`.

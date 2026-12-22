@@ -33,7 +33,7 @@ export function probe() {
     1
   );
   const root = renderApplication(3) as any;
-  if (root.children[0] !== "Shown") throw new Error("The root was not drawn");
+  if (root.children[0]() !== "Shown") throw new Error("The root was not drawn");
   AppRegistry.unmountApplicationComponentAtRootTag(3);
   return 43;
 }

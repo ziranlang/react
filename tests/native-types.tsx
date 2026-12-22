@@ -60,7 +60,7 @@ export function ask(remove: () => void) {
 export function probe() {
   AppRegistry.registerComponent("Types", () => Screen);
   AppRegistry.runApplication("Types", { rootTag: 71 });
-  renderApplication(71);
+  (renderApplication(71) as any).children[0]();
   if (seen !== "none:false") {
     throw new Error(`Unexpected first render: ${seen}`);
   }

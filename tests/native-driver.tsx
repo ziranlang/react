@@ -17,6 +17,7 @@ function Loop() {
 }
 
 function animated(node: any): any {
+  if (typeof node === "function") return animated(node());
   if (Array.isArray(node)) {
     return node.map(animated).find(Boolean);
   }
@@ -48,7 +49,7 @@ function refused(value: any): boolean {
 function ownership() {
   AppRegistry.registerComponent("Native", () => Screen);
   AppRegistry.runApplication("Native", { rootTag: 93 }, 1);
-  renderApplication(93);
+  animated(renderApplication(93));
   expect(refused(faded), false, "before a native animation");
   faded.stopAnimation();
   move(moved, true).start();

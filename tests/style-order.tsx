@@ -65,6 +65,7 @@ function Screen() {
 }
 
 function animated(node: any): any {
+  if (typeof node === "function") return animated(node());
   if (Array.isArray(node)) {
     return node.map(animated).find(Boolean);
   }

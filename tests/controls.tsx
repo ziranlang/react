@@ -1,5 +1,5 @@
 import React from "../index.c";
-import { Image, Pressable, Switch, Text, View } from "../native.c";
+import { Image, Pressable, Switch, Text, TextInput, View } from "../native.c";
 
 function expect(actual: unknown, wanted: unknown, label: string): void {
   if (actual !== wanted) {
@@ -56,5 +56,29 @@ export function probe() {
   const tab: any = Pressable({ className: "tab", onPress: () => presses++ });
   expect(tab.tag, "button", "named pressable");
   expect(Image.resolveAssetSource({ uri: "a.png" })?.uri, "a.png", "asset address");
+  for (const multiline of [false, true]) {
+    const field: any = TextInput({
+      multiline,
+      placeholder: "Search",
+      placeholderTextColor: "#778899",
+      style: { color: "#222222" },
+      className: "search"
+    });
+    expect(field.tag, multiline ? "textarea" : "input", "text field kind");
+    expect(field.props.className, "search rn-input", "placeholder class");
+    expect(
+      field.props.style.includes("--rn-placeholder-color:rgba(119, 136, 153, 1)"),
+      true,
+      "placeholder color"
+    );
+    expect(field.props.style.includes("color:#222222;"), true, "typed text color");
+  }
+  // The native bridge can also receive an already processed numeric color.
+  const numeric: any = TextInput({ placeholderTextColor: 0x112233ff as any });
+  expect(
+    numeric.props.style.includes("--rn-placeholder-color:rgba(17, 34, 51, 1)"),
+    true,
+    "numeric placeholder color"
+  );
   return 43;
 }

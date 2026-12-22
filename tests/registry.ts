@@ -5,7 +5,7 @@ function Screen(props: { title: string }) {
 }
 
 /* The app sits inside the root view. */
-const shown = (tag: number) => (renderApplication(tag) as any).children[0];
+const shown = (tag: number) => (renderApplication(tag) as any).children[0]();
 
 export function probe() {
   AppRegistry.registerComponent("Gallery", () => Screen);
