@@ -250,6 +250,11 @@ static zx_value committed_layout(zx_value frame, zx_value view) {
   if (!u_is_object(layout_queue) || u_is_object(u_get(frame, "dom"))) {
     return view;
   }
+  if (!zxv_truth(u_get(frame, "listed"))) {
+    /* View references look their parents and children up in these roots. */
+    u_set(frame, "listed", zxv_boolean(1));
+    u_push(u_get(layout_queue, "roots"), frame);
+  }
   zx_value next = u_get(layout_queue, "next"), run = u_get(frame, "layoutRun");
   if (u_is_object(next)) {
     u_set(layout_queue, "next", zxv_undefined());

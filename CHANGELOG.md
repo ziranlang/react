@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A `ref` to a React Native view has React Native's element members: parents, children, sizes, `getBoundingClientRect`, `measureLayout`, `setNativeProps` and more. `Pressable` and touchables set their `ref` too.
+- `measure` gives x and y relative to the parent, as React Native does. An `Image` keeps its size with a border.
 - `Text` splits a word that is too long for its line, as on Android, now that other text keeps such words whole.
 - `onLayout` runs when a view mounts and when its place or size changes, on Linux, Windows and Android. Browsers follow.
 - A `TextInput` keeps its styled width and height, with the padding inside.

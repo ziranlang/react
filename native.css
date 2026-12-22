@@ -44,7 +44,7 @@
   flex-shrink: 1;
 }
 
-:where(.rn-field) {
+:where(.rn-view > img, .rn-field) {
   box-sizing: border-box;
 }
 

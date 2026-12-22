@@ -1,7 +1,5 @@
 /* Interpolate the resolved host tree. Leave the React-owned props and memoized
  * children untouched, and keep the normal render path free of style diffing. */
-static zx_value layout_requests;
-
 static zx_value layout_frame(zx_value fn, zx_value args) {
   if (u_is_function(fn)) {
     zxv_call(fn, args);
@@ -255,7 +253,8 @@ static zx_value layout_ignored(void) {
 }
 
 static zx_value layout_animation(void) {
-  layout_requests = zxv_record("render", zxv_callback(layout_render));
+  layout_requests =
+      zxv_record("render", zxv_callback(layout_render), "roots", zxv_array());
   zxv_call1(zxv_import("./react.c", "react_layout_queue"), layout_requests);
   zx_value types = zxv_object(), properties = zxv_object(), presets = zxv_object(),
            api = zxv_record("Types", types, "Properties", properties, "Presets",

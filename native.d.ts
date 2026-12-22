@@ -2562,8 +2562,84 @@ export interface NativeMethods {
   blur: () => void;
   measure: (arg0: MeasureOnSuccessCallback) => void;
   measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
 }
 
+export interface HostInstance {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
+  parentNode: any;
+  parentElement: HostInstance | null;
+  ownerDocument: any;
+  nextSibling: any;
+  previousSibling: any;
+  nextElementSibling: HostInstance | null;
+  previousElementSibling: HostInstance | null;
+  childNodes: any[];
+  children: HostInstance[];
+  childElementCount: number;
+  firstChild: any;
+  lastChild: any;
+  firstElementChild: HostInstance | null;
+  lastElementChild: HostInstance | null;
+  id: string;
+  nodeName: string;
+  tagName: string;
+  nodeType: number;
+  nodeValue: string | null;
+  textContent: string;
+  isConnected: boolean;
+  offsetWidth: number;
+  offsetHeight: number;
+  offsetLeft: number;
+  offsetTop: number;
+  offsetParent: HostInstance | null;
+  clientLeft: number;
+  clientTop: number;
+  clientWidth: number;
+  clientHeight: number;
+  scrollLeft: number;
+  scrollTop: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  getBoundingClientRect: () => DOMRectReadOnly;
+  compareDocumentPosition: (arg0: any) => number;
+  contains: (arg0: any) => boolean;
+  getRootNode: () => any;
+  hasChildNodes: () => boolean;
+}
+
+export interface DOMRectReadOnly {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export type ViewInstance = HostInstance;
+export type TextInstance = HostInstance;
+export type ImageInstance = HostInstance;
+export type PressableInstance = HostInstance;
+export type TouchableOpacityInstance = HostInstance;
+export type TouchableHighlightInstance = HostInstance;
+export type SafeAreaViewInstance = HostInstance;
 export type HostComponent<P = any> = (arg0: P) => any;
 
 export interface ViewBase {

@@ -1134,8 +1134,37 @@ static void zx_module_init(void) {
       "export type MeasureInWindowOnSuccessCallback = (x: number, y: number, width: "
       "number, height: number) => void;\n"
       "export interface NativeMethods { focus(): void; blur(): void; "
-      "measure(callback: MeasureOnSuccessCallback): void; measureInWindow(callback: "
-      "MeasureInWindowOnSuccessCallback): void; }\n"
+      "measure(callback: MeasureOnSuccessCallback): void; "
+      "measureInWindow(callback: MeasureInWindowOnSuccessCallback): void; "
+      "measureLayout(relativeTo: HostInstance, onSuccess: "
+      "MeasureInWindowOnSuccessCallback, onFail?: () => void): void; "
+      "setNativeProps(props: Record<string, unknown>): void; }\n"
+      "interface DOMRectReadOnly { x: number; y: number; width: number; "
+      "height: number; top: number; left: number; bottom: number; right: "
+      "number; }\n"
+      "export interface HostInstance extends NativeMethods { parentNode: any; "
+      "parentElement: HostInstance | null; ownerDocument: any; nextSibling: "
+      "any; previousSibling: any; nextElementSibling: HostInstance | null; "
+      "previousElementSibling: HostInstance | null; childNodes: any[]; "
+      "children: HostInstance[]; childElementCount: number; firstChild: any; "
+      "lastChild: any; firstElementChild: HostInstance | null; "
+      "lastElementChild: HostInstance | null; id: string; nodeName: string; "
+      "tagName: string; nodeType: number; nodeValue: string | null; "
+      "textContent: string; isConnected: boolean; offsetWidth: number; "
+      "offsetHeight: number; offsetLeft: number; offsetTop: number; "
+      "offsetParent: HostInstance | null; clientLeft: number; clientTop: "
+      "number; clientWidth: number; clientHeight: number; scrollLeft: number; "
+      "scrollTop: number; scrollWidth: number; scrollHeight: number; "
+      "getBoundingClientRect(): DOMRectReadOnly; compareDocumentPosition(other: "
+      "any): number; contains(other: any): boolean; getRootNode(): any; "
+      "hasChildNodes(): boolean; }\n"
+      "export type ViewInstance = HostInstance;\n"
+      "export type TextInstance = HostInstance;\n"
+      "export type ImageInstance = HostInstance;\n"
+      "export type PressableInstance = HostInstance;\n"
+      "export type TouchableOpacityInstance = HostInstance;\n"
+      "export type TouchableHighlightInstance = HostInstance;\n"
+      "export type SafeAreaViewInstance = HostInstance;\n"
       "export type HostComponent<P = any> = (props: P) => any;\n"
       "export interface ViewManagerConfig { uiViewClassName: string; Commands: "
       "Record<string, number | string>; validAttributes?: Record<string, unknown>; }\n"
@@ -1652,6 +1681,7 @@ static void zx_module_init(void) {
   zxv_export("usePressability", zxv_callback(use_pressability));
   managers = zxv_object();
   mounted_views = zxv_object();
+  install_handles();
   callable_modules = zxv_object();
   last_handle = zxv_number(0);
   manager_layout = zxv_import("./react.c", "react_layout");
@@ -1673,14 +1703,14 @@ static void zx_module_init(void) {
   zxv_export("View", view_component);
   zxv_export("Text", text_component);
   zxv_export("TouchableOpacity",
-             with_layout(zxv_call1(wrap_component, zxv_callback(touch_opacity))));
+             touch_view(zxv_call1(wrap_component, zxv_callback(touch_opacity))));
   zxv_export("TouchableHighlight",
-             with_layout(zxv_call1(wrap_component, zxv_callback(touch_highlight))));
+             touch_view(zxv_call1(wrap_component, zxv_callback(touch_highlight))));
   captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
   captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
   zxv_export("TouchableWithoutFeedback", with_layout(zxv_callback(touch_child)));
   feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));
-  zxv_export("Pressable", with_layout(zxv_callback(touch_pressable)));
+  zxv_export("Pressable", touch_view(zxv_callback(touch_pressable)));
   zxv_export("Button", zxv_callback(touch_button));
   zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)));
   zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(switch_view)));

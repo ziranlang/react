@@ -27,19 +27,22 @@ static zx_value mounted_handle(zx_value ref) {
   return zxv_undefined();
 }
 
+#include "native_element.h"
+
 static zx_value handle_bounds(zx_value ref) {
   zx_value mounted = mounted_handle(ref);
-  return u_is_object(mounted) ? zxv_bounds(u_get(mounted, "id")) : zxv_undefined();
+  return u_is_object(mounted) ? zxv_bounds(u_get(mounted, "_id")) : zxv_undefined();
 }
 
+/* The first pair is relative to the parent, the last one to the window. */
 static zx_value measure_view(zx_value ref, zx_value fn) {
   zx_value bounds = handle_bounds(ref);
   if (!u_is_object(bounds)) {
     return zxv_call0(fn);
   }
-  zx_value x = u_get(bounds, "x"), y = u_get(bounds, "y");
-  return zxv_call(
-      fn, zxv_list(x, y, u_get(bounds, "width"), u_get(bounds, "height"), x, y));
+  return zxv_call(fn, zxv_list(u_get(bounds, "offsetX"), u_get(bounds, "offsetY"),
+                               u_get(bounds, "width"), u_get(bounds, "height"),
+                               u_get(bounds, "x"), u_get(bounds, "y")));
 }
 
 static zx_value measure_window(zx_value ref, zx_value fn) {
@@ -63,23 +66,75 @@ static zx_value measure_relative(zx_value ignored, zx_value args) {
                            u_get(bounds, "width"), u_get(bounds, "height")));
 }
 
-static zx_value ref_measure(zx_value ref, zx_value args) {
-  return measure_view(ref, u_at(args, 0));
-}
-
-static zx_value ref_window(zx_value ref, zx_value args) {
-  return measure_window(ref, u_at(args, 0));
-}
-
-static zx_value ref_focus(zx_value ref, zx_value args) {
-  (void)args;
-  zxv_focus(u_get(ref, "id"));
+static zx_value ref_measure(zx_value unused, zx_value args) {
+  (void)unused;
+  measure_view(u_at(args, 0), u_at(args, 1));
   return zxv_undefined();
 }
 
-static zx_value ref_blur(void) {
+static zx_value ref_window(zx_value unused, zx_value args) {
+  (void)unused;
+  measure_window(u_at(args, 0), u_at(args, 1));
+  return zxv_undefined();
+}
+
+static zx_value ref_relative(zx_value unused, zx_value args) {
+  /* React Native takes the success callback before the optional failure one. */
+  zx_value fail = u_at(args, 3), done = u_at(args, 2);
+  if (!u_is_object(handle_bounds(u_at(args, 0))) ||
+      !u_is_object(handle_bounds(u_at(args, 1)))) {
+    return u_is_function(fail) ? zxv_call0(fail) : zxv_undefined();
+  }
+  measure_relative(unused, zxv_list(u_at(args, 0), u_at(args, 1), fail, done));
+  return zxv_undefined();
+}
+
+static zx_value ref_focus(zx_value unused, zx_value args) {
+  (void)unused;
+  zxv_focus(u_get(u_at(args, 0), "_id"));
+  return zxv_undefined();
+}
+
+static zx_value ref_blur(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
   zxv_focus(zxv_string(""));
   return zxv_undefined();
+}
+
+/* These props win over the rendered ones until the view unmounts. */
+static zx_value ref_native_props(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value handle = u_at(args, 0), props = u_at(args, 1), apply;
+  apply = u_get(handle, "applyAnimated");
+  if (!u_is_function(apply) || !u_is_object(props)) {
+    return zxv_undefined();
+  }
+  zx_value next = zxv_object(), last = u_get(handle, "_native");
+  if (u_is_object(last)) {
+    merge(next, last);
+  }
+  zx_value style = zxv_object();
+  if (u_is_object(u_get(next, "style"))) {
+    merge(style, u_get(next, "style"));
+  }
+  if (u_is_object(u_get(props, "style"))) {
+    merge(style, u_get(props, "style"));
+  }
+  merge(next, props);
+  u_set(next, "style", style);
+  u_set(handle, "_native", next);
+  return zxv_call1(apply, next);
+}
+
+static void install_handles(void) {
+  install_elements();
+  element_method(element_prototype, "measure", ref_measure, 1);
+  element_method(element_prototype, "measureInWindow", ref_window, 1);
+  element_method(element_prototype, "measureLayout", ref_relative, 3);
+  element_method(element_prototype, "focus", ref_focus, 0);
+  element_method(element_prototype, "blur", ref_blur, 0);
+  element_method(element_prototype, "setNativeProps", ref_native_props, 1);
 }
 
 static void assign_handle(zx_value ref, zx_value value) {
@@ -94,6 +149,9 @@ static zx_value unmount_handle(zx_value binding, zx_value args) {
   (void)args;
   zx_value handle = u_get(binding, "handle");
   zxv_set(mounted_views, zxv_to_string(u_get(handle, "_nativeTag")), zxv_undefined());
+  if (zxv_equal(zxv_get(mounted_ids, u_get(handle, "_id")), handle)) {
+    zxv_set(mounted_ids, u_get(handle, "_id"), zxv_undefined());
+  }
   assign_handle(u_get(binding, "ref"), zxv_null());
   return zxv_undefined();
 }
@@ -102,6 +160,7 @@ static zx_value mount_handle(zx_value binding, zx_value args) {
   (void)args;
   zx_value handle = u_get(binding, "handle");
   zxv_set(mounted_views, zxv_to_string(u_get(handle, "_nativeTag")), handle);
+  zxv_set(mounted_ids, u_get(handle, "_id"), handle);
   assign_handle(u_get(binding, "ref"), handle);
   return zxv_bind(unmount_handle, binding);
 }
@@ -126,16 +185,16 @@ static zx_value animated_input(zx_value binding, zx_value args) {
 
 #include "native_onlayout.h"
 
-static zx_value render_handle(zx_value component, zx_value args) {
-  zx_value props = u_at(args, 0), ref = u_get(props, "ref"),
-           slot = zxv_call1(gesture_ref, zxv_null()), handle = u_get(slot, "current");
+static zx_value render_handle(zx_value entry, zx_value args) {
+  zx_value component = u_get(entry, "render"), props = u_at(args, 0),
+           ref = u_get(props, "ref"), slot = zxv_call1(gesture_ref, zxv_null()),
+           handle = u_get(slot, "current");
   if (u_is_null(handle)) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
-    handle = zxv_record("_nativeTag", last_handle, "events", zxv_object());
-    u_set(handle, "measure", zxv_bind(ref_measure, handle));
-    u_set(handle, "measureInWindow", zxv_bind(ref_window, handle));
-    u_set(handle, "focus", zxv_bind(ref_focus, handle));
-    u_set(handle, "blur", zxv_callback(ref_blur));
+    handle = with_prototype(
+        zxv_record("_nativeTag", last_handle, "events", zxv_object(), "_name",
+                   u_get(u_get(entry, "config"), "uiViewClassName")),
+        element_prototype);
     u_set(slot, "current", handle);
   }
   zx_value input = zxv_object();
@@ -165,14 +224,15 @@ static zx_value render_handle(zx_value component, zx_value args) {
   if (!zxv_is_string(id)) {
     id = u_read(props, "testID");
   }
+  u_set(handle, "id", zxv_is_string(id) ? id : zxv_string(""));
   if (!zxv_is_string(id)) {
     id = zxv_concat(zxv_string("rn-view-"), zxv_to_string(u_get(handle, "_nativeTag")));
   }
-  u_set(handle, "id", id);
+  u_set(handle, "_id", id);
   u_set(input, "nativeID", id);
   zxv_call2(manager_layout,
             zxv_bind(mount_handle, zxv_record("ref", ref, "handle", handle)),
-            zxv_list(ref));
+            zxv_list(ref, id));
   return zxv_call1(component, input);
 }
 
@@ -183,16 +243,27 @@ static zx_value render_managed(zx_value entry, zx_value args) {
   return zxv_call1(u_get(entry, mounted ? "withRef" : "render"), props);
 }
 
-static zx_value register_view(const char *name, zx_value component) {
+/* COMPONENT with a mounted handle while the app holds a reference or watches its
+ * place. NAME is the native view behind it. */
+static zx_value handle_view(const char *name, zx_value component) {
   zx_value entry = zxv_record(
-      "render", component, "withRef",
-      zxv_call1(wrap_component, zxv_bind(render_handle, component)), "config",
+      "render", component, "config",
       zxv_record("uiViewClassName", zxv_string(name), "Commands",
                  zxv_record("focus", zxv_string("focus"), "blur", zxv_string("blur"))));
-  zx_value render = zxv_bind(render_managed, entry);
-  u_set(entry, "component", render);
+  u_set(entry, "withRef", zxv_call1(wrap_component, zxv_bind(render_handle, entry)));
+  u_set(entry, "component", zxv_bind(render_managed, entry));
+  return entry;
+}
+
+static zx_value register_view(const char *name, zx_value component) {
+  zx_value entry = handle_view(name, component);
   u_set(managers, name, entry);
-  return render;
+  return u_get(entry, "component");
+}
+
+/* A component that draws an ordinary view of its own. */
+static zx_value touch_view(zx_value component) {
+  return u_get(handle_view("RCTView", component), "component");
 }
 
 static zx_value view_config(zx_value name) {
