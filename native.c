@@ -149,6 +149,8 @@ static zx_value press(zx_value fn, zx_value args) {
   if (u_is_object(source)) {
     u_set(event, "pageX", u_get(source, "clientX"));
     u_set(event, "pageY", u_get(source, "clientY"));
+    u_set(event, "locationX", u_get(source, "offsetX"));
+    u_set(event, "locationY", u_get(source, "offsetY"));
   }
   u_number(event, "timestamp", zxv_now());
   return zxv_call1(fn, zxv_record("nativeEvent", event));

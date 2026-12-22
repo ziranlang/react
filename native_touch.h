@@ -11,11 +11,7 @@ static zx_value touch_change(zx_value binding, zx_value args) {
     }
   }
   zx_value callback = u_get(props, zxv_truth(pressed) ? "onPressIn" : "onPressOut");
-  if (u_is_function(callback)) {
-    return zxv_truth(android_host) ? zxv_call1(callback, u_at(args, 0))
-                                   : press(callback, args);
-  }
-  return zxv_undefined();
+  return u_is_function(callback) ? zxv_call1(callback, u_at(args, 0)) : zxv_undefined();
 }
 
 /* Keep SETTER informed about a press until its release or cancellation. */
@@ -30,9 +26,6 @@ static void track_press(zx_value out, zx_value props, zx_value setter, int highl
                      zxv_record("props", props, "next", zxv_boolean(i == 0), "set",
                                 setter, "highlight", zxv_boolean(highlight))));
     }
-    u_set(out, "onPointerDown", u_get(config, "onPressIn"));
-    u_set(out, "onPointerUp", u_get(config, "onPressOut"));
-    u_set(out, "onPointerCancel", u_get(config, "onPressOut"));
   }
   capture_press(out, config);
 }
@@ -139,9 +132,9 @@ static zx_value pressable(zx_value props) {
 }
 
 static int needs_capture(zx_value props) {
-  return zxv_truth(android_host) && (u_is_function(u_get(props, "onPressIn")) ||
-                                     u_is_function(u_get(props, "onPressOut")) ||
-                                     u_is_function(u_get(props, "onLongPress")));
+  return u_is_function(u_get(props, "onPressIn")) ||
+         u_is_function(u_get(props, "onPressOut")) ||
+         u_is_function(u_get(props, "onLongPress"));
 }
 
 static zx_value pressable_capture(zx_value props) {

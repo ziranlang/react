@@ -18,9 +18,10 @@ static zx_value responder_event(zx_value source, int finished) {
     u_set(event, "changedTouches", changed);
     return zxv_record("nativeEvent", event);
   }
-  zx_value point =
-      zxv_record("pageX", u_get(source, "clientX"), "pageY", u_get(source, "clientY"),
-                 "timestamp", zxv_number(zxv_now()), "identifier", zxv_number(0));
+  zx_value point = zxv_record(
+      "pageX", u_get(source, "clientX"), "pageY", u_get(source, "clientY"), "locationX",
+      u_get(source, "offsetX"), "locationY", u_get(source, "offsetY"), "timestamp",
+      zxv_number(zxv_now()), "identifier", zxv_number(0));
   zx_value event = zxv_object();
   merge(event, point);
   u_set(event, "touches", finished ? zxv_array() : zxv_list(point));
@@ -412,7 +413,7 @@ static zx_value use_pressability(zx_value config) {
   return u_get(owner, "handlers");
 }
 
-/* Captured Android touches receive release/cancel instead of a separate click.
+/* A captured finger or mouse receives release/cancel instead of a separate click.
  * Reuse pressability for those packets. Keep onClick for keyboard activation. */
 static zx_value captured_packet(zx_value binding, zx_value args) {
   zx_value state = u_get(binding, "state"), event = u_at(args, 0),
@@ -443,7 +444,7 @@ static void capture_press(zx_value attrs, zx_value config) {
   zx_value state = zxv_call1(gesture_ref, zxv_null());
   int disabled = zxv_truth(u_get(config, "disabled"));
   u_set(state, "handlers", use_pressability(disabled ? zxv_null() : config));
-  if (disabled || !zxv_truth(android_host)) {
+  if (disabled) {
     return;
   }
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
