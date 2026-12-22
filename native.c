@@ -240,20 +240,84 @@ static zx_value input_event(zx_value state, zx_value args) {
   return u_is_function(set) ? zxv_call1(set, value) : zxv_undefined();
 }
 
-static zx_value submit(zx_value state, zx_value args) {
-  (void)args;
-  zx_value event = zxv_record("text", u_get(state, "last"));
-  return zxv_call1(u_get(u_get(state, "props"), "onSubmitEditing"),
-                   zxv_record("nativeEvent", event));
+static void text_event(zx_value state, const char *name, zx_value text) {
+  zx_value handler = u_get(u_get(state, "props"), name);
+  if (u_is_function(handler)) {
+    zxv_call1(handler, zxv_record("nativeEvent", zxv_record("text", text)));
+  }
 }
 
-static zx_value text_input(zx_value props) {
-  zx_value out = attributes(props, BOX_OTHER), value = u_read(props, "value");
-  if (u_is_undefined(value)) {
-    value = u_read(props, "defaultValue");
+enum { RETURN_NEWLINE, RETURN_SUBMIT, RETURN_BLUR };
+
+/* What Return does in a field, by React Native's rules. */
+static int return_key(zx_value props, int multiline) {
+  zx_value behavior = u_read(props, "submitBehavior"),
+           blur = u_read(props, "blurOnSubmit");
+  if (zxv_is_string(behavior)) {
+    return u_is(behavior, "submit")                 ? RETURN_SUBMIT
+           : multiline && u_is(behavior, "newline") ? RETURN_NEWLINE
+                                                    : RETURN_BLUR;
   }
+  if (multiline) {
+    return zxv_equal(blur, zxv_boolean(1)) ? RETURN_BLUR : RETURN_NEWLINE;
+  }
+  return zxv_equal(blur, zxv_boolean(0)) ? RETURN_SUBMIT : RETURN_BLUR;
+}
+
+static int is_multiline(zx_value props) {
+  return zxv_truth(u_read(props, "multiline")) &&
+         !zxv_truth(u_read(props, "secureTextEntry"));
+}
+
+/* The focus goes away first: a handler often gives it to the next field. */
+static zx_value field_key(zx_value state, zx_value args) {
+  zx_value props = u_get(state, "props"), key = u_get(u_at(args, 0), "key"),
+           press = u_get(props, "onKeyPress");
+  int typed = u_is(key, "Enter") || u_is(key, "Backspace") ||
+              (zxv_length(key) == 1 && !zxv_truth(u_get(u_at(args, 0), "ctrlKey")));
+  if (typed && u_is_function(press)) {
+    zxv_call1(press, zxv_record("nativeEvent", zxv_record("key", key)));
+  }
+  int action = return_key(props, is_multiline(props));
+  if (!u_is(key, "Enter") || action == RETURN_NEWLINE) {
+    return zxv_boolean(0);
+  }
+  if (action == RETURN_BLUR) {
+    zxv_focus(zxv_string(""));
+  }
+  text_event(state, "onSubmitEditing", u_get(state, "last"));
+  return zxv_boolean(1);
+}
+
+static zx_value field_focused(zx_value state, zx_value args) {
+  text_event(state, "onFocus", u_at(args, 0));
+  return zxv_undefined();
+}
+
+/* Android tells about the lost focus first and then about the finished text. */
+static zx_value field_blurred(zx_value state, zx_value args) {
+  text_event(state, "onBlur", u_at(args, 0));
+  text_event(state, "onEndEditing", u_at(args, 0));
+  return zxv_undefined();
+}
+
+static zx_value state_hook;
+
+static zx_value text_input(zx_value props) {
+  zx_value out = attributes(props, BOX_OTHER), value = u_read(props, "value"),
+           first = u_read(props, "defaultValue");
+  if (u_is_undefined(first)) {
+    first = zxv_string("");
+  }
+  /* Without a value the field keeps its own text, also when it is drawn again. */
+  zx_value state = u_at(
+      zxv_call1(state_hook, zxv_record("key", zxv_string("text"), "last", first)), 0);
+  u_set(state, "props", props);
   if (!u_is_undefined(value)) {
     u_set(out, "value", value);
+    u_set(state, "last", value);
+  } else {
+    u_set(out, "defaultValue", first);
   }
   if (zxv_truth(u_read(props, "disabled")) ||
       zxv_equal(u_read(props, "editable"), zxv_boolean(0))) {
@@ -273,14 +337,17 @@ static zx_value text_input(zx_value props) {
   if (zxv_truth(u_read(props, "secureTextEntry"))) {
     u_set(out, "type", zxv_string("password"));
   }
-  zx_value state = zxv_record("props", props, "key", zxv_string("text"), "last", value);
   u_set(out, "onInput", zxv_bind(input_event, state));
-  if (u_is_function(u_get(props, "onSubmitEditing"))) {
-    u_set(out, "onSubmit", zxv_bind(submit, state));
+  if (u_is_function(u_get(props, "onFocus"))) {
+    u_set(out, "onFocus", zxv_bind(field_focused, state));
   }
-  int multiline = zxv_truth(u_read(props, "multiline")) &&
-                  !zxv_truth(u_read(props, "secureTextEntry"));
-  return u_element(zxv_string(multiline ? "textarea" : "input"), out, zxv_array());
+  if (u_is_function(u_get(props, "onBlur")) ||
+      u_is_function(u_get(props, "onEndEditing"))) {
+    u_set(out, "onBlur", zxv_bind(field_blurred, state));
+  }
+  u_set(out, "onKeyDown", zxv_bind(field_key, state));
+  return u_element(zxv_string(is_multiline(props) ? "textarea" : "input"), out,
+                   zxv_array());
 }
 
 #include "native_assets.h"
@@ -454,7 +521,6 @@ static zx_value scroll_view(zx_value props) {
 
 /* Hook entry point from react.c, resolved once at module init. FlatList
  * calls it only during its own component render. */
-static zx_value state_hook;
 
 static zx_value spacer_view(int horizontal, double size) {
   zx_value style = zxv_object();

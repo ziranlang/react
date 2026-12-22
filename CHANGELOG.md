@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `TextInput` calls `onFocus`, `onBlur`, `onEndEditing`, `onSubmitEditing` and `onKeyPress`, in Android's order and once per change. Return follows `submitBehavior` and `blurOnSubmit`.
+- A `TextInput` with only a `defaultValue` keeps what was typed when it is drawn again.
 - A `ScrollView` ref has `scrollTo`, `scrollToEnd` and React Native's other scroll methods. Horizontal lists scroll by command too, and an effect can follow contents that just grew.
 - Methods of a typed `ref` work: `useRef<HostInstance>` and `useRef<ScrollViewInstance>` calls no longer lose their view.
 - `Image` takes its size as in React Native: from its style, `width` and `height` props or the source, never from the downloaded file. Without a width it fills the column, and between two insets it stretches.
