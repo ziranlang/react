@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `Text` splits a word that is too long for its line, as on Android, now that other text keeps such words whole.
 - `onLayout` runs when a view mounts and when its place or size changes, on Linux, Windows and Android. Browsers follow.
 - A `TextInput` keeps its styled width and height, with the padding inside.
 - Registered apps initialize window dimensions against the real surface before mounting their hooks.

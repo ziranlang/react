@@ -29,6 +29,13 @@
   text-decoration: none;
   text-transform: none;
   white-space: pre-wrap;
+  /* Android splits a word that is too long for its line. */
+  overflow-wrap: break-word;
+}
+
+/* Yoga has no automatic minimum width. */
+:where(.rn-view > .rn-text, .rn-view > img, .rn-field) {
+  min-width: 0;
 }
 
 /* The scroll container takes the space that is left and scrolls the rest. */
