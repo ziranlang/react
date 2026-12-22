@@ -1,23 +1,18 @@
 // Generated from the ZX01 image descriptor table.
-export type BackResult = boolean | null | undefined;
-
-export interface BackSubscription {
-  remove: () => void;
-}
-
-export interface BackHandlerAPI {
-  addEventListener: (
-    arg0: "hardwareBackPress",
-    arg1: () => BackResult
-  ) => BackSubscription;
-  exitApp: () => void;
+export interface NetInfoState {
+  type: string;
+  isConnected: boolean | null;
+  isInternetReachable: boolean | null;
+  details: any;
 }
 
 declare const _kw_default: { fetch: any; refresh: any; addEventListener: any };
 export { _kw_default as default };
 
-export declare function useNetInfo(...args: any[]): any;
+export declare function useNetInfo(): NetInfoState;
 
-export declare const addEventListener: any;
-export declare const refresh: any;
-export declare const fetch: any;
+export declare function addEventListener(arg0: (arg0: NetInfoState) => any): () => void;
+
+export declare function refresh(): Promise<NetInfoState>;
+
+export declare function fetch(): Promise<NetInfoState>;

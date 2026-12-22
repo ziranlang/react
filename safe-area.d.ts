@@ -1,22 +1,39 @@
 // Generated from the ZX01 image descriptor table.
-export type BackResult = boolean | null | undefined;
-
-export interface BackSubscription {
-  remove: () => void;
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
-export interface BackHandlerAPI {
-  addEventListener: (
-    arg0: "hardwareBackPress",
-    arg1: () => BackResult
-  ) => BackSubscription;
-  exitApp: () => void;
+export interface EdgeInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
 }
 
-export declare function useSafeAreaFrame(...args: any[]): any;
+export interface Metrics {
+  insets: EdgeInsets;
+  frame: Rect;
+}
 
-export declare function useSafeAreaInsets(...args: any[]): any;
+export declare function useSafeAreaFrame(): Rect;
 
-export declare const SafeAreaView: any;
-export declare const SafeAreaProvider: any;
-export declare const initialWindowMetrics: any | any;
+export declare function useSafeAreaInsets(): EdgeInsets;
+
+export declare function SafeAreaView(arg0: {
+  edges?: any;
+  mode?: "padding" | "margin";
+  children?: any;
+  style?: any;
+  testID?: string;
+}): any;
+
+export declare function SafeAreaProvider(arg0: {
+  initialMetrics?: Metrics | null;
+  children?: any;
+  style?: any;
+}): any;
+
+export declare const initialWindowMetrics: Metrics | null;
