@@ -169,12 +169,16 @@ static zx_value set_dimensions(zx_value dims) {
 /* Android restarts the activity for a new font size or density. Every other change
  * of the window reaches the viewport first, which costs no call into Java. */
 static zx_value dimension_watch(zx_value state) {
-  zx_value viewport =
-      zxv_truth(android_host) ? zxv_json_stringify(zxv_viewport()) : zxv_undefined();
-  if (zxv_is_string(viewport) && zxv_equal(viewport, u_get(state, "viewport"))) {
-    return zxv_undefined();
+  if (zxv_truth(android_host)) {
+    zx_value size = zxv_viewport(), width = u_get(size, "width"),
+             height = u_get(size, "height");
+    if (zxv_equal(width, u_get(state, "width")) &&
+        zxv_equal(height, u_get(state, "height"))) {
+      return zxv_undefined();
+    }
+    u_set(state, "width", width);
+    u_set(state, "height", height);
   }
-  u_set(state, "viewport", viewport);
   return dimension_sample(state);
 }
 

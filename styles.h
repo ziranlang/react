@@ -81,24 +81,6 @@ static int unitless(zx_value key) {
 }
 
 static zx_value css_name(zx_value key) {
-  /* Property names recur on every row. Keep the common ones out of the
-   * per-character conversion path without caching arbitrary user keys. */
-  if (u_is(key, "width") || u_is(key, "height") || u_is(key, "display") ||
-      u_is(key, "padding") || u_is(key, "gap") || u_is(key, "flex")) {
-    return key;
-  }
-  if (u_is(key, "flexDirection")) {
-    return zxv_string("flex-direction");
-  }
-  if (u_is(key, "flexShrink")) {
-    return zxv_string("flex-shrink");
-  }
-  if (u_is(key, "alignItems")) {
-    return zxv_string("align-items");
-  }
-  if (u_is(key, "justifyContent")) {
-    return zxv_string("justify-content");
-  }
   zx_value name = zxv_string("");
   for (size_t i = 0; i < u_length(key); i++) {
     unsigned code = (unsigned)zxv_char_code(key, i);
@@ -111,6 +93,30 @@ static zx_value css_name(zx_value key) {
   return name;
 }
 
+/* What a declaration writes before and after a number. Every render uses the same
+ * few names, so each is worked out once. The limit bounds invented names. */
+static zx_value style_parts;
+static int style_part_count;
+
+static zx_value style_part(zx_value key) {
+  if (!u_is_object(style_parts)) {
+    style_parts = zxv_object();
+  }
+  zx_value part = zxv_get(style_parts, key);
+  if (zxv_is_array(part)) {
+    return part;
+  }
+  int custom = u_length(key) >= 2 && zxv_char_code(key, 0) == '-' &&
+               zxv_char_code(key, 1) == '-';
+  part = zxv_list(u_suffix(custom ? key : css_name(key), ":"),
+                  zxv_string(custom || unitless(key) ? ";" : "px;"));
+  if (style_part_count < 512) {
+    style_part_count++;
+    zxv_set(style_parts, key, part);
+  }
+  return part;
+}
+
 static zx_value style_text(zx_value style) {
   zx_value keys = zxv_keys(style), text = zxv_string("");
   for (size_t i = 0; i < u_length(keys); i++) {
@@ -119,14 +125,13 @@ static zx_value style_text(zx_value style) {
         u_is(zxv_typeof(value), "boolean")) {
       continue;
     }
-    int custom = u_length(key) >= 2 && zxv_char_code(key, 0) == '-' &&
-                 zxv_char_code(key, 1) == '-';
-    text = zxv_concat(text, custom ? key : css_name(key));
-    text = zxv_concat(u_suffix(text, ":"), zxv_to_string(value));
-    if (zxv_is_number(value) && zxv_as_number(value) && !custom && !unitless(key)) {
-      text = u_suffix(text, "px");
+    zx_value part = style_part(key);
+    text = zxv_concat(zxv_concat(text, u_at(part, 0)), zxv_to_string(value));
+    if (zxv_is_number(value) && zxv_as_number(value)) {
+      text = zxv_concat(text, u_at(part, 1));
+    } else {
+      text = u_suffix(text, ";");
     }
-    text = u_suffix(text, ";");
   }
   return text;
 }

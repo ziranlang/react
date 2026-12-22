@@ -45,9 +45,30 @@ static zx_value area_metrics(void) {
                                u_get(window, "height")));
 }
 
+/* Unchanged metrics keep their object, so nothing renders for them. */
+static zx_value area_next(zx_value previous) {
+  static const char *insets[] = {"top", "right", "bottom", "left"},
+                    *frame[] = {"x", "y", "width", "height"};
+  zx_value next = area_metrics(), old = u_get(previous, "insets"),
+           new = u_get(next, "insets");
+  for (size_t i = 0; i < u_count(insets); i++) {
+    if (u_num(old, insets[i]) != u_num(new, insets[i])) {
+      return next;
+    }
+  }
+  old = u_get(previous, "frame");
+  new = u_get(next, "frame");
+  for (size_t i = 0; i < u_count(frame); i++) {
+    if (u_num(old, frame[i]) != u_num(new, frame[i])) {
+      return next;
+    }
+  }
+  return previous;
+}
+
 static zx_value area_update(zx_value setter, zx_value args) {
   (void)args;
-  return zxv_call1(setter, area_metrics());
+  return zxv_call1(setter, zxv_callback(area_next));
 }
 
 static zx_value area_watch(zx_value setter, zx_value args) {
@@ -60,8 +81,8 @@ static zx_value area_watch(zx_value setter, zx_value args) {
 
 static zx_value area_provider(zx_value props) {
   zx_value initial = u_get(props, "initialMetrics"),
-           pair =
-               zxv_call1(area_state, u_is_object(initial) ? initial : area_metrics());
+           pair = zxv_call1(
+               area_state, u_is_object(initial) ? initial : zxv_callback(area_metrics));
   zxv_call2(area_effect, zxv_bind(area_watch, u_at(pair, 1)), zxv_array());
   return zxv_call1(
       u_get(area_context, "Provider"),

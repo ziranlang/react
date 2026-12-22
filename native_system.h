@@ -43,6 +43,12 @@ static zx_value desktop_reply(zx_value op, zx_value args) {
   return zxv_undefined();
 }
 
+/* The provider's answer as text, or undefined when this host has none. */
+static zx_value host_answer(zx_value request) {
+  zx_value answer = zxv_call1(zxv_service("react"), request);
+  return zxv_is_string(answer) ? answer : zxv_undefined();
+}
+
 static zx_value host_reply(zx_value op, zx_value args) {
   if (!zxv_truth(android_host)) {
     zx_value reply = desktop_reply(op, args);
@@ -53,9 +59,9 @@ static zx_value host_reply(zx_value op, zx_value args) {
   if (zxv_truth(android_host) || u_is(op, "networkState") || u_is(op, "safeArea") ||
       u_is(op, "getColorScheme") || u_is(op, "isRTL") || u_is(op, "localeIdentifier") ||
       u_is(op, "doLeftAndRightSwapInRTL")) {
-    zx_value request = zxv_json_stringify(zxv_record("op", op, "args", args));
-    zx_value result = zxv_call1(zxv_service("react"), request);
-    if (zxv_is_string(result)) {
+    zx_value result =
+        host_answer(zxv_json_stringify(zxv_record("op", op, "args", args)));
+    if (!u_is_undefined(result)) {
       zx_value parsed = zxv_json_parse_safe(result);
       if (zxv_truth(u_get(parsed, "ok"))) {
         return u_get(parsed, "value");
@@ -205,7 +211,27 @@ static zx_value observe(zx_value state, zx_value sample, double period) {
   return zxv_record("remove", zxv_bind(end_observation, state));
 }
 
+/* An observed state rarely changes, so compare Android's answer before reading it. */
+static int same_answer(zx_value state) {
+  if (!zxv_truth(android_host)) {
+    return 0;
+  }
+  zx_value request = u_get(state, "request"), answer = zxv_get(observed, request);
+  if (u_is_undefined(answer)) {
+    answer = host_answer(request);
+    zxv_set(observed, request, answer);
+  }
+  if (!u_is_undefined(answer) && zxv_equal(answer, u_get(state, "answer"))) {
+    return 1;
+  }
+  u_set(state, "answer", answer);
+  return 0;
+}
+
 static zx_value sample_system(zx_value state) {
+  if (same_answer(state)) {
+    return zxv_undefined();
+  }
   zx_value listener = u_get(state, "listener"), op = u_get(state, "op"),
            value = zxv_get(observed, op);
   if (u_is_undefined(value)) {
@@ -250,8 +276,10 @@ static zx_value observe_system(zx_value op, zx_value args) {
       zxv_throw(zxv_error(zxv_string("Unknown accessibility event")));
     }
   }
-  zx_value state = zxv_record("op", op, "event", event, "listener", listener,
-                              "previous", host_sync(op, zxv_array()));
+  zx_value state =
+      zxv_record("op", op, "event", event, "listener", listener, "previous",
+                 host_sync(op, zxv_array()), "request",
+                 zxv_json_stringify(zxv_record("op", op, "args", zxv_array())));
   return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
 }
 
