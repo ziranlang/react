@@ -140,8 +140,13 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
     tree_path = path;
     tree_overflow = overflow;
     view = zxv_undefined();
-  } else if ((!root || !zxv_truth(u_get(frame, "resolvedRoot"))) &&
-             (!u_is_object(view) || !zxv_equal(view, u_get(frame, "memoView")))) {
+  } else if (root && zxv_truth(u_get(frame, "resolvedRoot"))) {
+    /* The component resolves its own children and event props. */
+    if (u_is_object(view) && u_is_object(u_get(view, "component"))) {
+      view = draw_component(u_get(view, "component"), u_get(view, "props"),
+                            u_get(view, "key"));
+    }
+  } else if (!u_is_object(view) || !zxv_equal(view, u_get(frame, "memoView"))) {
     view = snapshot_children(view);
   }
   u_set(frame, "memoView", zxv_undefined());
@@ -209,8 +214,8 @@ zx_value react_root(zx_value render) {
   return zxv_bind(refresh, instance(render));
 }
 
-/* AppRegistry always invokes a wrapped component. Its child frame has already
- * resolved lazy children and adapted event props before returning to the root. */
+/* AppRegistry always renders one wrapped component. Its child frame resolves lazy
+ * children and adapts event props, so the root must not do that again. */
 zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
   zx_value frame = instance(render);
   u_set(frame, "provider", context);

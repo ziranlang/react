@@ -1,4 +1,6 @@
 import {
+  AppRegistry,
+  renderApplication,
   unstable_DEFAULT_INITIAL_NUM_TO_RENDER as initial,
   unstable_VirtualArray as VirtualArray,
   unstable_VirtualColumnGenerator as generator,
@@ -23,6 +25,15 @@ export function probe() {
     throw new Error("Wrong initial count");
   }
   if ((scrollParent as any)(null) !== null) throw new Error("Unexpected scroll parent");
+  // A registered root draws its component, not a description of it.
+  AppRegistry.registerComponent("Plain", () => (props: any) => props.title, false);
+  AppRegistry.runApplication(
+    "Plain",
+    { rootTag: 3, initialProps: { title: "Shown" } },
+    1
+  );
+  if (renderApplication(3) !== "Shown") throw new Error("The root was not drawn");
+  AppRegistry.unmountApplicationComponentAtRootTag(3);
   return 43;
 }
 
