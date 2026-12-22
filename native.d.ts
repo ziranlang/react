@@ -3083,6 +3083,62 @@ export interface ScrollViewInstance {
 }
 
 export type ScrollResponderType = ScrollViewImperativeMethods;
+
+export interface NativeMethods {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
+}
+
+export type FlatListInstance = FlatList;
+export type FlatList<ItemT = any> = {
+  scrollToEnd: (arg0?: { animated?: boolean | null } | null) => void;
+  scrollToIndex: (arg0: {
+    animated?: boolean | null;
+    index: number;
+    viewOffset?: number;
+    viewPosition?: number;
+  }) => void;
+  scrollToItem: (arg0: {
+    animated?: boolean | null;
+    item: ItemT;
+    viewOffset?: number;
+    viewPosition?: number;
+  }) => void;
+  scrollToOffset: (arg0: { animated?: boolean | null; offset: number }) => void;
+};
+
+export interface SectionListInstance {
+  scrollToLocation: (arg0: ScrollToLocationParamsType) => void;
+}
+
+export type AccessibilityProps = Pick<
+  ViewProps,
+  | "accessible"
+  | "accessibilityLabel"
+  | "accessibilityHint"
+  | "accessibilityRole"
+  | "accessibilityState"
+  | "accessibilityValue"
+  | "accessibilityActions"
+  | "accessibilityLiveRegion"
+  | "accessibilityViewIsModal"
+  | "accessibilityElementsHidden"
+>;
+export type TransformsStyle = Pick<ViewStyle, "transform" | "transformOrigin">;
+
+export interface NativeColorValue {
+  dynamic: DynamicColorIOSTuple;
+}
+
+export type OpaqueColorValue = NativeColorValue;
 export type SwitchInstance = HostInstance;
 export type TextInputInstance = HostInstance;
 export type TouchableOpacityProps = TouchableProps;
@@ -3265,21 +3321,6 @@ export interface NetworkPart {
   blob?: BlobData;
   base64?: string;
 }
-
-export interface NativeMethods {
-  focus: () => void;
-  blur: () => void;
-  measure: (arg0: MeasureOnSuccessCallback) => void;
-  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
-  measureLayout: (
-    arg0: HostInstance,
-    arg1: MeasureInWindowOnSuccessCallback,
-    arg2?: () => void
-  ) => void;
-  setNativeProps: (arg0: Record<string, unknown>) => void;
-}
-
-export type FlatListInstance = FlatList;
 
 export type ViewInstance = HostInstance;
 export type TextInstance = HostInstance;
@@ -3611,22 +3652,6 @@ export interface FlatListHandle {
   }) => void;
 }
 
-export type FlatList<ItemT = any> = {
-  scrollToEnd: (arg0?: { animated?: boolean | null } | null) => void;
-  scrollToIndex: (arg0: {
-    animated?: boolean | null;
-    index: number;
-    viewOffset?: number;
-    viewPosition?: number;
-  }) => void;
-  scrollToItem: (arg0: {
-    animated?: boolean | null;
-    item: ItemT;
-    viewOffset?: number;
-    viewPosition?: number;
-  }) => void;
-  scrollToOffset: (arg0: { animated?: boolean | null; offset: number }) => void;
-};
 export type Section<T = any> = {
   key?: string;
   title?: string;
@@ -3956,32 +3981,6 @@ export declare function ImageBackground(arg0: ImageBackgroundProps): any;
 export declare function VirtualizedList(arg0: VirtualizedListProps): any;
 
 export declare const FlatList: <ItemT = any>(arg0: FlatListProps<ItemT>) => any;
-
-export interface SectionListInstance {
-  scrollToLocation: (arg0: ScrollToLocationParamsType) => void;
-}
-
-export type AccessibilityProps = Pick<
-  ViewProps,
-  | "accessible"
-  | "accessibilityLabel"
-  | "accessibilityHint"
-  | "accessibilityRole"
-  | "accessibilityState"
-  | "accessibilityValue"
-  | "accessibilityActions"
-  | "accessibilityLiveRegion"
-  | "accessibilityViewIsModal"
-  | "accessibilityElementsHidden"
->;
-
-export type TransformsStyle = Pick<ViewStyle, "transform" | "transformOrigin">;
-
-export interface NativeColorValue {
-  dynamic: DynamicColorIOSTuple;
-}
-
-export type OpaqueColorValue = NativeColorValue;
 export declare const Animated: AnimatedAPI;
 
 export declare function ScrollView(arg0: ScrollViewProps): any;
