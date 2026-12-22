@@ -12,7 +12,7 @@ export function probe() {
     soundFolder: () => new Sound("missing.wav", ""),
     soundCallback: () => new Sound("missing.wav", () => {}),
     soundCategory: () => Sound.setCategory("Playback", true) ?? true,
-    value: () => new Animated.Value(),
+    value: () => new Animated.Value(0),
     point: () => new Animated.ValueXY(),
     color: () => new Animated.Color(),
     event: () => Animated.event([null]),
