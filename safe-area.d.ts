@@ -22,6 +22,7 @@ export interface Rect {
   height: number;
 }
 
+export type JSXRoot = "AppRegistry";
 export type BackResult = boolean | null | undefined;
 
 export interface BackSubscription {

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apps mount in a root view that fills the window. Back works without focus, and `Modal` covers the window.
+- Safe-area insets and window size on Android leave out the system bars the app already avoids.
 - Programs link only the React members they use.
 - Plain React Native views, text and controls have React Native 0.88.1's Android defaults.
 - Animations, gestures, press timing, colors and platform calls follow React Native 0.88.1's rules.

@@ -4,6 +4,9 @@ function Screen(props: { title: string }) {
   return props.title;
 }
 
+/* The app sits inside the root view. */
+const shown = (tag: number) => (renderApplication(tag) as any).children[0];
+
 export function probe() {
   AppRegistry.registerComponent("Gallery", () => Screen);
   AppRegistry.registerComponent("Details", () => Screen, true);
@@ -14,12 +17,12 @@ export function probe() {
     rootTag: 5,
     initialProps: { title: "First" }
   });
-  if (renderApplication(5) !== "First") throw new Error("Missing app root");
+  if (shown(5) !== "First") throw new Error("Missing app root");
   AppRegistry.setSurfaceProps("Gallery", {
     rootTag: 5,
     initialProps: { title: "Second" }
   });
-  if (renderApplication(5) !== "Second") throw new Error("Missing props update");
+  if (shown(5) !== "Second") throw new Error("Missing props update");
   AppRegistry.runApplication(
     "Details",
     {
@@ -28,7 +31,7 @@ export function probe() {
     },
     1
   );
-  if (renderApplication(6) !== "Third") throw new Error("Explicit display mode");
+  if (shown(6) !== "Third") throw new Error("Explicit display mode");
   AppRegistry.unmountApplicationComponentAtRootTag(5);
   AppRegistry.unmountApplicationComponentAtRootTag(6);
   if (renderApplication(5) !== null) throw new Error("Stale app root");

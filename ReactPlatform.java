@@ -231,10 +231,12 @@ public final class ReactPlatform {
         Activity current = window.get();
         View content =
             current == null ? null : current.findViewById(android.R.id.content);
-        int width = content != null && content.getWidth() > 0 ? content.getWidth()
-                                                              : app.widthPixels;
-        int height = content != null && content.getHeight() > 0 ? content.getHeight()
-                                                                : app.heightPixels;
+        int width = app.widthPixels, height = app.heightPixels;
+        if (content != null && content.getWidth() > 0 && content.getHeight() > 0) {
+            Rect area = appArea(content);
+            width = area.width();
+            height = area.height();
+        }
         return new JSONObject()
             .put("os", "android")
             .put("window",
@@ -245,6 +247,22 @@ public final class ReactPlatform {
             .put("height", screen.heightPixels / screen.density)
             .put("scale", screen.density)
             .put("fontScale", resources.getConfiguration().fontScale);
+    }
+    // The part of the window the app draws in. The activity can already keep it
+    // clear of the system bars with padding.
+    private static Rect appArea(View content) {
+        int[] at = new int[2];
+        content.getLocationInWindow(at);
+        Rect area = new Rect(
+            at[0], at[1], at[0] + content.getWidth(), at[1] + content.getHeight());
+        View host = ((ViewGroup) content).getChildAt(0);
+        if (host != null) {
+            area.left += host.getPaddingLeft();
+            area.top += host.getPaddingTop();
+            area.right -= host.getPaddingRight();
+            area.bottom -= host.getPaddingBottom();
+        }
+        return area;
     }
     private Activity activity() {
         Activity a = window.get();
@@ -794,31 +812,32 @@ public final class ReactPlatform {
                 return null;
             }
             case "safeArea": {
-                Activity current = activity();
+                Activity current = window.get();
+                if (current == null)
+                    return new JSONObject();
                 View content = current.findViewById(android.R.id.content);
                 View root = current.getWindow().getDecorView();
                 android.view.WindowInsets insets =
                     Build.VERSION.SDK_INT >= 23 ? root.getRootWindowInsets() : null;
                 if (insets == null || content == null)
                     return new JSONObject();
-                int[] location = new int[2];
-                content.getLocationInWindow(location);
+                // Only the part of a bar that covers the app counts.
+                Rect area = appArea(content);
                 float density = current.getResources().getDisplayMetrics().density;
                 return new JSONObject()
                     .put("paddingTop",
-                        Math.max(0, insets.getStableInsetTop() - location[1]) / density)
+                        Math.max(0, insets.getStableInsetTop() - area.top) / density)
                     .put("paddingLeft",
-                        Math.max(0, insets.getStableInsetLeft() - location[0])
-                            / density)
+                        Math.max(0, insets.getStableInsetLeft() - area.left) / density)
                     .put("paddingBottom",
                         Math.max(0,
-                            insets.getStableInsetBottom() + location[1]
-                                + content.getHeight() - root.getHeight())
+                            insets.getStableInsetBottom() + area.bottom
+                                - root.getHeight())
                             / density)
                     .put("paddingRight",
                         Math.max(0,
-                            insets.getStableInsetRight() + location[0]
-                                + content.getWidth() - root.getWidth())
+                            insets.getStableInsetRight() + area.right
+                                - root.getWidth())
                             / density);
             }
             case "currentState":

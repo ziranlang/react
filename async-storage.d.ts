@@ -25,6 +25,7 @@ export interface AsyncStorage {
   multiMerge: any;
 }
 
+export type JSXRoot = "AppRegistry";
 export type BackResult = boolean | null | undefined;
 
 export interface BackSubscription {

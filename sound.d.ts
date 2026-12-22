@@ -50,6 +50,7 @@ export interface SoundClass {
   CACHES: string;
 }
 
+export type JSXRoot = "AppRegistry";
 export type BackResult = boolean | null | undefined;
 
 export interface BackSubscription {

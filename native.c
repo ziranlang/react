@@ -617,6 +617,11 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_managers.h"
 
 /* Public signatures share the C99 descriptor used by every frontend. */
+
+/* The compiler reads this name: in a program that imports AppRegistry, component
+ * tags make React elements. */
+typedef enum { ZX_NAME("AppRegistry") app_root } JSXRoot;
+
 enum BackEvent { hardwareBackPress };
 
 typedef union BackResult {

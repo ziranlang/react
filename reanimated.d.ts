@@ -1,4 +1,5 @@
 // Generated from the ZX01 image descriptor table.
+export type JSXRoot = "AppRegistry";
 export type BackResult = boolean | null | undefined;
 
 export interface BackSubscription {

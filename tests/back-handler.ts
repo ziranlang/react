@@ -1,4 +1,4 @@
-import { BackHandler, View } from "../native.c";
+import { AppRegistry, BackHandler, View, renderApplication } from "../native.c";
 
 export function probe() {
   const calls: number[] = [];
@@ -15,6 +15,15 @@ export function probe() {
   if (calls.join(",") !== "2") {
     throw new Error("Back listener order/consumption");
   }
+  /* Back also arrives when nothing in the app has the focus. */
+  AppRegistry.registerComponent("Back", () => () => null);
+  AppRegistry.runApplication("Back", { rootTag: 7 }, 1);
+  const root = renderApplication(7) as any;
+  if (!root.props.onDocumentKeyDown({ key: "Escape" }) || calls.join(",") !== "2,2") {
+    throw new Error("Back without focus");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(7);
+  calls.pop();
   second.remove();
   view.props.onKeyDown({ key: "Escape" });
   if (calls.join(",") !== "2,1") {
