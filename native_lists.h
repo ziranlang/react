@@ -4,15 +4,14 @@ static unsigned list_id;
 static zx_value list_move(zx_value state, zx_value args) {
   zx_value options = u_at(args, 0), props = u_get(state, "props"),
            index = u_get(options, "index");
-  double offset = u_num(options, "offset"), row = u_num(state, "row"),
-         viewport = u_num(state, "viewport");
+  double offset = u_num(options, "offset"), viewport = u_num(state, "viewport");
   if (zxv_is_number(index)) {
     double n = u_value_number(index);
     if (n < 0 || n >= u_num(state, "count") || floor(n) != n) {
       zxv_throw(zxv_error(zxv_string("scrollToIndex out of range")));
       return zxv_undefined();
     }
-    if (row <= 0) {
+    if (!zxv_truth(u_get(state, "layout"))) {
       zx_value failure = u_get(props, "onScrollToIndexFailed");
       if (u_is_function(failure)) {
         return zxv_call1(failure,
@@ -22,8 +21,7 @@ static zx_value list_move(zx_value state, zx_value args) {
       zxv_throw(zxv_error(zxv_string("scrollToIndex requires getItemLayout")));
       return zxv_undefined();
     }
-    zx_value layout =
-        zxv_call2(u_get(props, "getItemLayout"), u_get(state, "items"), index);
+    zx_value layout = list_frame(props, u_get(state, "items"), n);
     offset = u_num(layout, "offset") -
              u_num(options, "viewPosition") * (viewport - u_num(layout, "length")) -
              u_num(options, "viewOffset");
@@ -103,7 +101,7 @@ static zx_value list_bind(zx_value binding, zx_value props, zx_value items,
   u_set(state, "getter", getter);
   u_set(state, "offsets", u_get(props, "sectionOffsets"));
   u_number(state, "count", count);
-  u_set(state, "row", u_get(binding, "row"));
+  u_set(state, "layout", u_get(binding, "layout"));
   u_set(state, "horizontal", u_get(binding, "horizontal"));
   u_set(binding, "state", state);
   zxv_call3(list_imperative, u_get(props, "ref"), zxv_bind(list_handle, state),
@@ -138,14 +136,16 @@ static void list_visible(zx_value binding, zx_value target) {
   double offset = u_num(target, x ? "scrollLeft" : "scrollTop"),
          viewport = u_num(target, x ? "clientWidth" : "clientHeight"),
          size = u_num(target, x ? "scrollWidth" : "scrollHeight"),
-         row = u_num(state, "row"), count = u_num(state, "count");
+         count = u_num(state, "count");
   u_number(state, "offset", offset);
   u_number(state, "viewport", viewport);
   if (viewport <= 0 || count <= 0) {
     return;
   }
-  if (row > 0 && size < count * row) {
-    size = count * row;
+  int laid_out = zxv_truth(u_get(state, "layout"));
+  zx_value items = u_get(state, "items");
+  if (laid_out) {
+    size = fmax(size, list_extent(props, items, count));
   }
   u_number(state, "size", size);
   double distance = size - viewport - offset;
@@ -157,18 +157,13 @@ static void list_visible(zx_value binding, zx_value target) {
     u_number(state, "end", size);
     zxv_call1(end, zxv_record("distanceFromEnd", zxv_number(distance)));
   }
-  if (!u_is_function(changed) || row <= 0) {
+  if (!u_is_function(changed) || !laid_out) {
     return;
   }
-  double first = floor(offset / row), last = ceil((offset + viewport) / row);
-  if (first < 0) {
-    first = 0;
-  }
-  if (last > count) {
-    last = count;
-  }
+  double first = list_boundary(props, items, count, offset, 1);
+  double last = list_boundary(props, items, count, offset + viewport, 0);
   /* Scrolling within the same rows should not allocate a new set of tokens. */
-  zx_value items = u_get(state, "items"), keys = u_get(props, "keyExtractor");
+  zx_value keys = u_get(props, "keyExtractor");
   if (zxv_equal(items, u_get(state, "visibleItems")) &&
       zxv_equal(keys, u_get(state, "visibleKeys")) &&
       zxv_equal(u_get(state, "first"), zxv_number(first)) &&

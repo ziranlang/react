@@ -389,17 +389,7 @@ static zx_value spacer_view(int horizontal, double size) {
   return view(zxv_record("style", style));
 }
 
-/* Windowed FlatList rows need one uniform size. `getItemLayout` reports it;
- * lists without it keep rendering every row as before. */
-static double list_row_size(zx_value props, zx_value items, double count) {
-  zx_value layout = u_get(props, "getItemLayout");
-  if (!u_is_function(layout) || count < 1) {
-    return 0;
-  }
-  zx_value cell = zxv_call2(layout, items, zxv_number(0));
-  double row = u_is_object(cell) ? u_value_number(u_get(cell, "length")) : 0;
-  return u_is_finite(row) && row > 0 ? row : 0;
-}
+#include "native_list_layout.h"
 
 static double list_initial_window(zx_value props, double count) {
   double initial = u_value_number(u_get(props, "initialNumToRender"));
@@ -412,8 +402,9 @@ static double list_initial_window(zx_value props, double count) {
 /* One viewport of rows on each side of the visible range keeps the render
  * ahead of the scroll without pinning the whole list in memory. */
 static int list_window(zx_value binding, zx_value node, double *start, double *span) {
-  double row = u_num(binding, "row");
-  if (!(row > 0) || !u_is_object(node)) {
+  zx_value state = u_get(binding, "state");
+  double count = u_num(state, "count");
+  if (!zxv_truth(u_get(binding, "layout")) || count < 1 || !u_is_object(node)) {
     return 0;
   }
   int horizontal = zxv_truth(u_get(binding, "horizontal"));
@@ -430,14 +421,17 @@ static int list_window(zx_value binding, zx_value node, double *start, double *s
   if (!u_is_finite(viewport) || viewport < 0) {
     viewport = 0;
   }
-  double overscan = ceil(viewport / row);
-  double first = floor(offset / row) - overscan;
-  double last = ceil((offset + viewport) / row) + overscan;
+  zx_value props = u_get(state, "props"), items = u_get(state, "items");
+  double first = list_boundary(props, items, count, fmax(0, offset - viewport), 1);
+  double last = list_boundary(props, items, count, offset + 2 * viewport, 0);
+  if (first >= count) {
+    first = count - 1;
+  }
   if (last < first + 1) {
     last = first + 1;
   }
-  if (first < 0) {
-    first = 0;
+  if (last > count) {
+    last = count;
   }
   *start = first;
   *span = last - first;
@@ -482,7 +476,7 @@ static zx_value list_scrolled(zx_value binding, zx_value args) {
   return scroll_reported(forward, node);
 }
 
-/* Fixed layouts keep one cell per index so the spacer sums stay exact.
+/* Known layouts keep one cell per index so the spacer sums stay exact.
  * Without virtualization a null row leaves no cell, as before. */
 static void list_row(zx_value rows, zx_value render, zx_value extractor, zx_value items,
                      zx_value getter, size_t index, double row_size, int horizontal) {
@@ -524,7 +518,7 @@ static void list_component(zx_value rows, zx_value component) {
 
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
-  double row = list_row_size(props, items, count);
+  int laid_out = u_is_function(u_get(props, "getItemLayout")) && count > 0;
   int horizontal = zxv_truth(u_read(props, "horizontal"));
   zx_value render = u_get(props, "renderItem"),
            extractor = u_get(props, "keyExtractor");
@@ -534,15 +528,15 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
       zxv_call1(state_hook, zxv_record("start", zxv_number(0), "span",
                                        zxv_number(list_initial_window(props, count))));
   zx_value window = u_at(hooks, 0), dispatch = u_at(hooks, 1);
-  zx_value binding = zxv_record("dispatch", dispatch, "horizontal",
-                                zxv_boolean(horizontal), "row", zxv_number(row),
-                                "onScroll", u_get(props, "onScroll"), "window", window);
+  zx_value binding = zxv_record(
+      "dispatch", dispatch, "horizontal", zxv_boolean(horizontal), "layout",
+      zxv_boolean(laid_out), "onScroll", u_get(props, "onScroll"), "window", window);
 
   zx_value state = list_bind(binding, props, items, getter, count);
   zx_value rows = zxv_array();
   if (count < 1) {
     list_component(rows, u_get(props, "ListEmptyComponent"));
-  } else if (row > 0) {
+  } else if (laid_out) {
     double start = u_value_number(u_get(window, "start"));
     double span = u_value_number(u_get(window, "span"));
     if (!u_is_finite(start) || start < 0) {
@@ -558,13 +552,19 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
       span = count - start;
     }
     if (start > 0) {
-      u_push(rows, spacer_view(horizontal, start * row));
+      u_push(rows,
+             spacer_view(horizontal, u_num(list_frame(props, items, start), "offset")));
     }
     for (double index = start; index < start + span; index++) {
-      list_row(rows, render, extractor, items, getter, (size_t)index, row, horizontal);
+      double length = u_num(list_frame(props, items, index), "length");
+      list_row(rows, render, extractor, items, getter, (size_t)index, length,
+               horizontal);
     }
     if (start + span < count) {
-      u_push(rows, spacer_view(horizontal, (count - start - span) * row));
+      zx_value last = list_frame(props, items, start + span - 1);
+      double end = u_num(last, "offset") + u_num(last, "length");
+      u_push(rows,
+             spacer_view(horizontal, fmax(0, list_extent(props, items, count) - end)));
     }
   } else {
     for (size_t i = 0; i < count; i++) {
@@ -576,7 +576,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
 
   zx_value extra = zxv_record("onScroll", zxv_bind(list_scrolled, binding));
   u_set(extra, "id", u_get(state, "id"));
-  if (row > 0 || u_is_function(u_get(props, "onEndReached")) ||
+  if (laid_out || u_is_function(u_get(props, "onEndReached")) ||
       zxv_truth(u_get(props, "ref"))) {
     u_set(extra, "onScrollLayout", zxv_bind(list_layout, binding));
   }
