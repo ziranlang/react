@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Java programs can import `ziran.React` to build windows with state and event handlers.
 - Apps mount in a root view that fills the window. Back works without focus, and `Modal` covers the window.
 - Safe-area insets and window size on Android leave out the system bars the app already avoids.
 - Programs link only the React members they use.
