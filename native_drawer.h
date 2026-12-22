@@ -49,7 +49,7 @@ static zx_value drawer_show(zx_value state, int open) {
   call_responder(props, "onDrawerStateChanged", zxv_string("Settling"));
   zx_value config =
       zxv_record("toValue", zxv_number(open), "duration", zxv_number(220));
-  zx_value animation = anim_driver(zxv_boolean(0), zxv_list(value, config));
+  zx_value animation = anim_driver(zxv_string("timing"), zxv_list(value, config));
   return zxv_method1(animation, "start", zxv_bind(drawer_done, state));
 }
 

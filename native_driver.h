@@ -22,9 +22,13 @@ static zx_value graph_read(zx_value node, int depth) {
   }
   if (u_is(kind, "interpolation")) {
     zx_value parent = graph_node(u_get(node, "parent"));
-    return anim_range(
-        zxv_record("config", config, "parent", graph_read(parent, depth + 1)),
-        zxv_undefined());
+    zx_value range =
+                 zxv_record("config", config, "parent", graph_read(parent, depth + 1)),
+             outs = u_get(config, "outputRange");
+    if (zxv_is_string(u_at(outs, 0))) {
+      range_strings(range, outs);
+    }
+    return anim_range(range, zxv_undefined());
   }
   if (u_is(kind, "style") || u_is(kind, "props")) {
     zx_value map = zxv_get(config, kind), keys = zxv_keys(map), out = zxv_object();
@@ -157,9 +161,8 @@ static zx_value graph_animate(zx_value ignored, zx_value args) {
   if (zxv_is_number(u_get(config, "initialVelocity"))) {
     u_set(config, "velocity", u_get(config, "initialVelocity"));
   }
-  zx_value driver = u_is(kind, "decay") ? motion_decay(node, config)
-                                        : anim_driver(zxv_boolean(u_is(kind, "spring")),
-                                                      zxv_list(node, config));
+  zx_value driver = anim_driver(u_is(kind, "frames") ? zxv_string("timing") : kind,
+                                zxv_list(node, config));
   if (anim_num(config, "iterations", 1) != 1) {
     driver = motion_group(zxv_string("loop"), zxv_list(driver, config));
   }
@@ -262,7 +265,9 @@ static zx_value graph_operation(zx_value op, zx_value args) {
     return zxv_method1(channel, "setValue", value);
   }
   if (u_is(op, "setAnimatedNodeOffset")) {
-    return zxv_method1(channel, "setOffset", value);
+    zxv_method1(channel, "setOffset", value);
+    graph_update(node, 0);
+    return zxv_undefined();
   }
   if (u_is(op, "flattenAnimatedNodeOffset")) {
     return zxv_method0(channel, "flattenOffset");

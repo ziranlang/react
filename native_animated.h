@@ -14,6 +14,11 @@ static double anim_num(zx_value record, const char *name, double initial) {
   return zxv_is_number(v) ? u_value_number(v) : initial;
 }
 
+static zx_value anim_listeners(zx_value node);
+static zx_value motion_group(zx_value kind, zx_value args);
+
+#include "native_interpolation.h"
+
 static zx_value anim_read(zx_value v) {
   if (!u_is_object(v)) {
     return v;
@@ -62,27 +67,51 @@ static zx_value anim_components(zx_value node, zx_value v) {
       "b", zxv_number(color_byte(n, 256)), "a", zxv_number(color_byte(n, 1) / 255));
 }
 
-static void anim_notify(zx_value node) {
-  u_number(node, "revision", u_num(node, "revision") + 1);
-  zx_value listeners = u_get(node, "listeners");
-  size_t count = u_length(listeners);
-  if (!count) {
-    return;
-  }
-  zx_value value = anim_read(node);
-  if (!u_is_object(u_get(node, "x"))) {
-    value = zxv_record("value", value);
-  }
-  for (size_t i = 0; i < count; i++) {
+/* A copy lets a listener add or remove listeners while it runs. */
+static void anim_tell(zx_value node, zx_value value) {
+  zx_value listeners = zxv_method0(u_get(node, "listeners"), "slice");
+  for (size_t i = 0; i < u_length(listeners); i++) {
     zxv_call1(u_get(u_at(listeners, i), "fn"), value);
   }
 }
 
+static void anim_notify(zx_value node) {
+  u_number(node, "revision", u_num(node, "revision") + 1);
+  if (u_length(u_get(node, "listeners"))) {
+    anim_tell(node, zxv_record("value", anim_read(node)));
+  }
+}
+
+static int anim_node(zx_value value) {
+  return u_is_object(value) && u_is_function(u_get(value, "__getValue"));
+}
+
+static zx_value anim_joint(zx_value binding, zx_value args) {
+  (void)args;
+  zxv_call1(u_get(binding, "fn"), anim_read(u_get(binding, "node")));
+  return zxv_undefined();
+}
+
 static zx_value anim_listen(zx_value node, zx_value args) {
-  zx_value number = zxv_number(u_num(node, "serial") + 1), id = zxv_to_string(number);
+  zx_value number = zxv_number(u_num(node, "serial") + 1), id = zxv_to_string(number),
+           entry = zxv_record("id", id, "fn", u_at(args, 0));
   u_set(node, "serial", number);
-  u_push(u_get(node, "listeners"), zxv_record("id", id, "fn", u_at(args, 0)));
+  /* A pair hears each axis and reports both. */
+  if (u_is_object(u_get(node, "x"))) {
+    zx_value joint =
+        zxv_bind(anim_joint, zxv_record("node", node, "fn", u_at(args, 0)));
+    u_set(entry, "x", zxv_method1(u_get(node, "x"), "addListener", joint));
+    u_set(entry, "y", zxv_method1(u_get(node, "y"), "addListener", joint));
+  }
+  u_push(u_get(node, "listeners"), entry);
   return id;
+}
+
+static void anim_unhear(zx_value node, zx_value entry) {
+  if (!u_is_undefined(u_get(entry, "x"))) {
+    zxv_method1(u_get(node, "x"), "removeListener", u_get(entry, "x"));
+    zxv_method1(u_get(node, "y"), "removeListener", u_get(entry, "y"));
+  }
 }
 
 static zx_value anim_remove(zx_value node, zx_value args) {
@@ -91,6 +120,8 @@ static zx_value anim_remove(zx_value node, zx_value args) {
     zx_value entry = u_at(listeners, i);
     if (!zxv_equal(u_get(entry, "id"), u_at(args, 0))) {
       u_push(keep, entry);
+    } else {
+      anim_unhear(node, entry);
     }
   }
   u_set(node, "listeners", keep);
@@ -99,6 +130,9 @@ static zx_value anim_remove(zx_value node, zx_value args) {
 
 static zx_value anim_clear(zx_value node, zx_value args) {
   (void)args;
+  for (size_t i = 0; i < u_length(u_get(node, "listeners")); i++) {
+    anim_unhear(node, u_at(u_get(node, "listeners"), i));
+  }
   u_set(node, "listeners", zxv_array());
   return zxv_undefined();
 }
@@ -108,52 +142,93 @@ static zx_value anim_has(zx_value node, zx_value args) {
   return zxv_boolean(u_length(u_get(node, "listeners")) > 0);
 }
 
+static zx_value anim_listeners(zx_value node) {
+  u_set(node, "addListener", zxv_bind(anim_listen, node));
+  u_set(node, "removeListener", zxv_bind(anim_remove, node));
+  u_set(node, "removeAllListeners", zxv_bind(anim_clear, node));
+  u_set(node, "hasListeners", zxv_bind(anim_has, node));
+  return node;
+}
+
 static void anim_finish(zx_value node, int finished) {
   zx_value active = u_get(node, "active");
   if (!u_is_object(active)) {
     return;
   }
   u_set(node, "active", zxv_undefined());
-  zx_value fn = u_get(active, "callback");
+  zx_value fn = u_get(active, "callback"),
+           complete = u_get(u_get(active, "config"), "onComplete"),
+           result = zxv_record("finished", zxv_boolean(finished));
+  if (u_is_function(complete)) {
+    zxv_call1(complete, result);
+  }
   if (u_is_function(fn)) {
-    zxv_call1(fn, zxv_record("finished", zxv_boolean(finished)));
+    zxv_call1(fn, result);
   }
 }
 
+static zx_value anim_set(zx_value input) {
+  if (u_is_undefined(input)) {
+    zxv_throw(
+        zxv_error(zxv_string("AnimatedValue: Attempting to set value to undefined")));
+  }
+  return input;
+}
+
+static void anim_untrack(zx_value node) {
+  zx_value tracking = u_get(node, "tracking");
+  u_set(node, "tracking", zxv_undefined());
+  for (size_t i = 0; i < u_length(tracking); i++) {
+    zx_value entry = u_at(tracking, i);
+    zxv_method1(u_get(entry, "node"), "removeListener", u_get(entry, "id"));
+  }
+}
+
+/* Only a new value reaches listeners. An offset shows with the next one. */
 static zx_value anim_change(zx_value binding, zx_value args) {
   zx_value node = u_get(binding, "node"), op = u_get(binding, "op"),
-           input = u_at(args, 0);
-  int stop = u_is(op, "stopAnimation"), reset = u_is(op, "resetAnimation");
-  if (stop || reset || u_is(op, "setValue")) {
-    anim_finish(node, 0);
-  }
-  zx_value keys = anim_channels(node);
+           input = u_at(args, 0), keys = anim_channels(node);
+  int stop = u_is(op, "stopAnimation"), reset = u_is(op, "resetAnimation"),
+      set = u_is(op, "setValue"), offset = u_is(op, "setOffset");
   if (u_length(keys)) {
-    zx_value parts = (stop || reset || u_is_undefined(input))
-                         ? zxv_undefined()
-                         : anim_components(node, input);
+    zx_value parts = set || offset ? anim_components(node, input) : zxv_undefined();
     for (size_t i = 0; i < u_length(keys); i++) {
-      zx_value key = u_at(keys, i), channel = zxv_get(node, key);
-      zxv_call1(zxv_get(channel, op),
-                u_is_object(parts) ? zxv_get(parts, key) : zxv_undefined());
+      zx_value key = u_at(keys, i), change = zxv_get(zxv_get(node, key), op);
+      if (set || offset) {
+        zxv_call1(change, zxv_get(parts, key));
+      } else {
+        zxv_call0(change);
+      }
     }
-  } else if (reset) {
-    u_set(node, "base", u_get(node, "initial"));
-  } else if (u_is(op, "setValue")) {
+    if (set && u_is_object(u_get(node, "r"))) {
+      anim_tell(node, zxv_record("value", anim_read(node)));
+    }
+    if ((stop || reset) && u_is_function(input)) {
+      zxv_call1(input, anim_read(node));
+    }
+    return zxv_undefined();
+  }
+  if (set) {
+    anim_set(input);
+    anim_finish(node, 0);
     u_set(node, "base", input);
-  } else if (u_is(op, "setOffset")) {
+    anim_notify(node);
+  } else if (offset) {
     u_set(node, "offset", input);
-  } else if (!stop) {
+  } else if (stop || reset) {
+    anim_untrack(node);
+    anim_finish(node, 0);
+    if (u_is_function(input)) {
+      zxv_call1(input, anim_read(node));
+    }
+    if (reset) {
+      u_set(node, "base", u_get(node, "initial"));
+    }
+  } else {
     zx_value sum = anim_read(node);
     int flatten_value = u_is(op, "flattenOffset");
     u_set(node, "base", flatten_value ? sum : zxv_number(0));
     u_set(node, "offset", flatten_value ? zxv_number(0) : sum);
-  }
-  if (!stop) {
-    anim_notify(node);
-  }
-  if ((stop || reset) && u_is_function(input)) {
-    zxv_call1(input, anim_read(node));
   }
   return zxv_undefined();
 }
@@ -169,64 +244,12 @@ static zx_value anim_translate(zx_value node, zx_value args) {
                   zxv_record("translateY", u_get(node, "y")));
 }
 
-static zx_value anim_range(zx_value state, zx_value args) {
-  (void)args;
-  zx_value config = u_get(state, "config"), ins = u_get(config, "inputRange"),
-           outs = u_get(config, "outputRange");
-  double x = u_value_number(anim_read(u_get(state, "parent")));
-  size_t i = 0;
-  while (i + 2 < u_length(ins) && x > u_at_number(ins, i + 1)) {
-    i++;
-  }
-  double a = u_at_number(ins, i), b = u_at_number(ins, i + 1);
-  if (x < a || x > b) {
-    zx_value mode = u_get(config, x < a ? "extrapolateLeft" : "extrapolateRight");
-    if (u_is_undefined(mode)) {
-      mode = u_get(config, "extrapolate");
-    }
-    if (u_is(mode, "identity")) {
-      return zxv_number(x);
-    }
-    if (u_is(mode, "clamp")) {
-      x = x < a ? a : b;
-    }
-  }
-  double t = a == b ? (x > a ? 1 : 0) : (x - a) / (b - a);
-  zx_value ease = u_get(config, "easing");
-  if (u_is_function(ease)) {
-    t = u_value_number(zxv_call1(ease, zxv_number(t)));
-  }
-  double from = u_at_number(outs, i), to = u_at_number(outs, i + 1);
-  return zxv_number(from + (to - from) * t);
-}
-
-static zx_value anim_interpolate(zx_value node, zx_value args) {
-  zx_value config = u_at(args, 0), ins = u_get(config, "inputRange"),
-           outs = u_get(config, "outputRange");
-  if (u_length(ins) < 2 || u_length(ins) != u_length(outs)) {
-    zxv_throw(zxv_error(zxv_string("Invalid interpolation ranges")));
-  }
-  for (size_t i = 0; i < u_length(ins); i++) {
-    if (!zxv_is_number(u_at(outs, i)) ||
-        (i && u_at_number(ins, i) < u_at_number(ins, i - 1))) {
-      zxv_throw(zxv_error(zxv_string("Expected numeric ranges with ordered inputs")));
-    }
-  }
-  zx_value result = zxv_record("parent", node, "config", config);
-  u_set(result, "__getValue", zxv_bind(anim_range, result));
-  u_set(result, "interpolate", zxv_bind(anim_interpolate, result));
-  return result;
-}
-
 static zx_value anim_value(zx_value initial) {
+  anim_set(initial);
   zx_value node =
       zxv_record("base", initial, "initial", initial, "offset", zxv_number(0),
                  "listeners", zxv_array(), "serial", zxv_number(0));
   u_set(node, "__getValue", zxv_bind(anim_get, node));
-  u_set(node, "addListener", zxv_bind(anim_listen, node));
-  u_set(node, "removeListener", zxv_bind(anim_remove, node));
-  u_set(node, "removeAllListeners", zxv_bind(anim_clear, node));
-  u_set(node, "hasListeners", zxv_bind(anim_has, node));
   u_set(node, "interpolate", zxv_bind(anim_interpolate, node));
   const char *ops[] = {"setValue",      "setOffset",     "extractOffset",
                        "flattenOffset", "stopAnimation", "resetAnimation"};
@@ -234,7 +257,7 @@ static zx_value anim_value(zx_value initial) {
     u_set(node, ops[i],
           zxv_bind(anim_change, zxv_record("node", node, "op", zxv_string(ops[i]))));
   }
-  return node;
+  return anim_listeners(node);
 }
 
 static zx_value anim_xy(zx_value initial) {
@@ -242,10 +265,7 @@ static zx_value anim_xy(zx_value initial) {
   const char *keys[] = {"x", "y"};
   for (size_t i = 0; i < 2; i++) {
     zx_value channel = u_is_object(initial) ? u_get(initial, keys[i]) : zxv_number(0);
-    channel = u_is_object(channel) ? channel : anim_value(channel);
-    /* A style often reads one axis while the animation runs on the pair. */
-    u_set(channel, "pair", node);
-    u_set(node, keys[i], channel);
+    u_set(node, keys[i], u_is_object(channel) ? channel : anim_value(channel));
   }
   u_set(node, "getLayout", zxv_bind(anim_layout, node));
   u_set(node, "getTranslateTransform", zxv_bind(anim_translate, node));
@@ -273,70 +293,60 @@ static zx_value anim_hook(zx_value construct, zx_value args) {
   return u_get(ref, "current");
 }
 
-static void anim_write(zx_value node, zx_value keys, zx_value from, zx_value to,
-                       double t) {
-  if (!u_length(keys)) {
-    double start = u_value_number(from);
-    u_number(node, "base", start + (u_value_number(to) - start) * t);
-  } else {
-    for (size_t i = 0; i < u_length(keys); i++) {
-      zx_value key = u_at(keys, i);
-      anim_write(zxv_get(node, key), zxv_undefined(), zxv_get(from, key),
-                 zxv_get(to, key), t);
-    }
-  }
-  anim_notify(node);
-}
-
 /* Move RUN to ELAPSED milliseconds after its start. */
 static void anim_advance(zx_value run, double elapsed) {
-  zx_value node = u_get(run, "node"), config = u_get(run, "config");
+  zx_value node = u_get(run, "node"), config = u_get(run, "config"),
+           kind = u_get(run, "kind");
+  double from = u_num(run, "from"), to = u_num(run, "to"), last = u_num(run, "last"),
+         value;
+  int done;
   if (elapsed < 0) {
     return;
   }
-  int done;
-  double t;
-  if (zxv_truth(u_get(config, "decayRate"))) {
-    double rate = u_num(config, "decayRate"),
-           factor = pow(2.718281828459045, -rate * elapsed);
-    done = fabs(u_num(config, "velocity") * factor) < 0.001;
-    t = 1 - factor;
-  } else if (zxv_truth(u_get(run, "spring"))) {
-    double stiffness = anim_num(config, "stiffness", 100),
-           damping = anim_num(config, "damping", 10),
-           mass = anim_num(config, "mass", 1);
-    double delta = (elapsed - u_num(run, "last")) / 1000,
-           velocity = u_num(run, "velocity");
-    if (delta > 0.064) {
-      delta = 0.064;
+  if (u_is(kind, "decay")) {
+    /* The first step needs a moment to pass. Without it the value looks at rest. */
+    if (elapsed - last < 4) {
+      return;
     }
-    t = u_num(run, "position");
-    while (delta > 0) {
-      double step = delta > 0.001 ? 0.001 : delta;
-      velocity += (stiffness * (1 - t) - damping * velocity) / mass * step;
-      t += velocity * step;
-      delta -= step;
-    }
-    u_number(run, "velocity", velocity);
-    u_number(run, "position", t);
-    u_number(run, "last", elapsed);
-    done = (fabs(velocity) <= anim_num(config, "restSpeedThreshold", 0.001) &&
-            fabs(1 - t) <= anim_num(config, "restDisplacementThreshold", 0.001)) ||
-           (t >= 1 && zxv_truth(u_get(config, "overshootClamping")));
+    double rate = 1 - anim_num(config, "deceleration", 0.998);
+    value = from + u_num(config, "velocity") / rate * (1 - exp(-rate * elapsed));
+    done = fabs(u_num(run, "value") - value) < 0.1;
+    u_number(run, "value", value);
+  } else if (u_is(kind, "spring")) {
+    double passed = elapsed - last, velocity = 0;
+    double time = u_num(run, "time") + (passed > 64 ? 64 : passed) / 1000;
+    value = to - spring_position(u_get(run, "spring"), to - from, u_num(run, "speed"),
+                                 time, &velocity);
+    u_number(run, "time", time);
+    int over = zxv_truth(u_get(config, "overshootClamping")) &&
+               (from < to ? value > to : value < to);
+    done = over ||
+           (fabs(velocity) <= anim_num(config, "restSpeedThreshold", 0.001) &&
+            fabs(to - value) <= anim_num(config, "restDisplacementThreshold", 0.001));
+    u_number(run, "velocity", done ? 0 : velocity);
   } else {
     double duration = anim_num(config, "duration", 500);
-    done = elapsed >= duration;
-    t = done ? 1 : elapsed / duration;
     zx_value curve = u_get(config, "easing");
-    if (!done) {
+    done = elapsed >= duration;
+    double t = done ? 1 : elapsed / duration;
+    if (duration > 0) {
       t = u_is_function(curve)
               ? u_value_number(zxv_call1(curve, zxv_number(t)))
               : (t < 0.5 ? easing_ease(t * 2) / 2 : 1 - easing_ease((1 - t) * 2) / 2);
     }
+    value = from + t * (to - from);
   }
-  anim_write(node, u_get(run, "keys"), u_get(run, "from"), u_get(run, "to"),
-             done ? 1 : t);
-  if (done && zxv_equal(u_get(node, "active"), run)) {
+  u_number(run, "last", elapsed);
+  u_number(node, "base", value);
+  anim_notify(node);
+  if (!done || !zxv_equal(u_get(node, "active"), run)) {
+    return;
+  }
+  if (u_is(kind, "spring") && value != to) {
+    u_number(node, "base", to);
+    anim_notify(node);
+  }
+  if (zxv_equal(u_get(node, "active"), run)) {
     anim_finish(node, 1);
   }
 }
@@ -358,57 +368,93 @@ static zx_value anim_tick(zx_value run, zx_value ignored) {
   return zxv_undefined();
 }
 
-static zx_value anim_start(zx_value animation, zx_value args) {
+static void anim_begin(zx_value animation, zx_value to, zx_value callback) {
   zx_value node = u_get(animation, "node"), config = u_get(animation, "config"),
-           keys = anim_channels(node);
+           kind = u_get(animation, "kind"), before = u_get(node, "active"),
+           from = u_get(node, "base"), speed = zxv_number(0);
+  if (u_is(kind, "spring")) {
+    /* A spring that replaces another one keeps its momentum. */
+    speed = u_is_object(before) && u_is(u_get(before, "kind"), "spring")
+                ? u_get(before, "velocity")
+                : zxv_number(anim_num(config, "velocity", 0));
+  }
   anim_finish(node, 0);
-  zx_value from = u_get(node, "base"),
-           to = anim_components(node, u_get(config, "toValue"));
-  if (u_length(keys)) {
-    from = zxv_object();
-    for (size_t i = 0; i < u_length(keys); i++) {
-      zx_value key = u_at(keys, i);
-      zxv_set(from, key, u_get(zxv_get(node, key), "base"));
-    }
-  }
-  if (zxv_truth(u_get(config, "decayRate"))) {
-    to = zxv_number(u_value_number(from) +
-                    u_num(config, "velocity") / u_num(config, "decayRate"));
-  }
   double start = zxv_now() + anim_num(config, "delay", 0);
-  zx_value run = zxv_record(
-      "node", node, "config", config, "keys", keys, "from", from, "to", to, "callback",
-      u_at(args, 0), "spring", u_get(animation, "spring"), "start", zxv_number(start),
-      "last", zxv_number(0), "velocity", zxv_number(anim_num(config, "velocity", 0)),
-      "position", zxv_number(0));
-  u_set(animation, "run", run);
+  zx_value run =
+      zxv_record("node", node, "config", config, "kind", kind, "from", from, "to", to,
+                 "value", from, "callback", callback, "start", zxv_number(start),
+                 "last", zxv_number(0), "time", zxv_number(0), "speed", speed,
+                 "velocity", speed, "spring", u_get(animation, "spring"));
   u_set(node, "active", run);
   if (u_num(node, "views") > 0) {
     anim_advance(run, zxv_now() - start);
-    return zxv_undefined();
+  } else {
+    anim_tick(run, zxv_undefined());
   }
-  return anim_tick(run, zxv_undefined());
 }
 
-static zx_value anim_stop(zx_value animation, zx_value args) {
+static zx_value anim_follow(zx_value binding, zx_value args) {
   (void)args;
-  zx_value node = u_get(animation, "node");
-  if (zxv_equal(u_get(node, "active"), u_get(animation, "run"))) {
-    anim_finish(node, 0);
-  }
+  zx_value animation = u_get(binding, "animation");
+  anim_begin(animation, anim_read(u_get(u_get(animation, "config"), "toValue")),
+             u_get(binding, "callback"));
   return zxv_undefined();
 }
 
-static zx_value anim_driver(zx_value spring, zx_value args) {
-  zx_value node = u_at(args, 0), config = u_at(args, 1);
-  if (zxv_truth(spring) &&
-      (anim_num(config, "mass", 1) <= 0 || anim_num(config, "stiffness", 100) <= 0 ||
-       anim_num(config, "damping", 10) < 0)) {
-    zxv_throw(zxv_error(zxv_string("Invalid spring parameters")));
+static void anim_roots(zx_value value, zx_value roots);
+
+static zx_value anim_start(zx_value animation, zx_value args) {
+  zx_value node = u_get(animation, "node"),
+           to = u_get(u_get(animation, "config"), "toValue"), callback = u_at(args, 0);
+  anim_untrack(node);
+  if (!u_is_object(to)) {
+    anim_begin(animation, to, callback);
+    return zxv_undefined();
   }
-  zx_value animation = zxv_record("node", node, "config", config, "spring", spring);
+  /* The end is itself an animated value. Start again whenever it moves. */
+  zx_value follow = zxv_bind(anim_follow,
+                             zxv_record("animation", animation, "callback", callback)),
+           roots = zxv_array(), tracking = zxv_array();
+  anim_roots(to, roots);
+  for (size_t i = 0; i < u_length(roots); i++) {
+    zx_value root = u_at(roots, i);
+    u_push(tracking,
+           zxv_record("node", root, "id", zxv_method1(root, "addListener", follow)));
+  }
+  u_set(node, "tracking", tracking);
+  return zxv_call0(follow);
+}
+
+static zx_value anim_driver(zx_value kind, zx_value args) {
+  zx_value node = u_at(args, 0), config = u_at(args, 1), keys = anim_channels(node);
+  if (u_length(keys)) {
+    /* Each channel runs alone, with its own part of the settings. */
+    zx_value parts = zxv_array(), names = zxv_keys(config);
+    for (size_t i = 0; i < u_length(keys); i++) {
+      zx_value key = u_at(keys, i), own = zxv_object();
+      for (size_t j = 0; j < u_length(names); j++) {
+        zx_value name = u_at(names, j), value = zxv_get(config, name);
+        if (u_is(name, "toValue")) {
+          value = anim_node(value) && u_is_undefined(zxv_get(value, key))
+                      ? value
+                      : zxv_get(anim_node(value) ? value : anim_components(node, value),
+                                key);
+        } else if (u_is_object(value) && !u_is_undefined(zxv_get(value, key))) {
+          value = zxv_get(value, key);
+        }
+        zxv_set(own, name, value);
+      }
+      u_push(parts, anim_driver(kind, zxv_list(zxv_get(node, key), own)));
+    }
+    return motion_group(zxv_string("parallel"),
+                        zxv_list(parts, zxv_record("stopTogether", zxv_boolean(0))));
+  }
+  zx_value animation = zxv_record("node", node, "config", config, "kind", kind);
+  if (u_is(kind, "spring")) {
+    u_set(animation, "spring", spring_constants(config));
+  }
   return zxv_record("start", zxv_bind(anim_start, animation), "stop",
-                    zxv_bind(anim_stop, animation), "reset",
+                    u_get(node, "stopAnimation"), "reset",
                     u_get(node, "resetAnimation"));
 }
 
@@ -417,15 +463,13 @@ static zx_value anim_redraw(zx_value setter, zx_value args) {
   return zxv_call1(setter, zxv_object());
 }
 
-/* Count the mounted views that draw NODE, and its pair when it is one axis. */
+/* Count the mounted views that draw NODE. */
 static void anim_drawn(zx_value node, double change) {
-  for (; u_is_object(node); node = u_get(node, "pair")) {
-    u_number(node, "views", u_num(node, "views") + change);
-    zx_value run = u_get(node, "active");
-    if (change < 0 && !u_num(node, "views") && u_is_object(run) &&
-        !zxv_truth(u_get(run, "timed"))) {
-      anim_tick(run, zxv_undefined());
-    }
+  u_number(node, "views", u_num(node, "views") + change);
+  zx_value run = u_get(node, "active");
+  if (change < 0 && !u_num(node, "views") && u_is_object(run) &&
+      !zxv_truth(u_get(run, "timed"))) {
+    anim_tick(run, zxv_undefined());
   }
 }
 
@@ -462,21 +506,29 @@ static zx_value anim_subscribe(zx_value binding, zx_value args) {
   return zxv_bind(anim_unsubscribe, zxv_record("entries", entries));
 }
 
-static int anim_node(zx_value value) {
-  return u_is_object(value) && u_is_function(u_get(value, "__getValue"));
+/* The plain values that VALUE is made of. Those are the ones that move. */
+static void anim_roots(zx_value value, zx_value roots) {
+  zx_value keys = anim_node(value) ? anim_channels(value) : zxv_undefined();
+  if (!anim_node(value)) {
+    return;
+  }
+  for (size_t i = 0; i < u_length(keys); i++) {
+    anim_roots(zxv_get(value, u_at(keys, i)), roots);
+  }
+  if (anim_node(u_get(value, "parent"))) {
+    anim_roots(u_get(value, "parent"), roots);
+    anim_roots(u_get(value, "other"), roots);
+  } else if (!u_length(keys) && u_is_undefined(u_get(value, "kind")) &&
+             u_value_number(zxv_method1(roots, "indexOf", value)) < 0) {
+    u_push(roots, value);
+  }
 }
 
 static zx_value anim_resolve(zx_value value, zx_value deps) {
   if (!anim_node(value)) {
     return value;
   }
-  zx_value root = value;
-  while (u_is_object(u_get(root, "parent"))) {
-    root = u_get(root, "parent");
-  }
-  if (u_value_number(zxv_method1(deps, "indexOf", root)) < 0) {
-    u_push(deps, root);
-  }
+  anim_roots(value, deps);
   return anim_read(value);
 }
 
@@ -546,10 +598,9 @@ static double anim_step(zx_value node, double time) {
   if (time < origin) {
     return origin;
   }
-  int still =
-      !zxv_truth(u_get(run, "spring")) && !zxv_truth(u_get(config, "decayRate")) &&
-      !u_is_function(u_get(config, "easing")) && zxv_is_number(u_get(run, "to")) &&
-      zxv_equal(u_get(run, "from"), u_get(run, "to"));
+  int still = u_is(u_get(run, "kind"), "timing") &&
+              !u_is_function(u_get(config, "easing")) &&
+              zxv_equal(u_get(run, "from"), u_get(run, "to"));
   return still ? origin + anim_num(config, "duration", 500) : time;
 }
 
@@ -557,9 +608,7 @@ static zx_value anim_frame(zx_value view, zx_value args) {
   zx_value deps = u_get(view, "deps"), updates = zxv_call0(react_updates);
   double time = u_at_number(args, 0), next = ANIM_IDLE;
   for (size_t i = 0; i < u_length(deps); i++) {
-    for (zx_value node = u_at(deps, i); u_is_object(node); node = u_get(node, "pair")) {
-      next = u_min(next, anim_step(node, time));
-    }
+    next = u_min(next, anim_step(u_at(deps, i), time));
   }
   /* A listener or an end callback may have changed component state. */
   if (!zxv_equal(updates, zxv_call0(react_updates))) {
@@ -614,11 +663,17 @@ static zx_value animated(void) {
                             optional_args(zxv_callback(anim_xy)), "Color",
                             optional_args(zxv_callback(anim_color)),
                             "createAnimatedComponent", zxv_callback(anim_component),
-                            "timing", zxv_bind(anim_driver, zxv_boolean(0)), "spring",
-                            zxv_bind(anim_driver, zxv_boolean(1)));
+                            "timing", zxv_bind(anim_driver, zxv_string("timing")),
+                            "spring", zxv_bind(anim_driver, zxv_string("spring")),
+                            "decay", zxv_bind(anim_driver, zxv_string("decay")));
   const char *names[] = {"View", "Text", "Image", "ScrollView"};
   for (size_t i = 0; i < u_count(names); i++) {
     u_set(api, names[i], anim_component(u_at(anim_hosts, i)));
+  }
+  const char *kinds[] = {"add",    "subtract", "multiply",
+                         "divide", "modulo",   "diffClamp"};
+  for (size_t i = 0; i < u_count(kinds); i++) {
+    u_set(api, kinds[i], zxv_bind(anim_combine, zxv_string(kinds[i])));
   }
   return api;
 }

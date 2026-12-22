@@ -26,7 +26,7 @@ static zx_value platform(void) {
   native_modules = zxv_object();
   zx_value info = system_info(), os = u_get(info, "os");
   return zxv_record("OS", os, "Version", u_get(info, "version"), "select",
-                    zxv_bind(select_platform, os));
+                    zxv_bind(select_platform, os), "isTV", zxv_boolean(0));
 }
 
 static zx_value dimensions(zx_value name) {
@@ -65,11 +65,14 @@ static double round_size(double size) {
   return floor(size * density + 0.5) / density;
 }
 
+static void start_detecting(void) {
+}
+
 static zx_value pixel_ratio(void) {
-  return zxv_record("get", zxv_callback(scale), "getFontScale",
-                    zxv_callback(font_scale), "getPixelSizeForLayoutSize",
-                    zxv_callback(physical_size), "roundToNearestPixel",
-                    zxv_callback(round_size));
+  return zxv_record(
+      "get", zxv_callback(scale), "getFontScale", zxv_callback(font_scale),
+      "getPixelSizeForLayoutSize", zxv_callback(physical_size), "roundToNearestPixel",
+      zxv_callback(round_size), "startDetecting", zxv_callback(start_detecting));
 }
 
 static zx_value lookup(zx_value name) {

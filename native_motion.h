@@ -1,102 +1,121 @@
-/* Composite animations own each start separately. A child may synchronously
- * finish or restart its parent, so detach the token before invoking callbacks. */
-static zx_value motion_finish(zx_value run, int finished) {
-  zx_value owner = u_get(run, "owner"), callback = u_get(run, "callback");
-  if (!zxv_equal(u_get(owner, "run"), run)) {
-    return zxv_undefined();
-  }
-  u_set(owner, "run", zxv_undefined());
-  if (!finished) {
-    zx_value active = u_get(run, "active");
-    for (size_t i = 0; i < u_length(active); i++) {
-      if (u_is_object(u_at(active, i))) {
-        zxv_method0(u_at(active, i), "stop");
-      }
-    }
-  }
-  if (u_is_function(callback)) {
-    zxv_call1(callback, zxv_record("finished", zxv_boolean(finished)));
-  }
-  return zxv_undefined();
+/* Composite animations follow React Native's rules, including what a stop, a reset or
+ * a second start does to a group that is already part of the way through. */
+static zx_value motion_done(zx_value callback, zx_value result) {
+  return u_is_function(callback) ? zxv_call1(callback, result) : zxv_undefined();
 }
 
-static zx_value motion_step(zx_value run, zx_value ignored);
-
-static zx_value motion_child(zx_value binding, zx_value args) {
-  zx_value run = u_get(binding, "run"), owner = u_get(run, "owner"),
-           kind = u_get(owner, "kind"), options = u_get(owner, "options");
-  if (!zxv_equal(run, u_get(owner, "run"))) {
-    return zxv_undefined();
-  }
-  zxv_set(u_get(run, "active"), u_get(binding, "index"), zxv_undefined());
-  if (!zxv_truth(u_get(u_at(args, 0), "finished"))) {
-    if (!u_is(kind, "parallel") ||
-        !zxv_equal(u_get(options, "stopTogether"), zxv_boolean(0))) {
-      return motion_finish(run, 0);
-    }
-    u_set(run, "interrupted", zxv_boolean(1));
-  }
-  double n = u_num(run, "completed") + 1;
-  u_number(run, "completed", n);
-  if (u_is(kind, "loop")) {
-    if (n == anim_num(options, "iterations", -1)) {
-      return motion_finish(run, 1);
-    }
-    zxv_method1(zxv_delay(zxv_number(1)), "then", zxv_bind(motion_step, run));
-  } else if (n >= u_length(u_get(owner, "items"))) {
-    return motion_finish(run, !zxv_truth(u_get(run, "interrupted")));
-  } else if (u_is(kind, "sequence")) {
-    return motion_step(run, zxv_undefined());
-  }
-  return zxv_undefined();
+static zx_value motion_finished(void) {
+  return zxv_record("finished", zxv_boolean(1));
 }
 
-static zx_value motion_step(zx_value run, zx_value ignored) {
-  (void)ignored;
-  zx_value owner = u_get(run, "owner"), kind = u_get(owner, "kind"),
-           items = u_get(owner, "items"), options = u_get(owner, "options");
-  if (!zxv_equal(run, u_get(owner, "run"))) {
-    return zxv_undefined();
+static zx_value sequence_next(zx_value binding, zx_value args) {
+  zx_value owner = u_get(binding, "owner"), items = u_get(owner, "items"),
+           result = u_at(args, 0);
+  if (!zxv_truth(u_get(result, "finished"))) {
+    return motion_done(u_get(binding, "callback"), result);
   }
-  int loop = u_is(kind, "loop");
-  if (!u_length(items) || (loop && anim_num(options, "iterations", -1) == 0)) {
-    return motion_finish(run, 1);
+  double current = u_num(owner, "current") + 1;
+  if (current == u_length(items)) {
+    u_number(owner, "current", 0);
+    return motion_done(u_get(binding, "callback"), result);
   }
-  size_t first = u_is(kind, "sequence") ? (size_t)u_num(run, "completed") : 0;
-  size_t end = u_is(kind, "parallel") ? u_length(items) : first + 1;
-  for (size_t i = first; i < end && zxv_equal(run, u_get(owner, "run")); i++) {
-    zx_value child = u_at(items, i), index = zxv_number(i);
-    if (loop && !zxv_equal(u_get(options, "resetBeforeIteration"), zxv_boolean(0))) {
-      zxv_method0(child, "reset");
-    }
-    zxv_set(u_get(run, "active"), index, child);
-    zxv_method1(child, "start",
-                zxv_bind(motion_child, zxv_record("run", run, "index", index)));
-  }
-  return zxv_undefined();
+  u_number(owner, "current", current);
+  return zxv_method1(zxv_get(items, zxv_number(current)), "start",
+                     zxv_bind(sequence_next, binding));
 }
 
 static zx_value motion_stop(zx_value owner, zx_value args) {
   (void)args;
-  zx_value run = u_get(owner, "run");
-  return u_is_object(run) ? motion_finish(run, 0) : zxv_undefined();
-}
-
-static zx_value motion_reset(zx_value owner, zx_value args) {
-  motion_stop(owner, args);
-  zx_value items = u_get(owner, "items");
+  zx_value kind = u_get(owner, "kind"), items = u_get(owner, "items"),
+           ended = u_get(owner, "ended");
+  if (u_is(kind, "sequence")) {
+    zx_value item = zxv_get(items, u_get(owner, "current"));
+    return u_is_object(item) ? zxv_method0(item, "stop") : zxv_undefined();
+  }
+  if (u_is(kind, "loop")) {
+    u_set(owner, "stopped", zxv_boolean(1));
+    return zxv_method0(u_at(items, 0), "stop");
+  }
   for (size_t i = 0; i < u_length(items); i++) {
-    zxv_method0(u_at(items, i), "reset");
+    if (!zxv_truth(u_at(ended, i))) {
+      zxv_method0(u_at(items, i), "stop");
+    }
+    zxv_set(ended, zxv_number(i), zxv_boolean(1));
   }
   return zxv_undefined();
 }
 
+static zx_value parallel_ended(zx_value binding, zx_value args) {
+  zx_value owner = u_get(binding, "owner"), result = u_at(args, 0);
+  zxv_set(u_get(owner, "ended"), u_get(binding, "index"), zxv_boolean(1));
+  double count = u_num(owner, "done") + 1;
+  if (count == u_length(u_get(owner, "items"))) {
+    u_number(owner, "done", 0);
+    return motion_done(u_get(binding, "callback"), result);
+  }
+  u_number(owner, "done", count);
+  if (!zxv_truth(u_get(result, "finished")) &&
+      !zxv_equal(u_get(u_get(owner, "options"), "stopTogether"), zxv_boolean(0))) {
+    motion_stop(owner, zxv_undefined());
+  }
+  return zxv_undefined();
+}
+
+static zx_value loop_next(zx_value binding, zx_value args) {
+  zx_value owner = u_get(binding, "owner"), result = u_at(args, 0),
+           options = u_get(owner, "options"), item = u_at(u_get(owner, "items"), 0);
+  double count = u_num(owner, "count");
+  if (zxv_truth(u_get(owner, "stopped")) ||
+      count == anim_num(options, "iterations", -1) ||
+      !zxv_truth(u_get(result, "finished"))) {
+    return motion_done(u_get(binding, "callback"), result);
+  }
+  u_number(owner, "count", count + 1);
+  if (!zxv_equal(u_get(options, "resetBeforeIteration"), zxv_boolean(0))) {
+    zxv_method0(item, "reset");
+  }
+  return zxv_method1(item, "start", zxv_bind(loop_next, binding));
+}
+
+static zx_value motion_reset(zx_value owner, zx_value args) {
+  (void)args;
+  zx_value items = u_get(owner, "items");
+  int sequence = u_is(u_get(owner, "kind"), "sequence");
+  for (size_t i = 0; i < u_length(items); i++) {
+    if (!sequence || i <= u_num(owner, "current")) {
+      zxv_method0(u_at(items, i), "reset");
+    }
+  }
+  u_number(owner, "current", 0);
+  u_number(owner, "done", 0);
+  u_number(owner, "count", 0);
+  u_set(owner, "stopped", zxv_boolean(0));
+  u_set(owner, "ended", zxv_array());
+  return zxv_undefined();
+}
+
 static zx_value motion_start(zx_value owner, zx_value args) {
-  motion_stop(owner, args);
-  zx_value run = zxv_record("owner", owner, "callback", u_at(args, 0), "active",
-                            zxv_array(), "completed", zxv_number(0));
-  u_set(owner, "run", run);
-  return motion_step(run, zxv_undefined());
+  zx_value kind = u_get(owner, "kind"), items = u_get(owner, "items"),
+           callback = u_at(args, 0),
+           binding = zxv_record("owner", owner, "callback", callback);
+  if (!u_length(items) || (u_is(kind, "loop") &&
+                           anim_num(u_get(owner, "options"), "iterations", -1) == 0)) {
+    return motion_done(callback, motion_finished());
+  }
+  if (u_is(kind, "loop")) {
+    return loop_next(binding, zxv_list(motion_finished()));
+  }
+  if (u_is(kind, "sequence")) {
+    return zxv_method1(zxv_get(items, u_get(owner, "current")), "start",
+                       zxv_bind(sequence_next, binding));
+  }
+  for (size_t i = 0; i < u_length(items); i++) {
+    zx_value end =
+        zxv_bind(parallel_ended, zxv_record("owner", owner, "callback", callback,
+                                            "index", zxv_number(i)));
+    zxv_method1(u_at(items, i), "start", end);
+  }
+  return zxv_undefined();
 }
 
 static zx_value motion_group(zx_value kind, zx_value args) {
@@ -105,17 +124,19 @@ static zx_value motion_group(zx_value kind, zx_value args) {
     items = zxv_list(items);
   }
   zx_value owner = zxv_record("kind", kind, "items", items, "options",
-                              u_is_object(options) ? options : zxv_object());
+                              u_is_object(options) ? options : zxv_object(), "ended",
+                              zxv_array(), "current", zxv_number(0), "done",
+                              zxv_number(0), "count", zxv_number(0));
   return zxv_record("start", zxv_bind(motion_start, owner), "stop",
                     zxv_bind(motion_stop, owner), "reset",
                     zxv_bind(motion_reset, owner));
 }
 
 static zx_value motion_delay(zx_value ms) {
-  return anim_driver(zxv_boolean(0),
+  return anim_driver(zxv_string("timing"),
                      zxv_list(anim_value(zxv_number(0)),
                               zxv_record("delay", ms, "duration", zxv_number(0),
-                                         "toValue", zxv_number(1))));
+                                         "toValue", zxv_number(0))));
 }
 
 static zx_value motion_stagger(zx_value ms, zx_value items) {
@@ -127,17 +148,6 @@ static zx_value motion_stagger(zx_value ms, zx_value items) {
                                        u_at(items, i)))));
   }
   return motion_group(zxv_string("parallel"), zxv_list(list));
-}
-
-static zx_value motion_decay(zx_value node, zx_value config) {
-  zx_value options = zxv_object();
-  merge(options, config);
-  double rate = 1 - anim_num(config, "deceleration", 0.998);
-  if (rate <= 0 || rate > 1 || !zxv_is_number(u_get(config, "velocity"))) {
-    zxv_throw(zxv_type_error(zxv_string("Invalid scalar decay parameters")));
-  }
-  u_number(options, "decayRate", rate);
-  return anim_driver(zxv_boolean(0), zxv_list(node, options));
 }
 
 static void motion_map(zx_value mapping, zx_value value) {
@@ -176,7 +186,6 @@ static zx_value motion_api(void) {
   }
   u_set(api, "stagger", zxv_callback(motion_stagger));
   u_set(api, "delay", zxv_callback(motion_delay));
-  u_set(api, "decay", zxv_callback(motion_decay));
   u_set(api, "event", optional_args(zxv_callback(motion_event)));
   return api;
 }

@@ -107,53 +107,134 @@ static zx_value native_view(zx_value props) {
   return view(props);
 }
 
+/* The middle of TOUCHES, or of where the same fingers were before. */
+static double pan_center(zx_value owner, zx_value touches, const char *axis,
+                         int before) {
+  double sum = 0;
+  size_t count = u_length(touches);
+  for (size_t i = 0; i < count; i++) {
+    zx_value touch = u_at(touches, i),
+             last = zxv_get(u_get(owner, "points"),
+                            zxv_to_string(u_get(touch, "identifier")));
+    sum += u_num(before && u_is_object(last) ? last : touch, axis);
+  }
+  return count ? sum / count : -1;
+}
+
+static void pan_clear(zx_value state) {
+  const char *fields[] = {"moveX",
+                          "moveY",
+                          "x0",
+                          "y0",
+                          "dx",
+                          "dy",
+                          "vx",
+                          "vy",
+                          "numberActiveTouches",
+                          "_accountsForMovesUpTo"};
+  for (size_t i = 0; i < u_count(fields); i++) {
+    u_number(state, fields[i], 0);
+  }
+}
+
+static void pan_move(zx_value owner, zx_value state, zx_value event) {
+  zx_value point = u_get(event, "nativeEvent"),
+           changed = u_get(point, "changedTouches");
+  double time = u_num(point, "timestamp"),
+         elapsed = time - u_num(state, "_accountsForMovesUpTo"),
+         x = pan_center(owner, changed, "pageX", 0),
+         y = pan_center(owner, changed, "pageY", 0),
+         mx = x - pan_center(owner, changed, "pageX", 1),
+         my = y - pan_center(owner, changed, "pageY", 1);
+  u_number(state, "numberActiveTouches", u_length(u_get(point, "touches")));
+  u_number(state, "moveX", x);
+  u_number(state, "moveY", y);
+  if (elapsed > 0) {
+    u_number(state, "vx", mx / elapsed);
+    u_number(state, "vy", my / elapsed);
+  }
+  u_number(state, "dx", u_num(state, "dx") + mx);
+  u_number(state, "dy", u_num(state, "dy") + my);
+  u_number(state, "_accountsForMovesUpTo", time);
+}
+
+static void pan_remember(zx_value owner, zx_value event) {
+  zx_value changed = u_get(u_get(event, "nativeEvent"), "changedTouches");
+  for (size_t i = 0; i < u_length(changed); i++) {
+    zx_value touch = u_at(changed, i);
+    zxv_set(u_get(owner, "points"), zxv_to_string(u_get(touch, "identifier")),
+            zxv_record("pageX", u_get(touch, "pageX"), "pageY", u_get(touch, "pageY")));
+  }
+}
+
 static zx_value pan_packet(zx_value binding, zx_value args) {
   zx_value owner = u_get(binding, "owner"), state = u_get(owner, "gesture"),
            kind = u_get(binding, "kind"), event = u_at(args, 0),
-           point = u_get(event, "nativeEvent");
-  double x = u_num(point, "pageX"), y = u_num(point, "pageY"),
-         t = u_num(point, "timestamp");
-  int start = u_is(kind, "onStartShouldSetPanResponderCapture") ||
-              u_is(kind, "onStartShouldSetPanResponder");
-  int move = u_is(kind, "onMoveShouldSetPanResponderCapture") ||
-             u_is(kind, "onMoveShouldSetPanResponder") ||
-             u_is(kind, "onPanResponderMove");
-  if (start || u_is(kind, "onPanResponderGrant")) {
-    u_number(state, "x0", x);
-    u_number(state, "y0", y);
+           config = u_get(owner, "config"), touches = zxv_undefined(),
+           result = zxv_undefined();
+  int seen = zxv_equal(u_get(owner, "moved"), event),
+      capture = u_is(kind, "onMoveShouldSetPanResponderCapture"),
+      grant = u_is(kind, "onPanResponderGrant");
+  touches = u_get(u_get(event, "nativeEvent"), "touches");
+  if (u_is(kind, "onStartShouldSetPanResponderCapture")) {
+    if (u_length(touches) == 1) {
+      pan_clear(state);
+    }
+    u_number(state, "numberActiveTouches", u_length(touches));
+    pan_remember(owner, event);
+  } else if (capture || u_is(kind, "onPanResponderMove")) {
+    /* One movement can reach both handlers. Count it once. */
+    if (seen) {
+      return capture ? zxv_boolean(0) : zxv_undefined();
+    }
+    u_set(owner, "moved", event);
+    pan_move(owner, state, event);
+    pan_remember(owner, event);
+  } else if (grant) {
+    u_number(state, "x0", pan_center(owner, touches, "pageX", 0));
+    u_number(state, "y0", pan_center(owner, touches, "pageY", 0));
     u_number(state, "dx", 0);
     u_number(state, "dy", 0);
-    u_number(state, "vx", 0);
-    u_number(state, "vy", 0);
-    u_number(state, "moveX", x);
-    u_number(state, "moveY", y);
-    u_number(owner, "time", t);
-  } else if (move && (x != u_num(state, "moveX") || y != u_num(state, "moveY"))) {
-    double elapsed = t - u_num(owner, "time");
-    u_number(state, "vx", elapsed > 0 ? (x - u_num(state, "moveX")) / elapsed : 0);
-    u_number(state, "vy", elapsed > 0 ? (y - u_num(state, "moveY")) / elapsed : 0);
-    u_number(state, "dx", x - u_num(state, "x0"));
-    u_number(state, "dy", y - u_num(state, "y0"));
-    u_number(state, "moveX", x);
-    u_number(state, "moveY", y);
-    u_number(owner, "time", t);
+  } else if (u_is(kind, "onPanResponderStart") || u_is(kind, "onPanResponderEnd")) {
+    u_number(state, "numberActiveTouches", u_length(touches));
+    pan_remember(owner, event);
   }
-  u_number(state, "numberActiveTouches", u_length(u_get(point, "touches")));
-  zx_value fn = zxv_get(u_get(owner, "config"), kind);
+  zx_value fn = zxv_get(config, kind);
   if (u_is_function(fn)) {
-    return zxv_call2(fn, event, state);
+    result = zxv_call2(fn, event, state);
   }
-  return zxv_boolean(u_is(kind, "onPanResponderTerminationRequest") ||
-                     u_is(kind, "onShouldBlockNativeResponder"));
+  if (u_is(kind, "onPanResponderRelease") || u_is(kind, "onPanResponderTerminate")) {
+    pan_clear(state);
+  }
+  if (grant) {
+    fn = u_get(config, "onShouldBlockNativeResponder");
+    return u_is_function(fn) ? zxv_call2(fn, event, state) : zxv_boolean(1);
+  }
+  if (u_is(kind, "onPanResponderTerminationRequest")) {
+    return u_is_function(fn) ? result : zxv_boolean(1);
+  }
+  if (capture || u_is(kind, "onMoveShouldSetPanResponder") ||
+      u_is(kind, "onStartShouldSetPanResponder") ||
+      u_is(kind, "onStartShouldSetPanResponderCapture")) {
+    return u_is_function(fn) ? result : zxv_boolean(0);
+  }
+  return zxv_undefined();
+}
+
+static zx_value pan_interaction(zx_value ignored, zx_value args) {
+  (void)ignored;
+  (void)args;
+  return zxv_null();
 }
 
 static zx_value next_pan;
 
 static zx_value pan_create(zx_value config) {
   next_pan = zxv_number(u_value_number(next_pan) + 1);
-  zx_value owner =
-               zxv_record("config", config, "gesture", zxv_record("stateID", next_pan)),
-           handlers = zxv_object();
+  zx_value state = zxv_record("stateID", next_pan), handlers = zxv_object(),
+           owner =
+               zxv_record("config", config, "gesture", state, "points", zxv_object());
+  pan_clear(state);
   const char *events[] = {"onStartShouldSetResponderCapture",
                           "onStartShouldSetResponder",
                           "onMoveShouldSetResponderCapture",
@@ -165,8 +246,7 @@ static zx_value pan_create(zx_value config) {
                           "onResponderRelease",
                           "onResponderReject",
                           "onResponderTerminate",
-                          "onResponderTerminationRequest",
-                          "onShouldBlockNativeResponder"};
+                          "onResponderTerminationRequest"};
   const char *names[] = {"onStartShouldSetPanResponderCapture",
                          "onStartShouldSetPanResponder",
                          "onMoveShouldSetPanResponderCapture",
@@ -178,14 +258,14 @@ static zx_value pan_create(zx_value config) {
                          "onPanResponderRelease",
                          "onPanResponderReject",
                          "onPanResponderTerminate",
-                         "onPanResponderTerminationRequest",
-                         "onShouldBlockNativeResponder"};
+                         "onPanResponderTerminationRequest"};
   for (size_t i = 0; i < u_count(names); i++) {
     u_set(
         handlers, events[i],
         zxv_bind(pan_packet, zxv_record("owner", owner, "kind", zxv_string(names[i]))));
   }
-  return zxv_record("panHandlers", handlers);
+  return zxv_record("panHandlers", handlers, "getInteractionHandle",
+                    zxv_bind(pan_interaction, zxv_null()));
 }
 
 static zx_value long_press(zx_value binding, zx_value ignored) {

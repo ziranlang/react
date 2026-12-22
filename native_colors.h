@@ -36,9 +36,9 @@ static zx_value process_color(zx_value input) {
 static zx_value rgba_text(double r, double g, double b, double a) {
   zx_value text =
       zxv_concat(zxv_string("rgba("), zxv_to_string(zxv_number(floor(r + 0.5))));
-  text = zxv_concat(u_suffix(text, ","), zxv_to_string(zxv_number(floor(g + 0.5))));
-  text = zxv_concat(u_suffix(text, ","), zxv_to_string(zxv_number(floor(b + 0.5))));
-  return u_suffix(zxv_concat(u_suffix(text, ","), zxv_to_string(zxv_number(a))), ")");
+  text = zxv_concat(u_suffix(text, ", "), zxv_to_string(zxv_number(floor(g + 0.5))));
+  text = zxv_concat(u_suffix(text, ", "), zxv_to_string(zxv_number(floor(b + 0.5))));
+  return u_suffix(zxv_concat(u_suffix(text, ", "), zxv_to_string(zxv_number(a))), ")");
 }
 
 static double color_byte(double value, double divisor) {
