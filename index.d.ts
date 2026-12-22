@@ -1,9 +1,17 @@
 // Generated from the ZX01 image descriptor table.
-export type JSXNamespace = "React";
+export type FunctionComponent = (arg0: any) => any;
+
+export interface SuspenseProps {
+  key?: any;
+  fallback?: any;
+  children: ContextChild[];
+}
+
 export type ContextChild = () => any;
 
-export interface ContextProviderProps {
-  value: any;
+export interface ActivityProps {
+  key?: any;
+  mode?: string;
   children: ContextChild[];
 }
 
@@ -12,26 +20,10 @@ export interface Context {
   Consumer: (arg0: any) => any;
 }
 
-export type FunctionComponent = (arg0: any) => any;
-
-export interface FragmentProps {
-  key?: any;
+export interface ContextProviderProps {
+  value: any;
   children: ContextChild[];
 }
-
-export interface ActivityProps {
-  key?: any;
-  mode?: string;
-  children: ContextChild[];
-}
-
-export interface SuspenseProps {
-  key?: any;
-  fallback?: any;
-  children: ContextChild[];
-}
-
-export type ChildrenMap = any[] | null | undefined;
 
 export interface ChildrenAPI {
   count: (arg0: any) => number;
@@ -40,6 +32,15 @@ export interface ChildrenAPI {
   forEach: (arg0: any, arg1: (arg0: any, arg1: number) => void) => void;
   map: (arg0: any, arg1: (arg0: any, arg1: number) => any) => ChildrenMap;
 }
+
+export type ChildrenMap = any[] | null | undefined;
+
+export interface FragmentProps {
+  key?: any;
+  children: ContextChild[];
+}
+
+export type JSXNamespace = "React";
 
 export interface FormEvent {
   currentTarget: any;

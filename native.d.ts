@@ -1,33 +1,9 @@
 // Generated from the ZX01 image descriptor table.
-export type JSXRoot = "AppRegistry";
-export type BackResult = boolean | null | undefined;
-
-export interface BackSubscription {
-  remove: () => void;
-}
-
-export interface BackHandlerAPI {
-  addEventListener: (
-    arg0: "hardwareBackPress",
-    arg1: () => BackResult
-  ) => BackSubscription;
-  exitApp: () => void;
-}
-
 export interface ScaledSize {
   width: number;
   height: number;
   scale: number;
   fontScale: number;
-}
-
-export interface DimensionSizes {
-  window: ScaledSize;
-  screen: ScaledSize;
-}
-
-export interface EmitterSubscription {
-  remove: () => void;
 }
 
 export interface DimensionsAPI {
@@ -39,15 +15,13 @@ export interface DimensionsAPI {
   set: (arg0: any) => void;
 }
 
-export interface AlertButton {
-  text?: string;
-  style?: string;
-  onPress?: () => void;
+export interface EmitterSubscription {
+  remove: () => void;
 }
 
-export interface AlertOptions {
-  cancelable?: boolean;
-  onDismiss?: () => void;
+export interface DimensionSizes {
+  window: ScaledSize;
+  screen: ScaledSize;
 }
 
 export interface AlertStatic {
@@ -59,164 +33,30 @@ export interface AlertStatic {
   ) => void;
 }
 
-export interface PressableStateCallbackType {
-  pressed: boolean;
+export interface AlertOptions {
+  cancelable?: boolean;
+  onDismiss?: () => void;
 }
 
-export interface StyleRecord {
-  [field: string]: any;
+export interface AlertButton {
+  text?: string;
+  style?: string;
+  onPress?: () => void;
 }
 
-export type PressableStyle =
-  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
-
-export interface PressableProps {
-  style?: PressableStyle;
-  onPress?: (arg0: any) => void;
-  [prop: string]: any;
+export interface BackHandlerAPI {
+  addEventListener: (
+    arg0: "hardwareBackPress",
+    arg1: () => BackResult
+  ) => BackSubscription;
+  exitApp: () => void;
 }
 
-export interface SwitchProps {
-  value?: boolean;
-  onValueChange?: (arg0: boolean) => void;
-  [prop: string]: any;
+export interface BackSubscription {
+  remove: () => void;
 }
 
-export interface AnimatedEndResult {
-  finished: boolean;
-}
-
-export interface AnimatedValueState {
-  value: number;
-}
-
-export namespace Animated {
-  export interface InterpolationConfigType {
-    inputRange: number[];
-    outputRange: any[];
-    easing?: (arg0: number) => number;
-    extrapolate?: string;
-    extrapolateLeft?: string;
-    extrapolateRight?: string;
-  }
-}
-export namespace Animated {
-  export interface AnimatedInterpolation {
-    interpolate: (
-      arg0: Animated.InterpolationConfigType
-    ) => Animated.AnimatedInterpolation;
-    addListener: (arg0: (arg0: AnimatedValueState) => void) => string;
-    removeListener: (arg0: string) => void;
-    removeAllListeners: () => void;
-    hasListeners: () => boolean;
-  }
-}
-export namespace Animated {
-  export interface Value {
-    setValue: (arg0: number) => void;
-    setOffset: (arg0: number) => void;
-    flattenOffset: () => void;
-    extractOffset: () => void;
-    addListener: (arg0: (arg0: AnimatedValueState) => void) => string;
-    removeListener: (arg0: string) => void;
-    removeAllListeners: () => void;
-    hasListeners: () => boolean;
-    stopAnimation: (arg0?: (arg0: number) => void) => void;
-    resetAnimation: (arg0?: (arg0: number) => void) => void;
-    interpolate: (
-      arg0: Animated.InterpolationConfigType
-    ) => Animated.AnimatedInterpolation;
-  }
-}
-
-export interface AnimatedPoint {
-  x: number;
-  y: number;
-}
-
-export namespace Animated {
-  export interface ValueXY {
-    x: Animated.Value;
-    y: Animated.Value;
-    setValue: (arg0: AnimatedPoint) => void;
-    setOffset: (arg0: AnimatedPoint) => void;
-    flattenOffset: () => void;
-    extractOffset: () => void;
-    addListener: (arg0: (arg0: AnimatedPoint) => void) => string;
-    removeListener: (arg0: string) => void;
-    removeAllListeners: () => void;
-    stopAnimation: (arg0?: (arg0: AnimatedPoint) => void) => void;
-    resetAnimation: (arg0?: (arg0: AnimatedPoint) => void) => void;
-    getLayout: () => any;
-    getTranslateTransform: () => any;
-  }
-}
-export namespace Animated {
-  export interface CompositeAnimation {
-    start: (arg0?: (arg0: AnimatedEndResult) => void) => void;
-    stop: () => void;
-    reset: () => void;
-  }
-}
-export namespace Animated {
-  export interface TimingAnimationConfig {
-    toValue: any;
-    useNativeDriver: boolean;
-    easing?: (arg0: number) => number;
-    duration?: number;
-    delay?: number;
-    isInteraction?: boolean;
-  }
-}
-export namespace Animated {
-  export interface SpringAnimationConfig {
-    toValue: any;
-    useNativeDriver: boolean;
-    overshootClamping?: boolean;
-    restDisplacementThreshold?: number;
-    restSpeedThreshold?: number;
-    velocity?: any;
-    bounciness?: number;
-    speed?: number;
-    tension?: number;
-    friction?: number;
-    stiffness?: number;
-    mass?: number;
-    damping?: number;
-    delay?: number;
-    isInteraction?: boolean;
-  }
-}
-export namespace Animated {
-  export interface DecayAnimationConfig {
-    velocity: any;
-    useNativeDriver: boolean;
-    deceleration?: number;
-    isInteraction?: boolean;
-  }
-}
-export namespace Animated {
-  export interface LoopAnimationConfig {
-    iterations?: number;
-    resetBeforeIteration?: boolean;
-  }
-}
-
-export interface AnimatedParallelConfig {
-  stopTogether?: boolean;
-}
-
-export interface AnimatedNativeConfig {
-  useNativeDriver: boolean;
-}
-
-export interface AnimatedValueClass {
-  new (arg0: number, arg1?: AnimatedNativeConfig): Animated.Value;
-}
-
-export interface AnimatedValueXYClass {
-  new (arg0?: any, arg1?: AnimatedNativeConfig): Animated.ValueXY;
-}
+export type BackResult = boolean | null | undefined;
 
 export interface AnimatedAPI {
   Value: AnimatedValueClass;
@@ -268,6 +108,171 @@ export interface AnimatedAPI {
   forkEvent: (arg0: any, arg1: any) => any;
   unforkEvent: (arg0: any, arg1: any) => void;
 }
+
+export namespace Animated {
+  export interface LoopAnimationConfig {
+    iterations?: number;
+    resetBeforeIteration?: boolean;
+  }
+}
+
+export interface AnimatedParallelConfig {
+  stopTogether?: boolean;
+}
+
+export namespace Animated {
+  export interface AnimatedInterpolation {
+    interpolate: (
+      arg0: Animated.InterpolationConfigType
+    ) => Animated.AnimatedInterpolation;
+    addListener: (arg0: (arg0: AnimatedValueState) => void) => string;
+    removeListener: (arg0: string) => void;
+    removeAllListeners: () => void;
+    hasListeners: () => boolean;
+  }
+}
+
+export interface AnimatedValueState {
+  value: number;
+}
+
+export namespace Animated {
+  export interface InterpolationConfigType {
+    inputRange: number[];
+    outputRange: any[];
+    easing?: (arg0: number) => number;
+    extrapolate?: string;
+    extrapolateLeft?: string;
+    extrapolateRight?: string;
+  }
+}
+export namespace Animated {
+  export interface DecayAnimationConfig {
+    velocity: any;
+    useNativeDriver: boolean;
+    deceleration?: number;
+    isInteraction?: boolean;
+  }
+}
+export namespace Animated {
+  export interface SpringAnimationConfig {
+    toValue: any;
+    useNativeDriver: boolean;
+    overshootClamping?: boolean;
+    restDisplacementThreshold?: number;
+    restSpeedThreshold?: number;
+    velocity?: any;
+    bounciness?: number;
+    speed?: number;
+    tension?: number;
+    friction?: number;
+    stiffness?: number;
+    mass?: number;
+    damping?: number;
+    delay?: number;
+    isInteraction?: boolean;
+  }
+}
+export namespace Animated {
+  export interface CompositeAnimation {
+    start: (arg0?: (arg0: AnimatedEndResult) => void) => void;
+    stop: () => void;
+    reset: () => void;
+  }
+}
+
+export interface AnimatedEndResult {
+  finished: boolean;
+}
+
+export namespace Animated {
+  export interface TimingAnimationConfig {
+    toValue: any;
+    useNativeDriver: boolean;
+    easing?: (arg0: number) => number;
+    duration?: number;
+    delay?: number;
+    isInteraction?: boolean;
+  }
+}
+
+export interface AnimatedValueXYClass {
+  new (arg0?: any, arg1?: AnimatedNativeConfig): Animated.ValueXY;
+}
+
+export namespace Animated {
+  export interface ValueXY {
+    x: Animated.Value;
+    y: Animated.Value;
+    setValue: (arg0: AnimatedPoint) => void;
+    setOffset: (arg0: AnimatedPoint) => void;
+    flattenOffset: () => void;
+    extractOffset: () => void;
+    addListener: (arg0: (arg0: AnimatedPoint) => void) => string;
+    removeListener: (arg0: string) => void;
+    removeAllListeners: () => void;
+    stopAnimation: (arg0?: (arg0: AnimatedPoint) => void) => void;
+    resetAnimation: (arg0?: (arg0: AnimatedPoint) => void) => void;
+    getLayout: () => any;
+    getTranslateTransform: () => any;
+  }
+}
+
+export interface AnimatedPoint {
+  x: number;
+  y: number;
+}
+
+export namespace Animated {
+  export interface Value {
+    setValue: (arg0: number) => void;
+    setOffset: (arg0: number) => void;
+    flattenOffset: () => void;
+    extractOffset: () => void;
+    addListener: (arg0: (arg0: AnimatedValueState) => void) => string;
+    removeListener: (arg0: string) => void;
+    removeAllListeners: () => void;
+    hasListeners: () => boolean;
+    stopAnimation: (arg0?: (arg0: number) => void) => void;
+    resetAnimation: (arg0?: (arg0: number) => void) => void;
+    interpolate: (
+      arg0: Animated.InterpolationConfigType
+    ) => Animated.AnimatedInterpolation;
+  }
+}
+
+export interface AnimatedNativeConfig {
+  useNativeDriver: boolean;
+}
+
+export interface AnimatedValueClass {
+  new (arg0: number, arg1?: AnimatedNativeConfig): Animated.Value;
+}
+
+export interface SwitchProps {
+  value?: boolean;
+  onValueChange?: (arg0: boolean) => void;
+  [prop: string]: any;
+}
+
+export interface PressableProps {
+  style?: PressableStyle;
+  onPress?: (arg0: any) => void;
+  [prop: string]: any;
+}
+
+export type PressableStyle =
+  StyleRecord | any[] | ((arg0: PressableStateCallbackType) => any) | null | undefined;
+
+export interface PressableStateCallbackType {
+  pressed: boolean;
+}
+
+export interface StyleRecord {
+  [field: string]: any;
+}
+
+export type JSXRoot = "AppRegistry";
 
 export declare function react_resource(arg0: any): any;
 
