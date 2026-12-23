@@ -23,13 +23,21 @@ static void check_flat_list(zx_value props, double columns) {
           "viewabilityConfigCallbackPairs.");
 }
 
-static zx_value column_row(zx_value props, zx_value args) {
-  zx_value items = u_at(args, 0), row = zxv_array();
-  double columns = column_count(props), size = u_length(items),
-         from = u_value_number(u_at(args, 1)) * columns;
+/* A row stays the same array while the list has the same properties. Otherwise every
+ * row would look new, and be built again, whenever the window of the list moves. */
+static zx_value column_row(zx_value list, zx_value args) {
+  zx_value items = u_at(args, 0), at = u_at(args, 1), rows = u_get(list, "rows"),
+           row = zxv_get(rows, at);
+  if (zxv_is_array(row)) {
+    return row;
+  }
+  double columns = column_count(u_get(list, "props")), size = u_length(items),
+         from = u_value_number(at) * columns;
+  row = zxv_array();
   for (double i = from; i < from + columns && i < size; i++) {
     u_push(row, u_at(items, (size_t)i));
   }
+  zxv_set(rows, at, row);
   return row;
 }
 
@@ -122,7 +130,9 @@ static zx_value flat_list(zx_value props) {
     zx_value list = u_get(before, "list");
     return render_list(list, items, u_get(before, "getter"), ceil(count / columns));
   }
-  zx_value list = zxv_object(), getter = zxv_bind(column_row, props);
+  zx_value list = zxv_object(),
+           getter =
+               zxv_bind(column_row, zxv_record("props", props, "rows", zxv_object()));
   merge(list, props);
   zxv_delete_property(list, zxv_string("ListItemComponent"));
   u_set(list, "renderItem", zxv_bind(column_render, props));
