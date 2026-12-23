@@ -87,6 +87,7 @@
   },
   "dependencies": {
     "ziran/audio": "5fae80d76abdac86b9089073d2db5e9bebbc221e",
+    "ziran/image-folders": "0ad311d15c1a7ad69f5bf0408b1a8f291701d112",
     "ziran/json": "677d0f77458faa6d0ba06f2d5987693d22ed2285",
     "ziran/bytes": "4ef57b299299a20fb4e144231c8fa16a2a9242af",
     "ziran/websocket": "4fdbed5315fe876b2f58dd3c761be07dbe2aa4af",
@@ -104,7 +105,11 @@
       "platform_linux.h",
       "platform_windows.h",
       "ReactPlatform.java",
-      "ReactImages.java",
+      "ReactPictures.java",
+      "pictures.c",
+      "pictures.h",
+      "pictures_curl.h",
+      "pictures_android.h",
       "ReactNetworking.java",
       "platform.js",
       "markup.h"

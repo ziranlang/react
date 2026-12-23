@@ -37,20 +37,16 @@
   "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
   "| \"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "       \
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; ImageBackground: IgnoredView | "     \
-  "\"blurRadius\" | \"crossOrigin\" | \"fadeDuration\" | \"focusable\" | "             \
-  "\"height\" | \"imageRef\" | \"loadingIndicatorSource\" | \"onLoad\" | "             \
-  "\"onLoadEnd\" | \"onLoadStart\" | \"onMoveShouldSetResponder\" | "                  \
-  "\"onMoveShouldSetResponderCapture\" | \"onResponderEnd\" | "                        \
-  "\"onResponderGrant\" | \"onResponderMove\" | \"onResponderRelease\" | "             \
-  "\"onResponderStart\" | \"onResponderTerminate\" | "                                 \
+  "\"blurRadius\" | \"crossOrigin\" | \"focusable\" | \"height\" | \"imageRef\" "      \
+  "| \"onMoveShouldSetResponder\" | \"onMoveShouldSetResponderCapture\" | "            \
+  "\"onResponderEnd\" | \"onResponderGrant\" | \"onResponderMove\" | "                 \
+  "\"onResponderRelease\" | \"onResponderStart\" | \"onResponderTerminate\" | "        \
   "\"onStartShouldSetResponder\" | \"onStartShouldSetResponderCapture\" | "            \
   "\"referrerPolicy\" | \"srcSet\" | \"tabIndex\" | \"tintColor\" | \"width\"; "       \
-  "Image: IgnoredView | \"blurRadius\" | \"crossOrigin\" | \"fadeDuration\" | "        \
-  "\"focusable\" | \"loadingIndicatorSource\" | \"onLoad\" | \"onLoadEnd\" | "         \
-  "\"onLoadStart\" | \"onMoveShouldSetResponder\" | "                                  \
-  "\"onMoveShouldSetResponderCapture\" | \"onResponderEnd\" | "                        \
-  "\"onResponderGrant\" | \"onResponderMove\" | \"onResponderRelease\" | "             \
-  "\"onResponderStart\" | \"onResponderTerminate\" | "                                 \
+  "Image: IgnoredView | \"blurRadius\" | \"crossOrigin\" | \"focusable\" | "           \
+  "\"onMoveShouldSetResponder\" | \"onMoveShouldSetResponderCapture\" | "              \
+  "\"onResponderEnd\" | \"onResponderGrant\" | \"onResponderMove\" | "                 \
+  "\"onResponderRelease\" | \"onResponderStart\" | \"onResponderTerminate\" | "        \
   "\"onStartShouldSetResponder\" | \"onStartShouldSetResponderCapture\" | "            \
   "\"referrerPolicy\" | \"srcSet\" | \"tabIndex\" | \"tintColor\"; "                   \
   "KeyboardAvoidingView: IgnoredView | \"onLayout\"; Modal: IgnoredView | "            \
@@ -121,16 +117,15 @@
   "\"onResponderRelease\" | \"onResponderStart\" | \"onResponderTerminate\" | "        \
   "\"onStartShouldSetResponder\" | \"onStartShouldSetResponderCapture\" | "            \
   "\"onTintColor\" | \"tabIndex\" | \"thumbTintColor\" | \"tintColor\"; Text: "        \
-  "\"accessibilityActions\" | \"adjustsFontSizeToFit\" | \"allowFontScaling\" | "      \
+  "\"accessibilityActions\" | \"adjustsFontSizeToFit\" | "                             \
   "\"android_hyphenationFrequency\" | \"dataDetectorType\" | "                         \
-  "\"maxFontSizeMultiplier\" | \"onAccessibilityAction\" | "                           \
-  "\"onMoveShouldSetResponder\" | \"onResponderTerminationRequest\" | "                \
-  "\"onTextLayout\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "         \
-  "\"selectionColor\" | \"textBreakStrategy\"; TextInput: "                            \
-  "\"accessibilityActions\" | \"allowFontScaling\" | \"contextMenuHidden\" | "         \
-  "\"disableFullscreenUI\" | \"experimental_acceptDragAndDropTypes\" | "               \
-  "\"focusable\" | \"importantForAutofill\" | \"inlineImageLeft\" | "                  \
-  "\"inlineImagePadding\" | \"maxFontSizeMultiplier\" | "                              \
+  "\"onAccessibilityAction\" | \"onMoveShouldSetResponder\" | "                        \
+  "\"onResponderTerminationRequest\" | \"onTextLayout\" | "                            \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"selectionColor\" | "       \
+  "\"textBreakStrategy\"; TextInput: \"accessibilityActions\" | "                      \
+  "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
+  "\"experimental_acceptDragAndDropTypes\" | \"focusable\" | "                         \
+  "\"importantForAutofill\" | \"inlineImageLeft\" | \"inlineImagePadding\" | "         \
   "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | \"nextFocusDown\" "     \
   "| \"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                 \
   "\"nextFocusUp\" | \"onAccessibilityAction\" | \"onBlurCapture\" | \"onClick\" "     \

@@ -2,16 +2,17 @@
   "prepare": "zx_react_prepare",
   "html": true,
   "native": {
-    "sources": ["platform.c"],
-    "packages": ["gtk+-3.0"]
+    "sources": ["platform.c", "pictures.c"],
+    "packages": ["gtk+-3.0", "libcurl"]
   },
   "windows": {
-    "sources": ["platform.c"],
+    "sources": ["platform.c", "pictures.c"],
+    "packages": ["libcurl"],
     "libraries": ["iphlpapi", "advapi32"]
   },
   "android": {
-    "sources": ["platform.c"],
-    "java": ["ReactPlatform.java", "ReactImages.java", "ReactNetworking.java"]
+    "sources": ["platform.c", "pictures.c"],
+    "java": ["ReactPlatform.java", "ReactPictures.java", "ReactNetworking.java"]
   },
   "web": "platform.js"
 }

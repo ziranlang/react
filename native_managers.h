@@ -1,6 +1,6 @@
 /* ZX addresses a rendered node by id. React Native exposes an opaque numeric
  * tag instead. Associate them only while the owning ref is mounted. */
-static zx_value managers, mounted_views, last_handle, callable_modules, manager_layout;
+static zx_value managers, mounted_views, last_handle, manager_layout;
 
 static zx_value node_handle(zx_value ref) {
   if (zxv_is_number(ref)) {
@@ -390,28 +390,9 @@ static zx_value manager_api(void) {
                     optional_args(zxv_callback(dispatch_command)));
 }
 
-/* Callable modules are invoked from an embedding ZX host, independently of
- * native module lookup. Instantiate a factory only on its first call. */
+/* Only a native side calls these modules, and here nothing does. */
 static zx_value register_callable(zx_value name, zx_value factory) {
-  zxv_set(callable_modules, name,
-          u_is_function(factory) ? zxv_record("factory", factory)
-                                 : zxv_record("module", factory));
+  (void)name;
+  (void)factory;
   return zxv_undefined();
-}
-
-static zx_value call_registered(zx_value name, zx_value method, zx_value args) {
-  zx_value entry = zxv_get(callable_modules, name);
-  if (!u_is_object(entry)) {
-    zxv_throw(zxv_error(zxv_string("Unknown callable module")));
-  }
-  zx_value module = u_get(entry, "module");
-  if (u_is_undefined(module)) {
-    module = zxv_call0(u_get(entry, "factory"));
-    u_set(entry, "module", module);
-  }
-  zx_value fn = zxv_get(module, method);
-  if (!u_is_function(fn)) {
-    zxv_throw(zxv_error(zxv_string("Unknown callable method")));
-  }
-  return zxv_call(fn, args);
 }

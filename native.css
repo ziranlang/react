@@ -34,6 +34,11 @@
   overflow-wrap: break-word;
 }
 
+/* The size of the system's texts counts for a text without a size of its own, too. */
+:where(.rn-view > .rn-scaled) {
+  font-size: calc(14px * var(--rn-font, var(--rn-system)));
+}
+
 /* Yoga has no automatic minimum size. */
 :where(.rn-view > .rn-text, .rn-view > img, .rn-field) {
   min-width: 0;
@@ -66,6 +71,12 @@
 /* React Native never takes the size of a picture from its file. */
 .rn-picture {
   contain: size;
+}
+
+@keyframes rn-appear {
+  from {
+    opacity: 0;
+  }
 }
 
 /* A touch goes through the view itself, or never reaches its contents. */

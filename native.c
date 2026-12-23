@@ -135,6 +135,7 @@ static zx_value view_id(zx_value props) {
   return u_is_undefined(id) ? u_read(props, "nativeID") : id;
 }
 
+#include "native_font_scale.h"
 #include "native_props.h"
 
 static zx_value attributes(zx_value props, int box) {
@@ -179,6 +180,9 @@ static zx_value attributes(zx_value props, int box) {
   zx_value style = zxv_object(), text = zxv_undefined();
   merge(style, u_read(props, "style"));
   touch_through(out, style, u_read(props, "pointerEvents"));
+  if (box == BOX_TEXT || box == BOX_FIELD) {
+    scale_text(out, style, props);
+  }
   native_style(style);
   if (!u_is_undefined(u_get(props, "color"))) {
     u_set(style, "backgroundColor", u_read(props, "color"));
@@ -508,14 +512,72 @@ static void size_image(zx_value style, zx_value source, zx_value props) {
   }
 }
 
-static zx_value picture_failed(zx_value handler, zx_value args) {
-  (void)args;
-  zx_value error = zxv_record("error", zxv_string("The image could not be loaded"));
-  zxv_call1(handler, zxv_record("nativeEvent", error));
-  return zxv_undefined();
+/* The one of several sources whose size is nearest to the size of the image. */
+static zx_value nearest_source(zx_value sources, zx_value style) {
+  zx_value best = u_at(sources, 0);
+  double wanted = u_num(style, "width") * u_num(style, "height") * scale() * scale(),
+         least = INFINITY;
+  for (size_t i = 0; u_length(sources) > 1 && i < u_length(sources); i++) {
+    zx_value source = u_at(sources, i), density = u_get(source, "scale");
+    double own = zxv_is_number(density) ? u_value_number(density) : 1,
+           area = u_num(source, "width") * u_num(source, "height") * own * own,
+           distance = fabs(1 - area / wanted);
+    if (distance < least) {
+      least = distance;
+      best = source;
+    }
+  }
+  return best;
 }
 
+/* An address in `src` counts more than `source`. */
+static zx_value image_source(zx_value props) {
+  zx_value address = u_read(props, "src"),
+           source = zxv_is_string(address) ? zxv_record("uri", address)
+                                           : numbered_resource(u_read(props, "source"));
+  if (zxv_is_array(source)) {
+    source = nearest_source(source, flatten(u_read(props, "style")));
+  }
+  if (zxv_is_number(source)) {
+    source = get_asset(source);
+    if (!u_is_object(source)) {
+      zxv_throw(zxv_error(zxv_string("Unregistered image asset")));
+    }
+  }
+  return source;
+}
+
+/* The file of the app that a source stands for, or undefined. */
+static zx_value image_resource(zx_value source) {
+  if (!u_is_object(source)) {
+    return zxv_undefined();
+  }
+  return zxv_is_number(u_get(source, "__ziranResource"))
+             ? source
+             : react_resource(u_get(source, "uri"));
+}
+
+static int waits_for_image(zx_value props) {
+  static const char *const names[] = {"onLoadStart", "onLoad", "onLoadEnd"};
+  for (size_t i = 0; i < u_count(names); i++) {
+    if (u_is_function(u_get(props, names[i]))) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static zx_value image_loader;
+
 static zx_value image(zx_value props) {
+  zx_value source = image_source(props), resource = image_resource(source),
+           shown = u_get(props, "shown");
+  int own = u_is_object(resource);
+  if (u_is_undefined(shown) &&
+      (own ? waits_for_image(props)
+           : u_is_object(source) && zxv_is_string(u_get(source, "uri")))) {
+    return zxv_call1(image_loader, props);
+  }
   zx_value input = zxv_object(), style = zxv_object();
   merge(input, props);
   merge(style, u_read(props, "style"));
@@ -529,42 +591,32 @@ static zx_value image(zx_value props) {
           : u_is(mode, "stretch") ? zxv_string("fill")
                                   : zxv_string("cover"));
   }
-  /* An address in `src` counts more than `source`. */
-  zx_value address = u_read(props, "src"),
-           source = zxv_is_string(address) ? zxv_record("uri", address)
-                                           : numbered_resource(u_read(props, "source"));
-  if (zxv_is_number(source)) {
-    source = get_asset(source);
-    if (!u_is_object(source)) {
-      zxv_throw(zxv_error(zxv_string("Unregistered image asset")));
-    }
-  }
-  zx_value uri = u_is_object(source) ? u_get(source, "uri") : zxv_undefined(),
-           resource = react_resource(uri);
   size_image(style, source, props);
   stretch_image(style);
   u_set(input, "style", style);
   zx_value out = attributes(input, BOX_OTHER);
   /* A file of the app keeps its own size, which only its picture tells. */
-  int own = !u_is_undefined(resource) ||
-            (u_is_object(source) && zxv_is_number(u_get(source, "__ziranResource")));
   if (!own) {
     zx_value names = u_get(out, "className");
     u_set(out, "className",
           zxv_is_string(names) ? u_suffix(names, " rn-picture")
                                : zxv_string("rn-picture"));
   }
-  u_set(out, "src",
-        !u_is_undefined(resource) ? resource
-        : u_is_undefined(uri)     ? source
-                                  : uri);
-  zx_value failed = u_get(props, "onError"), alt = u_read(props, "alt");
-  if (u_is_function(failed)) {
-    u_set(out, "onError", zxv_bind(picture_failed, failed));
+  zx_value picture = own ? resource : shown, alt = u_read(props, "alt"),
+           fades = u_get(props, "fades");
+  if (zxv_is_number(fades) && u_value_number(fades) > 0) {
+    add_style(out, zxv_record("animation", u_suffix(zxv_concat(zxv_string("rn-appear "),
+                                                               zxv_to_string(fades)),
+                                                    "ms")));
   }
   if (zxv_is_string(alt) && u_is_undefined(u_get(out, "aria-label"))) {
     u_set(out, "aria-label", alt);
   }
+  if (!u_is_object(picture)) {
+    /* Until there is a picture, the box shows its background and border. */
+    return u_element(zxv_string("div"), out, zxv_array());
+  }
+  u_set(out, "src", picture);
   return u_element(zxv_string("img"), out, zxv_array());
 }
 
@@ -1358,7 +1410,7 @@ static void zx_module_init(void) {
       "color?: ColorValue; borderless?: boolean; radius?: number; foreground?: "
       "boolean } | null; unstable_pressDelay?: number | null; }\n"
       "export interface PressableStateCallbackType { readonly pressed: boolean; "
-      "readonly hovered?: boolean; }\n"
+      "}\n"
       "export interface PressableProps extends PressProps { style?: "
       "StyleProp<ViewStyle> | ((state: PressableStateCallbackType) => "
       "StyleProp<ViewStyle>); children?: any; }\n"
@@ -1604,8 +1656,6 @@ static void zx_module_init(void) {
       "export declare const UIManager: UIManagerStatic;\n"
       "export declare const registerCallableModule: (name: string, factory: any) => "
       "void;\n"
-      "export declare const callRegisteredModule: (name: string, method: string, "
-      "args: ReadonlyArray<any>) => any;\n"
       "export declare const View: (props: ViewProps) => any;\n"
       "export declare const Text: (props: TextProps) => any;\n"
       "export declare const TouchableOpacity: (props: TouchableProps) => any;\n"
@@ -1795,7 +1845,6 @@ static void zx_module_init(void) {
   managers = zxv_object();
   mounted_views = zxv_object();
   install_handles();
-  callable_modules = zxv_object();
   last_handle = zxv_number(0);
   manager_layout = zxv_import("./react.c", "react_layout");
   zxv_export("findNodeHandle", zxv_callback(node_handle));
@@ -1807,7 +1856,6 @@ static void zx_module_init(void) {
                         "unstable_hasStaticViewConfig", zxv_callback(has_view)));
   zxv_export("UIManager", manager_api());
   zxv_export("registerCallableModule", zxv_callback(register_callable));
-  zxv_export("callRegisteredModule", zxv_callback(call_registered));
   zx_value view_component = register_view("RCTView", zxv_callback(native_view)),
            text_component = register_view("RCTText", zxv_callback(text));
   plain_view = view_component;

@@ -101,8 +101,7 @@ static zx_value pressable_feedback(zx_value props) {
   zx_value hook = zxv_call1(state_hook, zxv_boolean(0));
   int disabled = zxv_truth(u_read(props, "disabled"));
   zx_value state =
-      zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))),
-                 "hovered", zxv_boolean(0));
+      zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))));
   zx_value view = zxv_object(), children = zxv_array(), items = content(props);
   merge(view, props);
   u_set(view, "style", pressed_value(u_get(props, "style"), state));

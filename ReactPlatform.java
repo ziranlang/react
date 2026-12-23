@@ -46,11 +46,9 @@ import org.json.JSONObject;
 public final class ReactPlatform {
     private final Context context;
     private ReactNetworking networking;
-    private ReactImages images;
-    private ReactImages images() {
-        if (images == null)
-            images = new ReactImages(context.getContentResolver());
-        return images;
+    private final ReactPictures pictures;
+    public ReactPictures pictureReader() {
+        return pictures;
     }
     private final HashMap<String, RippleDrawable> ripples = new HashMap<>();
     private final AtomicReference<Activity> window;
@@ -123,6 +121,7 @@ public final class ReactPlatform {
     public ReactPlatform(Context context, AtomicReference<Activity> window) {
         this.context = context;
         this.window = window;
+        pictures = new ReactPictures(context.getContentResolver());
         application = (Application) context.getApplicationContext();
         application.registerActivityLifecycleCallbacks(lifecycle);
         direction =
@@ -668,14 +667,6 @@ public final class ReactPlatform {
                 return new String(android.util.Base64.decode(
                                       args.getString(0), android.util.Base64.DEFAULT),
                     java.nio.charset.Charset.forName(args.getString(1)));
-            case "imageCache":
-                return images().query(args.getJSONArray(0));
-            case "imageAbort":
-                images().abort(args.getInt(0));
-                return null;
-            case "imageClear":
-                images().clear();
-                return null;
             case "networkStart":
                 if (networking == null)
                     networking = new ReactNetworking(context.getContentResolver());
@@ -993,17 +984,6 @@ public final class ReactPlatform {
             JSONObject call = new JSONObject(request);
             String op = call.getString("op");
             JSONArray args = call.getJSONArray("args");
-            if (op.equals("imageSize") || op.equals("imagePrefetch")
-                || op.equals("imageBase64")) {
-                int id = next.incrementAndGet();
-                images().start(op, args, (value, error) -> {
-                    if (!closed)
-                        replies.put(id,
-                            error == null ? reply("value", value)
-                                          : reply("error", error.toString()));
-                });
-                return reply("pending", id).toString();
-            }
             if (op.equals("poll")) {
                 int id = args.getInt(0);
                 JSONObject result = replies.remove(id);
@@ -1036,8 +1016,6 @@ public final class ReactPlatform {
     }
     public void close() {
         closed = true;
-        if (images != null)
-            images.close();
         if (profiling)
             android.os.Debug.stopMethodTracing();
         if (networking != null)

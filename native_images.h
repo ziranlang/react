@@ -1,4 +1,241 @@
+/* Pictures by address. The host loads them and keeps them; a component asks for the
+ * number of one, which stands for its picture until the component lets go of it. */
+static zx_value picture_watchers, picture_requests;
 static unsigned image_request;
+
+static zx_value picture_host(const char *op, zx_value args) {
+  zx_value answer =
+      host_answer(zxv_json_stringify(zxv_record("op", zxv_string(op), "args", args)));
+  return u_is_undefined(answer)
+             ? answer
+             : u_get(u_get(zxv_json_parse_safe(answer), "value"), "value");
+}
+
+static void picture_forget(zx_value watcher) {
+  zx_value keep = zxv_array();
+  for (size_t i = 0; i < u_length(picture_watchers); i++) {
+    if (!zxv_equal(u_at(picture_watchers, i), watcher)) {
+      u_push(keep, u_at(picture_watchers, i));
+    }
+  }
+  picture_watchers = keep;
+}
+
+static void picture_close(zx_value watcher) {
+  zx_value id = u_get(watcher, "id");
+  if (zxv_is_number(id)) {
+    u_set(watcher, "id", zxv_undefined());
+    picture_host("pictureClose", zxv_list(id));
+  }
+}
+
+static int picture_ended(zx_value news) {
+  return !u_is_undefined(u_get(news, "error")) || zxv_is_number(u_get(news, "width"));
+}
+
+/* The host knows how far each picture is. Nothing asks it while none is on its way. */
+static zx_value picture_poll(zx_value state, zx_value ignored) {
+  (void)state;
+  (void)ignored;
+  zx_value ids = zxv_array(), waiting = picture_watchers;
+  for (size_t i = 0; i < u_length(waiting); i++) {
+    u_push(ids, u_get(u_at(waiting, i), "id"));
+  }
+  zx_value news = u_length(ids) ? picture_host("pictureNews", zxv_list(ids)) : ids;
+  for (size_t i = 0; i < u_length(news); i++) {
+    zx_value entry = u_at(news, i), id = u_get(entry, "id");
+    for (size_t j = 0; j < u_length(waiting); j++) {
+      zx_value watcher = u_at(waiting, j);
+      if (zxv_equal(u_get(watcher, "id"), id)) {
+        if (picture_ended(entry)) {
+          picture_forget(watcher);
+        }
+        zxv_call1(u_get(watcher, "told"), entry);
+      }
+    }
+  }
+  if (u_length(picture_watchers)) {
+    after_delay(30, picture_poll, zxv_null());
+  }
+  return zxv_undefined();
+}
+
+/* Asks for the picture at URI. TOLD hears of its progress and of its end, at once if
+ * the picture is there already. */
+static zx_value picture_open(zx_value uri, zx_value headers, zx_value cache,
+                             zx_value told) {
+  zx_value watcher = zxv_record("told", told),
+           news = picture_host("pictureOpen", zxv_list(uri, headers, cache));
+  if (!u_is_object(news)) {
+    news = zxv_record("error",
+                      zxv_string("Platform service unavailable: pictures by address"));
+  }
+  u_set(watcher, "id", u_get(news, "id"));
+  if (picture_ended(news)) {
+    zxv_call1(told, news);
+  } else {
+    if (!u_length(picture_watchers)) {
+      after_delay(30, picture_poll, zxv_null());
+    }
+    u_push(picture_watchers, watcher);
+  }
+  return watcher;
+}
+
+static zx_value resource_size(zx_value resource) {
+  return picture_host("pictureSize", zxv_list(u_get(resource, "__ziranResource")));
+}
+
+/* The Image component */
+
+static zx_value image_layout, image_ref;
+
+static void tell_image(zx_value loader, const char *name, zx_value event) {
+  zx_value handler = u_get(u_get(u_get(loader, "props"), "current"), name);
+  if (u_is_function(handler)) {
+    zxv_call1(handler, zxv_record("nativeEvent", event));
+  }
+}
+
+static void image_done(zx_value loader, zx_value size) {
+  tell_image(loader, "onLoad",
+             zxv_record("source", zxv_record("uri", u_get(loader, "uri"), "width",
+                                             u_get(size, "width"), "height",
+                                             u_get(size, "height"))));
+  tell_image(loader, "onLoadEnd", zxv_object());
+}
+
+static zx_value image_told(zx_value loader, zx_value args) {
+  zx_value news = u_at(args, 0), error = u_get(news, "error");
+  if (!picture_ended(news)) {
+    zx_value total = u_get(news, "total");
+    if (u_value_number(total) > 0) {
+      tell_image(loader, "onProgress",
+                 zxv_record("loaded", u_get(news, "loaded"), "total", total));
+    }
+    return zxv_undefined();
+  }
+  zxv_call1(u_get(loader, "show"),
+            zxv_record("key", u_get(loader, "key"), "id", u_get(news, "id"), "error",
+                       error, "quick", u_get(loader, "opening")));
+  if (u_is_undefined(error)) {
+    image_done(loader, news);
+  } else {
+    /* As on Android, where onLoadEnd only comes after a picture. */
+    tell_image(loader, "onError", zxv_record("error", error));
+  }
+  return zxv_undefined();
+}
+
+static zx_value image_leaves(zx_value watcher, zx_value ignored) {
+  (void)ignored;
+  picture_forget(watcher);
+  picture_close(watcher);
+  return zxv_undefined();
+}
+
+static zx_value image_begins(zx_value loader, zx_value ignored) {
+  (void)ignored;
+  tell_image(loader, "onLoadStart", zxv_object());
+  zx_value resource = u_get(loader, "resource");
+  if (u_is_object(resource)) {
+    zx_value size = resource_size(resource);
+    image_done(loader, u_is_object(size) ? size : zxv_object());
+    return zxv_undefined();
+  }
+  u_set(loader, "opening", zxv_boolean(1));
+  zx_value source = u_get(loader, "source"),
+           watcher = picture_open(u_get(loader, "uri"), u_get(source, "headers"),
+                                  u_get(source, "cache"), zxv_bind(image_told, loader));
+  u_set(loader, "opening", zxv_boolean(0));
+  return zxv_bind(image_leaves, watcher);
+}
+
+/* An image whose program waits for it, or that comes from an address. */
+static zx_value loading_image(zx_value props) {
+  zx_value source = image_source(props), uri = u_get(source, "uri"),
+           resource = image_resource(source), key = zxv_undefined(),
+           latest = zxv_call1(image_ref, zxv_null()),
+           hook = zxv_call1(state_hook, zxv_null()), state = u_at(hook, 0);
+  int own = u_is_object(resource);
+  key = own ? u_get(resource, "__ziranResource")
+            : zxv_json_stringify(
+                  zxv_list(uri, u_get(source, "headers"), u_get(source, "cache")));
+  u_set(latest, "current", props);
+  zxv_call2(image_layout,
+            zxv_bind(image_begins, zxv_record("props", latest, "source", source, "uri",
+                                              uri, "resource", resource, "key", key,
+                                              "show", u_at(hook, 1))),
+            zxv_list(key));
+  zx_value inner = zxv_object(), shown = resource;
+  merge(inner, props);
+  if (!own) {
+    int loaded = u_is_object(state) && zxv_equal(u_get(state, "key"), key) &&
+                 u_is_undefined(u_get(state, "error"));
+    zx_value fade = u_read(props, "fadeDuration");
+    zx_value until =
+        u_is_object(state) ? zxv_undefined() : u_read(props, "loadingIndicatorSource");
+    if (!u_is_object(until) && !zxv_is_number(until)) {
+      until = u_read(props, "defaultSource");
+    }
+    shown = loaded ? zxv_record("__ziranImage", u_get(state, "id"))
+                   : image_resource(numbered_resource(until));
+    if (loaded && !zxv_truth(u_get(state, "quick"))) {
+      u_set(inner, "fades",
+            zxv_is_number(fade) && u_value_number(fade) >= 0 ? fade : zxv_number(300));
+    }
+  }
+  u_set(inner, "shown", u_is_object(shown) ? shown : zxv_null());
+  return image(inner);
+}
+
+/* The functions of Image */
+
+static zx_value image_answered(zx_value request, zx_value args) {
+  zx_value news = u_at(args, 0), error = u_get(news, "error"),
+           result = u_get(request, "result"), kind = u_get(request, "kind"),
+           number = u_get(request, "number");
+  if (!picture_ended(news)) {
+    return zxv_undefined();
+  }
+  if (!u_is_undefined(number)) {
+    zxv_set(picture_requests, zxv_to_string(number), zxv_undefined());
+  }
+  if (!u_is_undefined(error)) {
+    zxv_awaitable_settle(result, zxv_error(error), 1);
+  } else {
+    zx_value id = zxv_list(u_get(news, "id"));
+    zxv_awaitable_settle(
+        result,
+        u_is(kind, "size")
+            ? zxv_record("width", u_get(news, "width"), "height", u_get(news, "height"))
+        : u_is(kind, "base64") ? picture_host("pictureBase64", id)
+                               : zxv_boolean(1),
+        0);
+  }
+  if (zxv_is_number(u_get(news, "id"))) {
+    picture_host("pictureClose", zxv_list(u_get(news, "id")));
+  }
+  return zxv_undefined();
+}
+
+static zx_value image_ask(const char *kind, zx_value uri, zx_value headers) {
+  zx_value result = zxv_awaitable_new(),
+           request = zxv_record("result", result, "kind", zxv_string(kind)),
+           resource = react_resource(uri),
+           size = u_is(zxv_string(kind), "size") && u_is_object(resource)
+                      ? resource_size(resource)
+                      : zxv_undefined();
+  if (u_is_object(size)) {
+    return settled(size);
+  }
+  if (!zxv_is_string(uri)) {
+    zxv_awaitable_settle(result, zxv_error(zxv_string("Expected an image address")), 1);
+    return result;
+  }
+  picture_open(uri, headers, zxv_undefined(), zxv_bind(image_answered, request));
+  return result;
+}
 
 static zx_value image_dimensions(zx_value callbacks, zx_value size) {
   return zxv_call2(u_at(callbacks, 0), u_get(size, "width"), u_get(size, "height"));
@@ -23,9 +260,8 @@ static zx_value image_failed_text(zx_value callbacks, zx_value error) {
 static zx_value image_size(zx_value with_headers, zx_value args) {
   int headers = zxv_truth(with_headers);
   zx_value success = u_at(args, headers ? 2 : 1), failure = u_at(args, headers ? 3 : 2);
-  zx_value promise = host_async(zxv_string("imageSize"),
-                                headers ? zxv_list(u_at(args, 0), u_at(args, 1))
-                                        : zxv_list(u_at(args, 0)));
+  zx_value promise =
+      image_ask("size", u_at(args, 0), headers ? u_at(args, 1) : zxv_undefined());
   if (!u_is_function(success)) {
     return promise;
   }
@@ -34,45 +270,88 @@ static zx_value image_size(zx_value with_headers, zx_value args) {
   return zxv_undefined();
 }
 
+/* A picture that is asked for ahead stays in the cache. NUMBER is how the program can
+ * give it up again. */
+static zx_value image_ahead(zx_value uri, zx_value number) {
+  zx_value result = zxv_awaitable_new(),
+           request = zxv_record("result", result, "kind", zxv_string("ahead"), "number",
+                                number);
+  zxv_set(picture_requests, zxv_to_string(number), request);
+  u_set(request, "watcher",
+        picture_open(uri, zxv_undefined(), zxv_undefined(),
+                     zxv_bind(image_answered, request)));
+  return result;
+}
+
 static zx_value image_prefetch(zx_value ignored, zx_value args) {
   (void)ignored;
-  zx_value uri = u_at(args, 0), callback = u_at(args, 1);
-  zx_value id = zxv_number(++image_request);
-  zx_value promise = host_async(zxv_string("imagePrefetch"), zxv_list(uri, id));
+  zx_value callback = u_at(args, 1), id = zxv_number(++image_request);
+  zx_value promise = image_ahead(u_at(args, 0), id);
   if (u_is_function(callback)) {
     zxv_call1(callback, id);
   }
   return promise;
 }
 
+static zx_value prefetch_numbered(zx_value ignored, zx_value args) {
+  (void)ignored;
+  return image_ahead(u_at(args, 0), u_at(args, 1));
+}
+
+static zx_value image_abort(zx_value number) {
+  zx_value request = zxv_get(picture_requests, zxv_to_string(number));
+  if (u_is_object(request)) {
+    zxv_set(picture_requests, zxv_to_string(number), zxv_undefined());
+    image_leaves(u_get(request, "watcher"), zxv_undefined());
+    zxv_awaitable_settle(u_get(request, "result"),
+                         zxv_error(zxv_string("The image request was cancelled")), 1);
+  }
+  return zxv_undefined();
+}
+
+static zx_value image_cache(zx_value addresses) {
+  zx_value found = picture_host("pictureCached", zxv_list(addresses));
+  return settled(u_is_object(found) ? found : zxv_object());
+}
+
+static zx_value images_clear(void) {
+  picture_host("pictureClear", zxv_array());
+  return zxv_undefined();
+}
+
 static zx_value image_base64(zx_value uri, zx_value success, zx_value failure) {
-  zxv_awaitable_react(host_async(zxv_string("imageBase64"), zxv_list(uri)),
+  zxv_awaitable_react(image_ask("base64", uri, zxv_undefined()),
                       zxv_callback(image_loaded), zxv_callback(image_failed_text),
                       zxv_list(success, failure));
   return zxv_undefined();
 }
 
 static zx_value image_static(void) {
+  picture_watchers = zxv_array();
+  picture_requests = zxv_object();
+  image_layout = zxv_import("./react.c", "react_layout");
+  image_ref = zxv_import("./react.c", "react_ref");
+  image_loader = zxv_call1(wrap_component, zxv_callback(loading_image));
   zx_value api = register_view("RCTImageView", zxv_callback(image));
   u_set(api, "resolveAssetSource", zxv_callback(resolve_asset));
   u_set(api, "getSize", zxv_bind(image_size, zxv_boolean(0)));
   u_set(api, "getSizeWithHeaders", zxv_bind(image_size, zxv_boolean(1)));
   u_set(api, "prefetch", zxv_bind(image_prefetch, zxv_null()));
-  u_set(api, "abortPrefetch", host_method("imageAbort"));
-  u_set(api, "queryCache", async_method("imageCache"));
+  u_set(api, "abortPrefetch", zxv_callback(image_abort));
+  u_set(api, "queryCache", zxv_callback(image_cache));
   return api;
 }
 
 static void install_images(void) {
   u_set(native_modules, "ImageLoader",
-        zxv_record(
-            "getConstants", constants(zxv_object()), "getSize",
-            async_method("imageSize"), "getSizeWithHeaders", async_method("imageSize"),
-            "prefetchImage", async_method("imagePrefetch"), "abortRequest",
-            host_method("imageAbort"), "queryCache", async_method("imageCache")));
+        zxv_record("getConstants", constants(zxv_object()), "getSize",
+                   zxv_bind(image_size, zxv_boolean(0)), "getSizeWithHeaders",
+                   zxv_bind(image_size, zxv_boolean(1)), "prefetchImage",
+                   zxv_bind(prefetch_numbered, zxv_null()), "abortRequest",
+                   zxv_callback(image_abort), "queryCache", zxv_callback(image_cache)));
   u_set(native_modules, "ImageStoreManager",
         zxv_record("getConstants", constants(zxv_object()), "getBase64ForTag",
                    zxv_callback(image_base64)));
   u_set(native_modules, "FrescoModule",
-        zxv_record("clearSensitiveData", host_method("imageClear")));
+        zxv_record("clearSensitiveData", zxv_callback(images_clear)));
 }

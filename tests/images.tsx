@@ -1,0 +1,119 @@
+import { useState } from "../index.c";
+import {
+  AppRegistry,
+  Image,
+  Pressable,
+  renderApplication,
+  Text,
+  View
+} from "../native.c";
+
+/* tests/ui/react_images.py writes the server's address here. */
+const SERVER = "http://127.0.0.1:1";
+const DOT =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGNg+M8ARAAHAAH/YKtA0QAAAABJRU5ErkJggg==";
+
+const box = { width: 60, height: 40 };
+
+const Told = ({
+  name,
+  source,
+  ...rest
+}: {
+  name: string;
+  source: any;
+  [key: string]: any;
+}) => (
+  <Image
+    style={box}
+    source={source}
+    onLoadStart={() => console.log(name, "start")}
+    onProgress={(event: any) => {
+      const { loaded, total } = event.nativeEvent;
+      if (loaded === total) {
+        console.log(name, "all", total);
+      }
+    }}
+    onLoad={(event: any) => {
+      const { uri, width, height } = event.nativeEvent.source;
+      console.log(name, "load", uri === source.uri, width, height);
+    }}
+    onLoadEnd={() => console.log(name, "end")}
+    onError={(event: any) => console.log(name, "error", event.nativeEvent.error)}
+    {...rest}
+  />
+);
+
+const asked = async () => {
+  const size = await Image.getSize(SERVER + "/red.png");
+  console.log("size", size.width, size.height);
+  const secret = await Image.getSizeWithHeaders(SERVER + "/secret.png", {
+    "X-Key": "open"
+  });
+  console.log("secret size", secret.width, secret.height);
+  await Image.getSize(SERVER + "/none.png").catch((error: Error) =>
+    console.log(error.message)
+  );
+  console.log("ahead", await Image.prefetch(SERVER + "/ahead.png"));
+  const kept = await Image.queryCache([SERVER + "/ahead.png", SERVER + "/none.png"]);
+  console.log("kept", kept[SERVER + "/ahead.png"], Object.keys(kept).length);
+};
+
+const pages: Record<string, () => any> = {
+  shown: () => (
+    <View>
+      <Told name="web" source={{ uri: SERVER + "/red.png" }} fadeDuration={0} />
+      <Told name="moved" source={{ uri: SERVER + "/moved.png" }} fadeDuration={0} />
+      <Told
+        name="secret"
+        source={{ uri: SERVER + "/secret.png", headers: { "X-Key": "open" } }}
+        fadeDuration={0}
+      />
+      <Told name="data" source={{ uri: DOT }} fadeDuration={0} />
+      <Told
+        name="none"
+        source={{ uri: SERVER + "/none.png" }}
+        style={[box, { backgroundColor: "#0000ff" }]}
+      />
+      <Told
+        name="text"
+        source={{ uri: SERVER + "/words.png" }}
+        defaultSource={undefined}
+      />
+    </View>
+  ),
+  again: () => <Told name="again" source={{ uri: SERVER + "/red.png" }} />,
+  slow: () => <Told name="slow" source={{ uri: SERVER + "/slow.png" }} />,
+  asked: () => {
+    asked();
+    return <Text>asked</Text>;
+  }
+};
+
+const App = () => {
+  const names = Object.keys(pages);
+  const [at, go] = useState(0);
+  return (
+    <View>
+      <Pressable
+        style={{ height: 40, backgroundColor: "#cccccc" }}
+        onPress={() => {
+          console.log("page", names[(at + 1) % names.length]);
+          go((at + 1) % names.length);
+        }}
+      >
+        <Text>{names[at]}</Text>
+      </Pressable>
+      <View key={names[at]}>{pages[names[at]]()}</View>
+    </View>
+  );
+};
+
+AppRegistry.registerComponent("images", () => App);
+AppRegistry.runApplication("images", { rootTag: 1 });
+
+export default () => (
+  <window title="Images" w={400} h={400}>
+    {renderApplication(1)}
+  </window>
+);

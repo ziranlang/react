@@ -91,20 +91,49 @@ static int content_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
   return 0;
 }
 #ifdef __ANDROID__
-#include "android.h"
+#include "pictures_android.h"
+
+typedef struct {
+  ZxJavaService *java;
+  PictureReader *reader;
+  Pictures *pictures;
+} ReactHost;
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
+  ReactHost *host = state;
   ZxValue result;
-  if (content_request(r, request, &result)) {
+  if (content_request(r, request, &result) ||
+      pictures_request(host->pictures, request, &result)) {
     return result;
   }
-  return zx_java_call(r, state, request);
+  return zx_java_call(r, host->java, request);
 }
 
-void zx_react_prepare(ZxRuntime *r, void *host) {
-  zx_register_service(r, "react", react_service,
-                      zx_java_window_service(host, "com/ziran/modules/ReactPlatform"),
-                      zx_java_dispose);
+static void react_dispose(void *state) {
+  ReactHost *host = state;
+  JNIEnv *env = NULL;
+  (*host->java->vm)->GetEnv(host->java->vm, (void **)&env, JNI_VERSION_1_6);
+  (*env)->CallVoidMethod(env, host->reader->reader, host->reader->stop);
+  (*env)->ExceptionClear(env);
+  pictures_close(host->pictures);
+  (*env)->DeleteGlobalRef(env, host->reader->reader);
+  free(host->reader);
+  zx_java_dispose(host->java);
+  free(host);
+}
+
+void zx_react_prepare(ZxRuntime *r, void *platform) {
+  JNIEnv *env = ((ZxAndroidContext *)platform)->env;
+  ReactHost *host = calloc(1, sizeof *host);
+  if (!host) {
+    zx_error("cannot allocate the React Native service");
+  }
+  host->java = zx_java_window_service(platform, "com/ziran/modules/ReactPlatform");
+  host->reader = open_reader(env, host->java);
+  char *folder = cache_folder(env, ((ZxAndroidContext *)platform)->application);
+  host->pictures = pictures_open(r, host->reader, folder);
+  free(folder);
+  zx_register_service(r, "react", react_service, host, react_dispose);
 }
 #else
 #ifdef _WIN32
@@ -112,6 +141,12 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
 #else
 #include "platform_linux.h"
 #endif
+
+#include "pictures_curl.h"
+
+static void dispose_pictures(void *pictures) {
+  pictures_close(pictures);
+}
 
 static int matches(ZxValue value, const char *name) {
   if (value.type != ZX_STRING || value.heap->length != strlen(name)) {
@@ -149,9 +184,9 @@ static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
 }
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
-  (void)state;
   ZxValue result;
-  if (content_request(r, request, &result)) {
+  if (content_request(r, request, &result) ||
+      pictures_request(state, request, &result)) {
     return result;
   }
   if (!matches(request, "metrics")) {
@@ -227,7 +262,10 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
 
 void zx_react_prepare(ZxRuntime *r, void *host) {
   (void)host;
-  zx_register_service(r, "react", react_service, NULL, NULL);
+  char *folder = picture_folder();
+  Pictures *pictures = pictures_open(r, NULL, folder);
+  free(folder);
+  zx_register_service(r, "react", react_service, pictures, dispose_pictures);
   zx_register_value_service(r, "react", react_values, NULL, NULL);
 }
 #endif

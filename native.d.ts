@@ -2042,7 +2042,6 @@ export interface PressableProps {
 
 export interface PressableStateCallbackType {
   readonly pressed: boolean;
-  readonly hovered?: boolean;
 }
 
 export interface TouchableProps {
@@ -3395,14 +3394,9 @@ export interface JSXIgnored {
     | IgnoredView
     | "blurRadius"
     | "crossOrigin"
-    | "fadeDuration"
     | "focusable"
     | "height"
     | "imageRef"
-    | "loadingIndicatorSource"
-    | "onLoad"
-    | "onLoadEnd"
-    | "onLoadStart"
     | "onMoveShouldSetResponder"
     | "onMoveShouldSetResponderCapture"
     | "onResponderEnd"
@@ -3422,12 +3416,7 @@ export interface JSXIgnored {
     | IgnoredView
     | "blurRadius"
     | "crossOrigin"
-    | "fadeDuration"
     | "focusable"
-    | "loadingIndicatorSource"
-    | "onLoad"
-    | "onLoadEnd"
-    | "onLoadStart"
     | "onMoveShouldSetResponder"
     | "onMoveShouldSetResponderCapture"
     | "onResponderEnd"
@@ -3635,10 +3624,8 @@ export interface JSXIgnored {
   Text:
     | "accessibilityActions"
     | "adjustsFontSizeToFit"
-    | "allowFontScaling"
     | "android_hyphenationFrequency"
     | "dataDetectorType"
-    | "maxFontSizeMultiplier"
     | "onAccessibilityAction"
     | "onMoveShouldSetResponder"
     | "onResponderTerminationRequest"
@@ -3649,7 +3636,6 @@ export interface JSXIgnored {
     | "textBreakStrategy";
   TextInput:
     | "accessibilityActions"
-    | "allowFontScaling"
     | "contextMenuHidden"
     | "disableFullscreenUI"
     | "experimental_acceptDragAndDropTypes"
@@ -3657,7 +3643,6 @@ export interface JSXIgnored {
     | "importantForAutofill"
     | "inlineImageLeft"
     | "inlineImagePadding"
-    | "maxFontSizeMultiplier"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -4522,12 +4507,6 @@ export declare const unstable_VirtualView: any;
 export declare const unstable_TextAncestorContext: any;
 export declare const unstable_NativeText: any;
 export declare const unstable_NativeView: any;
-
-export declare function callRegisteredModule(
-  arg0: string,
-  arg1: string,
-  arg2: readonly any[]
-): any;
 
 export declare function registerCallableModule(arg0: string, arg1: any): void;
 

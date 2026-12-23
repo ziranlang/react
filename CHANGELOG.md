@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `Image` loads `http:`, `https:`, `file:` and `data:` addresses, on Android also `content:`, off the screen's thread, with `headers`, `cache`, `defaultSource` and a fade as in React Native. It tells of `onLoadStart`, `onProgress`, `onLoad`, `onLoadEnd` and `onError`, keeps pictures in memory and on disk, and gives up a request when it leaves. `getSize`, `prefetch` and the others use the same loader.
+- Texts follow the font size that the user set on Android, `allowFontScaling` and `maxFontSizeMultiplier`.
+- `callRegisteredModule` and the `hovered` state of `Pressable` are gone: React Native has neither.
 - Views, texts, scroll views and pressables tell of `onTouchStart`, `onTouchMove`, `onTouchEnd` and `onTouchCancel` with their capture forms, of `onFocus` and `onBlur` around a field, and of `onHoverIn` and `onHoverOut`; `hitSlop` widens where a press counts.
 - Scroll views and lists follow `onContentSizeChange`, `scrollEventThrottle`, `contentOffset` and `maintainVisibleContentPosition`.
 - `ellipsizeMode="clip"` cuts a text without an ellipsis.

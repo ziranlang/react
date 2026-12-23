@@ -68,9 +68,10 @@ Android `Networking` uses HTTP and HTTPS connections. Declare
 and base64 bodies and responses, incremental delivery, cookies, cancellation,
 blobs and multipart uploads. `BlobModule` and `FileReaderModule` share the ZX
 byte store with networking and WebSockets. Release blobs when finished.
-`Image.getSize`, `getSizeWithHeaders`, `prefetch` and `queryCache` use the
-Android image service. Prefetch keeps encoded images in memory for that
-service. The ZX renderer has its own resource cache. `Dimensions` publishes
+`Image`, `getSize`, `getSizeWithHeaders`, `prefetch` and `queryCache` share one
+loader on Linux, Windows and Android. It keeps encoded pictures in memory and
+those from the network on disk as well. In the browser `Image` still shows only
+pictures of the app. `Dimensions` publishes
 changes while listeners are subscribed.
 Debuggable Android builds display
 explicit `LogBox` submissions in a banner with filtering and repeat counts.
