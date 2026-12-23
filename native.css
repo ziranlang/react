@@ -11,6 +11,8 @@
   box-sizing: border-box;
   min-width: 0;
   min-height: 0;
+  /* Yoga leaves the padding out for positioned children. */
+  -ziran-layout: yoga;
   border: 0 solid #000000;
 }
 
@@ -26,7 +28,7 @@
   font-weight: 400;
   line-height: normal;
   letter-spacing: normal;
-  text-align: left;
+  text-align: start;
   text-decoration: none;
   text-transform: none;
   white-space: pre-wrap;

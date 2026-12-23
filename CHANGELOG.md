@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A positioned view without a place stands where `justifyContent` and `alignItems` put it, and its percentages leave out the padding, as in Yoga.
+- Text starts on the right in a view with `direction: "rtl"`, and horizontal lists begin there. In that direction `contentOffset.x` counts from the right end.
 - A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
 - `RefreshControl` looks and moves as on Android: a disc with an arc comes over the list, which stays in its place. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
 - `ActivityIndicator` takes every way to write a color.
