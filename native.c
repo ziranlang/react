@@ -178,9 +178,10 @@ static zx_value attributes(zx_value props, int box) {
   } else if (!u_is_undefined(column)) {
     u_set(out, "style", column);
   }
-  if (zxv_truth(u_get(props, "stuck"))) {
+  zx_value stuck = u_get(props, "stuck");
+  if (zxv_is_number(stuck)) {
     /* A sticky header stays at the top until the next one pushes it away. */
-    u_set(out, "stickyPushed", zxv_boolean(1));
+    u_set(out, "stickyPushed", stuck);
     text = u_get(out, "style");
     column = zxv_string("position:sticky;top:0;z-index:10;");
     u_set(out, "style", u_is_undefined(text) ? column : zxv_concat(text, column));
@@ -583,11 +584,12 @@ static zx_value clone_element;
 
 /* The headers of a scroll view that stay in sight are views around the children with
  * these indices, and take over their styles. */
-static void sticky_children(zx_value out, zx_value children, zx_value indices) {
+static void sticky_children(zx_value out, zx_value children, zx_value indices,
+                            zx_value stuck) {
   for (size_t i = 0; i < u_length(children); i++) {
     zx_value child = u_eval(u_at(children, i));
     if (zxv_is_array(child)) {
-      sticky_children(out, child, indices);
+      sticky_children(out, child, indices, stuck);
       continue;
     }
     if (is_nothing(child) || zxv_equal(child, zxv_boolean(0)) ||
@@ -598,7 +600,7 @@ static void sticky_children(zx_value out, zx_value children, zx_value indices) {
       zx_value own = u_get(child, "props"), key = u_get(child, "key"),
                fill = zxv_record("style", zxv_record("flex", zxv_number(1)));
       zx_value header = zxv_record(
-          "stuck", zxv_boolean(1), "style",
+          "stuck", stuck, "style",
           u_is_object(own) ? u_get(own, "style") : zxv_undefined(), "children",
           zxv_call3(clone_element, child, fill, zxv_undefined()));
       child = view(header);
@@ -616,7 +618,8 @@ static zx_value scroll_view(zx_value props) {
   zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices");
   if (zxv_is_array(indices) && u_length(indices)) {
     children = zxv_array();
-    sticky_children(children, content(props), indices);
+    int below = zxv_truth(u_read(props, "invertStickyHeaders"));
+    sticky_children(children, content(props), indices, zxv_number(below ? 2 : 1));
   }
   return scroll_element(props, children, extra);
 }
@@ -1767,6 +1770,8 @@ static void zx_module_init(void) {
   scroll_place = zxv_import("ziran/scroll", "scrollTo");
   list_imperative = zxv_import("./react.c", "react_imperative");
   list_cell = pure_component(zxv_callback(render_cell));
+  outer_list = zxv_import("./react.c", "react_read_context");
+  list_context = zxv_call1(make_context, zxv_null());
   zx_value scroll_component =
       register_view("RCTScrollView", zxv_callback(scroll_entry));
   zxv_export("ScrollView", scroll_component);

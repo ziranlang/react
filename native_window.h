@@ -243,6 +243,23 @@ static int list_regions(zx_value state, Cells *regions) {
   return kept;
 }
 
+static int has_more(zx_value state) {
+  return u_num(state, "last") < u_num(state, "count") - 1;
+}
+
+/* The rows end with the first one whose own list still grows. That list goes first. */
+static Cells until_inner(zx_value state, Cells cells) {
+  zx_value inner = u_get(state, "inner");
+  for (size_t i = 0; i < u_length(inner); i++) {
+    zx_value list = u_at(inner, i);
+    double row = has_more(list) ? cell_at(state, u_num(list, "start")) : -1;
+    if (row >= cells.first && row < cells.last) {
+      cells.last = row;
+    }
+  }
+  return cells;
+}
+
 static Cells next_cells(zx_value state) {
   zx_value props = u_get(state, "props");
   Cells cells = current_cells(state);
@@ -258,7 +275,7 @@ static Cells next_cells(zx_value state) {
            more = left < threshold ? list_option(props, "maxToRenderPerBatch", 10) : 0;
     return (Cells){0, fmin(cells.last + more, count - 1)};
   }
-  return window_cells(state, cells);
+  return until_inner(state, window_cells(state, cells));
 }
 
 /* Blank space is in sight, or will be soon: build now instead of with the batch. */

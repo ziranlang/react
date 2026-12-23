@@ -1,8 +1,10 @@
 /* A list draws the rows of its window as components of their own. When the window
  * moves, the rows that stay are not built again. */
 static zx_value list_ref_hook, list_imperative, scroll_place, list_cell, system_effect,
-    react_updates;
+    outer_list, list_context, react_updates;
 static unsigned list_id;
+
+static zx_value provided(zx_value context, zx_value value, zx_value children);
 
 /* React Native accepts either a component type or an element for list chrome. */
 static zx_value chrome(zx_value component, zx_value props) {
@@ -21,6 +23,13 @@ static void scroll_view_to(zx_value id, int sideways, double offset) {
 }
 
 static void list_scroll(zx_value state, double offset) {
+  if (u_is_object(u_get(state, "outer"))) {
+    zxv_print(zxv_string(
+        "No scrollTo method provided. This may be because you have two nested "
+        "VirtualizedLists with the same orientation, or because you are using a "
+        "custom component that does not implement scrollTo."));
+    return;
+  }
   scroll_view_to(u_get(state, "id"), zxv_truth(u_get(state, "horizontal")), offset);
 }
 
@@ -138,6 +147,60 @@ static void read_scroll(zx_value state, zx_value node) {
   u_number(state, "time", now);
 }
 
+/* A list inside a list of the same direction doesn't scroll itself. Its window follows
+ * from where it starts in the outer one. */
+static void follow_outer(zx_value state) {
+  zx_value outer = u_get(state, "outer");
+  u_number(state, "offset", u_num(outer, "offset") - u_num(state, "start"));
+  u_number(state, "viewport", u_num(outer, "viewport"));
+  u_number(state, "velocity", u_num(outer, "velocity"));
+  u_set(state, "touched", u_get(outer, "touched"));
+}
+
+static void tell_inner(zx_value state) {
+  zx_value inner = u_get(state, "inner");
+  for (size_t i = 0; i < u_length(inner); i++) {
+    zx_value list = u_at(inner, i);
+    follow_outer(list);
+    update_viewable(list);
+    edge_reached(list);
+    schedule_cells(list);
+    tell_inner(list);
+  }
+}
+
+static zx_value inner_placed(zx_value state, zx_value args) {
+  zx_value outer = u_get(state, "outer"), top = outer,
+           updates = zxv_call0(react_updates);
+  int across = zxv_truth(u_get(state, "horizontal"));
+  while (u_is_object(u_get(top, "outer"))) {
+    top = u_get(top, "outer");
+  }
+  zx_value box = zxv_bounds(u_get(state, "id")), view = zxv_bounds(u_get(top, "id")),
+           place = u_at(args, 0);
+  if (!u_is_object(box) || !u_is_object(view)) {
+    return zxv_boolean(0);
+  }
+  const char *axis = across ? "x" : "y";
+  double start = u_num(box, axis) - u_num(view, axis) +
+                 u_num(view, across ? "scrollX" : "scrollY"),
+         size = u_num(place, across ? "width" : "height");
+  for (zx_value list = outer; !zxv_equal(list, top); list = u_get(list, "outer")) {
+    start -= u_num(list, "start");
+  }
+  if (start == u_num(state, "start") && size == u_num(state, "size") &&
+      u_num(outer, "viewport") == u_num(state, "viewport")) {
+    return zxv_boolean(0);
+  }
+  u_number(state, "start", start);
+  u_number(state, "size", size);
+  follow_outer(state);
+  schedule_cells(state);
+  edge_reached(state);
+  tell_inner(state);
+  return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
+}
+
 static zx_value list_resized(zx_value state, zx_value args) {
   double offset = u_num(state, "offset");
   zx_value updates = zxv_call0(react_updates);
@@ -147,6 +210,7 @@ static zx_value list_resized(zx_value state, zx_value args) {
   first_scroll(state);
   schedule_cells(state);
   edge_reached(state);
+  tell_inner(state);
   return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
 }
 
@@ -163,6 +227,7 @@ static zx_value list_scrolled(zx_value state, zx_value args) {
   update_viewable(state);
   edge_reached(state);
   schedule_cells(state);
+  tell_inner(state);
   return zxv_boolean(u_is_function(handler) ||
                      !zxv_equal(updates, zxv_call0(react_updates)));
 }
@@ -212,18 +277,34 @@ static zx_value list_drawn(zx_value state, zx_value args) {
   if (zxv_truth(u_get(state, "layout"))) {
     edge_reached(state);
   }
+  if (u_is_object(u_get(state, "outer")) && !has_more(state)) {
+    schedule_cells(u_get(state, "outer"));
+  }
   return zxv_undefined();
 }
 
 static zx_value list_gone(zx_value state, zx_value args) {
   (void)args;
   u_set(state, "gone", zxv_boolean(1));
+  zx_value outer = u_get(state, "outer"), left = zxv_array();
+  if (u_is_object(outer)) {
+    zx_value inner = u_get(outer, "inner");
+    for (size_t i = 0; i < u_length(inner); i++) {
+      if (!zxv_equal(u_at(inner, i), state)) {
+        u_push(left, u_at(inner, i));
+      }
+    }
+    u_set(outer, "inner", left);
+  }
   return zxv_undefined();
 }
 
 static zx_value list_mounted(zx_value state, zx_value args) {
   (void)args;
   u_set(state, "gone", zxv_boolean(0));
+  if (u_is_object(u_get(state, "outer"))) {
+    u_push(u_get(u_get(state, "outer"), "inner"), state);
+  }
   return zxv_bind(list_gone, state);
 }
 
@@ -236,7 +317,7 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
     state = zxv_record(
         "name",
         zxv_concat(zxv_string("rn-list-"), zxv_to_string(zxv_number(++list_id))),
-        "cells", zxv_object(), "setters", zxv_object());
+        "cells", zxv_object(), "setters", zxv_object(), "inner", zxv_array());
     u_set(ref, "current", state);
     u_set(state, "watchers", list_watchers(state, props));
   }
@@ -272,8 +353,11 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
     u_number(state, "last", cells.last);
   }
   if (fresh) {
+    zx_value outer = zxv_call1(outer_list, list_context);
+    int nested = u_is_object(outer) && across == zxv_truth(u_get(outer, "horizontal"));
+    u_set(state, "outer", nested ? outer : zxv_undefined());
     u_set(state, "moving",
-          zxv_boolean(list_option(props, "initialScrollIndex", 0) > 0));
+          zxv_boolean(!nested && list_option(props, "initialScrollIndex", 0) > 0));
   }
   zxv_call3(list_imperative, u_get(props, "ref"), zxv_bind(list_handle, state),
             zxv_list(state));
@@ -356,6 +440,24 @@ static zx_value cell_focused(zx_value props, zx_value args) {
   return zxv_boolean(1);
 }
 
+/* A mirrored list, whose parts are mirrored back, starts at the other end. */
+static zx_value mirror(zx_value state) {
+  int across = zxv_truth(u_get(state, "horizontal"));
+  zx_value turn = zxv_object();
+  u_number(turn, across ? "scaleX" : "scaleY", -1);
+  return zxv_truth(u_get(u_get(state, "props"), "inverted"))
+             ? zxv_record("transform", zxv_list(turn))
+             : zxv_undefined();
+}
+
+static zx_value stuck_mode(zx_value state, int sticks) {
+  zx_value props = u_get(state, "props"), below = u_read(props, "invertStickyHeaders");
+  if (u_is_undefined(below)) {
+    below = u_get(props, "inverted");
+  }
+  return sticks ? zxv_number(zxv_truth(below) ? 2 : 1) : zxv_undefined();
+}
+
 static zx_value render_cell(zx_value props) {
   zx_value state = u_get(props, "list"), item = u_get(props, "item"),
            between = u_get(props, "separator"), component = u_get(props, "component"),
@@ -377,7 +479,13 @@ static zx_value render_cell(zx_value props) {
     u_set(look, "leadingItem", item);
     u_push(parts, chrome(between, look));
   }
-  if (zxv_truth(u_get(state, "horizontal"))) {
+  int across = zxv_truth(u_get(state, "horizontal"));
+  zx_value turned = mirror(state);
+  if (u_is_object(turned)) {
+    u_set(turned, "flexDirection",
+          zxv_string(across ? "row-reverse" : "column-reverse"));
+    u_set(wrapper, "style", turned);
+  } else if (across) {
     u_set(wrapper, "style", zxv_record("flexDirection", zxv_string("row")));
   }
   u_set(wrapper, "children", parts);
@@ -390,8 +498,8 @@ static zx_value render_cell(zx_value props) {
     u_set(wrapper, "item", item);
     u_set(wrapper, "placeHandler", placed);
     element = u_element(own, wrapper, parts);
-    return zxv_truth(u_get(props, "stuck"))
-               ? view(zxv_record("stuck", zxv_boolean(1), "children", element))
+    return zxv_is_number(u_get(props, "stuck"))
+               ? view(zxv_record("stuck", u_get(props, "stuck"), "children", element))
                : element;
   }
   u_set(wrapper, "stuck", u_get(props, "stuck"));
@@ -430,7 +538,7 @@ static void list_cells(zx_value rows, zx_value state, double first, double last)
                    "component", u_get(props, "ListItemComponent"), "renderer",
                    u_get(props, "CellRendererComponent"), "separator",
                    i < end ? separator : zxv_undefined(), "pass", u_get(state, "pass"),
-                   "stuck", zxv_boolean(sticky_before(state, i + 1) == i)),
+                   "stuck", stuck_mode(state, sticky_before(state, i + 1) == i)),
         zxv_array());
     u_set(cell, "key", key);
     u_push(rows, cell);
@@ -456,11 +564,11 @@ static void list_rows(zx_value rows, zx_value state) {
 }
 
 static void list_component(zx_value rows, zx_value component, const char *key,
-                           zx_value style, zx_value placed, int stuck) {
+                           zx_value style, zx_value placed, zx_value stuck) {
   zx_value element = chrome(component, zxv_object());
   if (!u_is_null(element)) {
     element = view(zxv_record("style", style, "children", element, "placeHandler",
-                              placed, "stuck", zxv_boolean(stuck)));
+                              placed, "stuck", stuck));
     u_set(element, "key", zxv_string(key));
     u_push(rows, element);
   }
@@ -468,24 +576,48 @@ static void list_component(zx_value rows, zx_value component, const char *key,
 
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
-  zx_value state = list_state(props, items, getter, count), rows = zxv_array();
-  list_component(rows, u_get(props, "ListHeaderComponent"), "$header",
-                 u_get(props, "ListHeaderComponentStyle"), zxv_undefined(),
-                 includes_number(u_read(props, "stickyHeaderIndices"), 0));
+  zx_value state = list_state(props, items, getter, count), rows = zxv_array(),
+           turned = mirror(state);
+  list_component(
+      rows, u_get(props, "ListHeaderComponent"), "$header",
+      zxv_list(turned, u_get(props, "ListHeaderComponentStyle")), zxv_undefined(),
+      stuck_mode(state, includes_number(u_read(props, "stickyHeaderIndices"), 0)));
   if (count > 0) {
     list_rows(rows, state);
   } else {
     zx_value empty = chrome(u_get(props, "ListEmptyComponent"), zxv_object());
     if (!u_is_null(empty)) {
+      if (u_is_object(turned)) {
+        /* The empty component gets the turn with its own style. */
+        zx_value look = zxv_list(turned, u_get(u_get(empty, "props"), "style"));
+        empty =
+            zxv_call3(clone_element, empty, zxv_record("style", look), zxv_undefined());
+      }
       u_push(rows, empty);
     }
   }
   list_component(rows, u_get(props, "ListFooterComponent"), "$footer",
-                 u_get(props, "ListFooterComponentStyle"),
-                 zxv_bind(footer_placed, state), 0);
+                 zxv_list(turned, u_get(props, "ListFooterComponentStyle")),
+                 zxv_bind(footer_placed, state), zxv_undefined());
+  rows = provided(list_context, state, rows);
+  if (u_is_object(u_get(state, "outer"))) {
+    zx_value own = zxv_object();
+    merge(own, props);
+    u_set(own, "nativeID", u_get(state, "id"));
+    u_set(own, "style", zxv_list(turned, u_read(props, "style")));
+    u_set(own, "children", rows);
+    u_set(own, "placeHandler", zxv_bind(inner_placed, state));
+    return view(own);
+  }
   zx_value extra =
       zxv_record("id", u_get(state, "id"), "onScroll", zxv_bind(list_scrolled, state),
                  "onScrollLayout", zxv_bind(list_resized, state), "contentPlaced",
                  zxv_bind(content_placed, state));
+  if (u_is_object(turned)) {
+    zx_value own = zxv_object();
+    merge(own, props);
+    u_set(own, "style", zxv_list(turned, u_read(props, "style")));
+    props = own;
+  }
   return scroll_element(props, rows, extra);
 }
