@@ -495,10 +495,21 @@ static zx_value window_changed(zx_value state) {
                      zxv_record("app_state", state));
 }
 
+/* React Native on Android tells of "active" once more, soon after the first use of
+ * AppState, if the app is in front then. */
+static zx_value window_told(zx_value state, zx_value value) {
+  (void)state, (void)value;
+  zx_value now = zxv_call0(read_window);
+  return u_is(now, "active") ? window_changed(now) : zxv_undefined();
+}
+
 static zx_value current_state(void) {
   if (!window_heard) {
     window_heard = 1;
     zxv_call1(listen_window, zxv_callback(window_changed));
+    if (zxv_truth(android_host)) {
+      after_delay(0, window_told, zxv_null());
+    }
   }
   return zxv_call0(read_window);
 }

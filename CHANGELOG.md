@@ -3,7 +3,7 @@
 ## Unreleased
 
 - The safe area on Android no longer depends on whether the window has already moved its contents below the status bar: some starts left an empty strip there.
-- `AppState` tells of `background` while Android pauses the app and while a browser hides or closes the page, so a listener can still save. An app that listens no longer wakes seven times a second.
+- `AppState` tells of `background` while Android pauses the app and while a browser hides or closes the page, so a listener can still save. An app that listens no longer wakes seven times a second. On Android it also tells of `active` once after the start, as React Native does.
 - `ziran/react/window-state` tells the same to a program without React Native.
 - A positioned view without a place stands where `justifyContent` and `alignItems` put it, and its percentages leave out the padding, as in Yoga.
 - Text starts on the right in a view with `direction: "rtl"`, and horizontal lists begin there. In that direction `contentOffset.x` counts from the right end.
