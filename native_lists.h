@@ -1,7 +1,7 @@
 /* A list draws the rows of its window as components of their own. When the window
  * moves, the rows that stay are not built again. */
 static zx_value list_ref_hook, list_imperative, scroll_place, list_cell, system_effect,
-    outer_list, list_context, react_updates, scroll_glide;
+    outer_list, list_context, react_updates, react_paint, scroll_glide;
 static unsigned list_id;
 
 static zx_value provided(zx_value context, zx_value value, zx_value children);
@@ -242,7 +242,8 @@ static zx_value list_scrolled(zx_value state, zx_value args) {
 
 static zx_value content_placed(zx_value state, zx_value args) {
   zx_value place = u_at(args, 0),
-           changed = u_get(u_get(state, "props"), "onContentSizeChange");
+           changed = u_get(u_get(state, "props"), "onContentSizeChange"),
+           updates = zxv_call0(react_updates);
   double width = u_num(place, "width"), height = u_num(place, "height"),
          size = zxv_truth(u_get(state, "horizontal")) ? width : height;
   if (width == u_num(state, "width") && height == u_num(state, "height")) {
@@ -255,9 +256,9 @@ static zx_value content_placed(zx_value state, zx_value args) {
   if (u_is_function(changed)) {
     zxv_call2(changed, zxv_number(width), zxv_number(height));
   }
-  int drawn = schedule_cells(state);
+  schedule_cells(state);
   edge_reached(state);
-  return zxv_boolean(drawn || u_is_function(changed));
+  return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
 }
 
 static zx_value footer_placed(zx_value state, zx_value args) {

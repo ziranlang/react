@@ -2,10 +2,12 @@
 
 ## Unreleased
 
+- A timer or promise that changes no component no longer draws a React Native app again. A list that scrolls builds its page once for each batch of rows instead of up to three times.
 - The safe area on Android no longer depends on whether the window has already moved its contents below the status bar: some starts left an empty strip there.
 - `AppState` tells of `background` while Android pauses the app and while a browser hides or closes the page, so a listener can still save. An app that listens no longer wakes seven times a second. On Android it also tells of `active` once after the start, as React Native does.
 - `ziran/react/window-state` tells the same to a program without React Native.
 - A positioned view without a place stands where `justifyContent` and `alignItems` put it, and its percentages leave out the padding, as in Yoga.
+- A React Native text runs in the direction of its first letter, and a `TextInput` stands on the side where its text begins, as on Android.
 - Text starts on the right in a view with `direction: "rtl"`, and horizontal lists begin there. In that direction `contentOffset.x` counts from the right end.
 - A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
 - `RefreshControl` looks and moves as on Android: a disc with an arc comes over the list, which stays in its place. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.

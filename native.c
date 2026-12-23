@@ -1969,6 +1969,7 @@ static void zx_module_init(void) {
   read_window = zxv_import("./window-state.c", "windowState");
   listen_window = zxv_import("./window-state.c", "onWindowState");
   react_updates = zxv_import("./react.c", "react_update_count");
+  react_paint = zxv_import("./react.c", "react_paint");
   anim_hosts =
       zxv_list(view_component, text_component, image_component, scroll_component);
   zx_value animated_api = motion_api(), flat = pure_list(flat_list);

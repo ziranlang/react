@@ -112,19 +112,38 @@ void react_watch(zx_value watch) {
   system_watch = watch;
 }
 
+/* A picture that arrived is in the window already and only has to be drawn. */
+static int paints;
+
+void react_paint(void) {
+  paints = 1;
+}
+
 static zx_value watch_frame(zx_value binding, zx_value args) {
-  double before = updates;
+  zx_value root = u_get(binding, "root"), waiting = u_get(root, "waiting");
+  for (size_t i = 0; i < u_length(waiting); i++) {
+    if (!pending_info(zxv_promise_info(u_get(u_at(waiting, i), "promise")))) {
+      return zxv_boolean(1);
+    }
+  }
+  double before = u_num(root, "counted");
   zx_value handler = u_get(binding, "handler"), result = zxv_undefined(),
            next = u_is_function(system_watch) ? zxv_call(system_watch, args)
                                               : zxv_number(9007199254740991.0);
   if (u_is_function(handler)) {
     result = zxv_call(handler, args);
   }
+  int painted = paints;
+  paints = 0;
   if (updates != before) {
     return zxv_boolean(1);
   }
   if (!u_is_function(handler)) {
-    return zxv_record("nextFrame", next);
+    return painted ? zxv_record("nextFrame", next, "paint", zxv_boolean(1))
+                   : zxv_record("nextFrame", next);
+  }
+  if (painted) {
+    return zxv_boolean(1);
   }
   zx_value wanted = u_is_object(result) ? u_get(result, "nextFrame") : zxv_undefined();
   return zxv_is_number(wanted)
@@ -132,6 +151,9 @@ static zx_value watch_frame(zx_value binding, zx_value args) {
                                                         u_value_number(next))))
              : result;
 }
+
+/* The native adapter draws whole windows, and nothing but React changes them. */
+static int native_pages(void);
 
 /* Install a frame callback on a fresh copy of the root element's props.
  * A memoized view can be shared by several refreshes. Never modify its props. */
@@ -146,6 +168,9 @@ static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
     if (u_is(u_get(node, "tag"), "window")) {
       return attach_frame(u_get(node, "children"), binding, frame);
     }
+    if (zxv_equal(u_get(u_get(node, "props"), "onFrame"), frame)) {
+      return 1; /* the same view as before */
+    }
     zx_value props = zxv_object();
     zx_value source = u_get(node, "props"), keys = zxv_keys(source);
     for (size_t i = 0; i < u_length(keys); i++) {
@@ -154,6 +179,9 @@ static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
     }
     u_set(binding, "handler", u_get(props, "onFrame"));
     u_set(props, "onFrame", frame);
+    if (native_pages()) {
+      u_set(props, "data-frame-tells", zxv_string("true"));
+    }
     zx_value types = u_get(binding, "types");
     if (zxv_is_array(types)) {
       u_set(props, "viewTransitionTypes", types);
@@ -167,9 +195,14 @@ static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
 static void schedule_frame(zx_value root, zx_value view) {
   zx_value work = u_get(root, "work");
   if (!zxv_is_array(work) || !u_length(work)) {
-    if (u_is_function(system_watch)) {
-      zx_value binding = zxv_object();
-      attach_frame(view, binding, zxv_bind(watch_frame, binding));
+    if (native_pages()) {
+      zx_value binding = u_get(root, "watch");
+      if (!u_is_object(binding)) {
+        binding = zxv_record("root", root);
+        u_set(binding, "frame", zxv_bind(watch_frame, binding));
+        u_set(root, "watch", binding);
+      }
+      attach_frame(view, binding, u_get(binding, "frame"));
     }
     return;
   }

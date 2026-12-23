@@ -415,6 +415,10 @@ void react_layout_queue(zx_value queue) {
   layout_queue = queue;
 }
 
+static int native_pages(void) {
+  return u_is_object(layout_queue);
+}
+
 static zx_value committed_layout(zx_value frame, zx_value view) {
   if (!u_is_object(layout_queue) || u_is_object(u_get(frame, "dom"))) {
     return view;
@@ -455,6 +459,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
     commit(frame, "passive");
     if (!zxv_truth(u_get(frame, "dirty"))) {
       schedule_frame(frame, view);
+      u_number(frame, "counted", updates);
       return committed_layout(frame, view);
     }
   }

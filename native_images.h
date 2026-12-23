@@ -172,6 +172,8 @@ static zx_value image_told(zx_value loader, zx_value args) {
     zxv_call1(u_get(loader, "show"),
               zxv_record("key", u_get(loader, "key"), "id", u_get(news, "id"), "error",
                          error, "quick", u_get(loader, "quick")));
+  } else {
+    zxv_call0(react_paint);
   }
   if (u_is_undefined(error)) {
     image_done(loader, news);
