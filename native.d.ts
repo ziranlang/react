@@ -3678,7 +3678,6 @@ export interface JSXIgnored {
     | "selection"
     | "selectionHandleColor"
     | "tabIndex"
-    | "textAlignVertical"
     | "textBreakStrategy"
     | "underlineColorAndroid";
   TouchableHighlight:

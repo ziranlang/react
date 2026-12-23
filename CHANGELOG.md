@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `TextInput` has the size of Android's field: 14 px text, its padding, a gray placeholder, and a width and height from its text. `textAlignVertical` and `verticalAlign` place the text; several lines stand in the middle by default.
 - `Image` loads `http:`, `https:`, `file:` and `data:` addresses, on Android also `content:`, off the screen's thread, with `headers`, `cache`, `defaultSource` and a fade as in React Native. It tells of `onLoadStart`, `onProgress`, `onLoad`, `onLoadEnd` and `onError`, keeps pictures in memory and on disk, and gives up a request when it leaves. `getSize`, `prefetch` and the others use the same loader.
 - Texts follow the font size that the user set on Android, `allowFontScaling` and `maxFontSizeMultiplier`.
 - `callRegisteredModule` and the `hovered` state of `Pressable` are gone: React Native has neither.

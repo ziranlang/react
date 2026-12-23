@@ -29,6 +29,24 @@ static zx_value selection_changed(zx_value handler, zx_value args) {
   return zxv_undefined();
 }
 
+/* Where the text of a field stands if the field is higher. A style can say it, too. */
+static zx_value vertical_place(zx_value props) {
+  static const char *const places[][2] = {
+      {"top", "start"}, {"center", "center"}, {"middle", "center"}, {"bottom", "end"}};
+  zx_value look = flatten(u_read(props, "style"));
+  look = u_is_object(look) ? look : zxv_object();
+  zx_value given[] = {u_read(look, "verticalAlign"), u_read(look, "textAlignVertical"),
+                      u_read(props, "textAlignVertical")};
+  for (size_t i = 0; i < u_count(given); i++) {
+    for (size_t j = 0; j < u_count(places); j++) {
+      if (u_is(given[i], places[j][0])) {
+        return zxv_string(places[j][1]);
+      }
+    }
+  }
+  return zxv_undefined();
+}
+
 static void field_props(zx_value out, zx_value props) {
   zx_value length = u_read(props, "maxLength"),
            complete = u_read(props, "autoComplete"), lines = u_read(props, "rows"),
@@ -76,6 +94,10 @@ static void field_props(zx_value out, zx_value props) {
   }
   if (is_multiline(props)) {
     u_set(out, "rows", zxv_is_number(lines) ? lines : zxv_number(1));
+  }
+  zx_value place = vertical_place(props);
+  if (zxv_is_string(place)) {
+    u_set(style, "alignContent", place);
   }
   /* The cursor has the color of a selection unless it has its own. */
   zx_value caret = color_css(u_read(props, "cursorColor"));

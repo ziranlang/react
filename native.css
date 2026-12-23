@@ -60,6 +60,20 @@
   appearance: none;
   background-color: transparent;
   border: 0 solid #000000;
+  /* The sizes of Android's own field; its text decides the rest. */
+  padding: 10px 4px 11px;
+  font-size: 14px;
+  field-sizing: content;
+}
+
+:where(textarea.rn-field) {
+  align-content: center;
+}
+
+/* The color that Android gives a placeholder. */
+:where(.rn-field)::placeholder {
+  color: #00000061;
+  opacity: 1;
 }
 
 /* Placeholder color is independent of the text entered in the field. */
