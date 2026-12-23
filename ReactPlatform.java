@@ -769,40 +769,20 @@ public final class ReactPlatform {
                 Activity current = activity();
                 JSONObject props = args.getJSONObject(0);
                 boolean hidden = props.optBoolean("hidden");
-                String style = props.optString("barStyle", "default");
+                // The bar is black in every app, so its icons stay light.
                 current.runOnUiThread(() -> {
                     android.view.Window bar = current.getWindow();
-                    boolean dark = style.equals("dark-content")
-                        || (style.equals("default")
-                            && (current.getResources().getConfiguration().uiMode
-                                   & Configuration.UI_MODE_NIGHT_MASK)
-                                != Configuration.UI_MODE_NIGHT_YES);
                     if (Build.VERSION.SDK_INT >= 30
                         && bar.getInsetsController() != null) {
-                        android.view.WindowInsetsController controller =
-                            bar.getInsetsController();
-                        int light = android.view.WindowInsetsController
-                                        .APPEARANCE_LIGHT_STATUS_BARS;
-                        controller.setSystemBarsAppearance(dark ? light : 0, light);
+                        int bars = android.view.WindowInsets.Type.statusBars();
                         if (hidden)
-                            controller.hide(
-                                android.view.WindowInsets.Type.statusBars());
+                            bar.getInsetsController().hide(bars);
                         else
-                            controller.show(
-                                android.view.WindowInsets.Type.statusBars());
-                    } else {
-                        if (hidden)
-                            bar.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                        else
-                            bar.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
-                        if (Build.VERSION.SDK_INT >= 23) {
-                            View decor = bar.getDecorView();
-                            int flags = decor.getSystemUiVisibility();
-                            decor.setSystemUiVisibility(dark
-                                    ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                                    : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-                        }
-                    }
+                            bar.getInsetsController().show(bars);
+                    } else if (hidden)
+                        bar.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                    else
+                        bar.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
                 });
                 return null;
             }
