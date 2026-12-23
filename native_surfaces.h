@@ -288,6 +288,7 @@ static zx_value progress_indicator(zx_value props) {
             zxv_list(zxv_boolean(spinning)));
   zx_value color = u_get(props, "color"), size = u_get(props, "size"),
            kind = u_get(props, "styleAttr");
+  color = color_css(color);
   if (!zxv_is_string(color)) {
     color = zxv_string("#1976d2");
   }
@@ -339,11 +340,12 @@ static zx_value progress_indicator(zx_value props) {
       path = zxv_concat(u_suffix(path, " "),
                         zxv_to_string(zxv_number(floor(20 + 17 * sin(angle) + 0.5))));
     }
-    zx_value ring = zxv_record("d", path, "stroke", color, "fill", zxv_string("none"),
-                               "stroke-width", zxv_number(4), "stroke-linecap",
-                               zxv_string("round"));
+    zx_value ring = zxv_record("d", path, "stroke", zxv_string("currentColor"), "fill",
+                               zxv_string("none"), "stroke-width", zxv_number(4),
+                               "stroke-linecap", zxv_string("round"));
     zx_value svg = zxv_record("width", zxv_number(d), "height", zxv_number(d),
-                              "viewBox", zxv_string("0 0 40 40"));
+                              "viewBox", zxv_string("0 0 40 40"), "style",
+                              u_suffix(zxv_concat(zxv_string("color:"), color), ";"));
     u_push(children,
            u_element(zxv_string("svg"), svg,
                      u_children(u_element(zxv_string("path"), ring, zxv_array()))));

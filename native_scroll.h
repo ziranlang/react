@@ -51,6 +51,9 @@ static zx_value content_resized(zx_value handler, zx_value args) {
   return zxv_call2(handler, u_get(size, "width"), u_get(size, "height"));
 }
 
+static zx_value refresh_phase(zx_value props, zx_value args);
+static int refresh_ready(zx_value state);
+
 static void scroll_motion(zx_value out, zx_value props) {
   const char *const phases[] = {"onScrollBeginDrag", "onScrollEndDrag",
                                 "onMomentumScrollBegin", "onMomentumScrollEnd"};
@@ -63,7 +66,10 @@ static void scroll_motion(zx_value out, zx_value props) {
   for (size_t i = 0; i < u_count(phases); i++) {
     told |= u_is_function(u_get(props, phases[i]));
   }
-  if (told) {
+  zx_value refresh = u_get(props, "refreshState");
+  if (u_is_object(refresh)) {
+    u_set(out, "onScrollPhase", zxv_bind(refresh_phase, props));
+  } else if (told) {
     u_set(out, "onScrollPhase", zxv_bind(scroll_phase, props));
   }
   zx_value rules = zxv_object(), taps = u_read(props, "keyboardShouldPersistTaps");
@@ -72,6 +78,9 @@ static void scroll_motion(zx_value out, zx_value props) {
   }
   u_set(rules, "persistTaps",
         u_is(taps, "always") || u_is(taps, "handled") ? taps : zxv_string("never"));
+  if (u_is_object(refresh) && refresh_ready(refresh)) {
+    u_set(rules, "scrollPulls", zxv_boolean(1));
+  }
   if (u_is(rate, "fast")) {
     rate = zxv_number(0.9);
   }

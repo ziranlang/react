@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `RefreshControl` looks and moves as on Android: a disc with an arc comes over the list, which stays in its place. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
+- `ActivityIndicator` takes every way to write a color.
 - `TextInput` has `selectTextOnFocus` and `selection`, and its ref `setSelection`, `clear`, `isFocused` and `getNativeRef`.
 - `Pressable` has `android_ripple`, with its color, `alpha`, `radius` and `borderless`.
 - `fadeDuration` works as on Android: 300 ms unless set, for every picture that isn't a file of the app, and only if the picture comes after its place is in sight. It takes no second render.

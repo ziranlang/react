@@ -764,9 +764,10 @@ static void sticky_children(zx_value out, zx_value children, zx_value indices,
 }
 
 static zx_value scroll_view(zx_value props) {
-  zx_value forward = u_get(props, "onScroll"), extra = zxv_undefined();
+  zx_value forward = u_get(props, "onScroll"), extra = u_get(props, "refreshMouse");
   if (u_is_function(forward)) {
-    extra = zxv_record("onScroll", zxv_bind(view_scrolled, forward));
+    extra = u_is_object(extra) ? extra : zxv_object();
+    u_set(extra, "onScroll", zxv_bind(view_scrolled, forward));
   }
   zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices");
   if (zxv_is_array(indices) && u_length(indices)) {
@@ -1126,6 +1127,7 @@ extern AnimatedValue useAnimatedValue(double initialValue);
 
 #include "native_surfaces.h"
 #include "native_status.h"
+#include "native_refresh.h"
 #include "native_interactions.h"
 #include "native_virtual.h"
 #include "native_drawer.h"
@@ -1936,8 +1938,8 @@ static void zx_module_init(void) {
   zxv_export("AssetRegistry", asset_registry());
   zx_value image_component = image_static();
   zxv_export("Image", image_component);
-  scroll_delta = zxv_import("ziran/scroll", "scrollBy");
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
+  refresh_disc_view = zxv_call1(wrap_component, zxv_callback(refresh_disc));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
   zxv_export("TouchableNativeFeedback", touch_native());
   scroll_place = zxv_import("ziran/scroll", "scrollTo");
