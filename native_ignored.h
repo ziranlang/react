@@ -25,20 +25,8 @@
   "\"nextFocusUp\" | \"onAccessibilityAction\" | \"onBlurCapture\" | \"onClick\" "     \
   "| \"onClickCapture\" | \"onContentSizeChange\" | \"onFocusCapture\" | "             \
   "\"onScroll\" | \"returnKeyLabel\" | \"screenReaderFocusable\" | "                   \
-  "\"selectTextOnFocus\" | \"selection\" | \"selectionHandleColor\" | "                \
-  "\"tabIndex\" | \"textBreakStrategy\" | \"underlineColorAndroid\"; ScrollView: "     \
-  "\"StickyHeaderComponent\" | \"accessibilityActions\" | "                            \
-  "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
-  "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
-  "\"focusable\" | \"innerViewRef\" | \"nativeBackgroundAndroid\" | "                  \
-  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
-  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
-  "\"onAccessibilityAction\" | \"onClick\" | \"onClickCapture\" | "                    \
-  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderEnd\" | "              \
-  "\"onResponderGrant\" | \"onResponderMove\" | \"onResponderRelease\" | "             \
-  "\"onResponderStart\" | \"persistentScrollbar\" | \"screenReaderFocusable\" | "      \
-  "\"scrollViewRef\" | \"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" "      \
-  "| \"tabIndex\"; FlatList: \"StickyHeaderComponent\" | "                             \
+  "\"selectionHandleColor\" | \"tabIndex\" | \"textBreakStrategy\" | "                 \
+  "\"underlineColorAndroid\"; ScrollView: \"StickyHeaderComponent\" | "                \
   "\"accessibilityActions\" | \"disableScrollViewPanResponder\" | "                    \
   "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
   "\"fadingEdgeLength\" | \"focusable\" | \"innerViewRef\" | "                         \
@@ -48,10 +36,21 @@
   "\"onClickCapture\" | \"onKeyboardDidHide\" | \"onKeyboardDidShow\" | "              \
   "\"onResponderEnd\" | \"onResponderGrant\" | \"onResponderMove\" | "                 \
   "\"onResponderRelease\" | \"onResponderStart\" | \"persistentScrollbar\" | "         \
-  "\"progressViewOffset\" | \"renderScrollComponent\" | "                              \
   "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
-  "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; VirtualizedList: "                   \
+  "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; FlatList: "                          \
   "\"StickyHeaderComponent\" | \"accessibilityActions\" | "                            \
+  "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
+  "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
+  "\"focusable\" | \"innerViewRef\" | \"nativeBackgroundAndroid\" | "                  \
+  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
+  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
+  "\"onAccessibilityAction\" | \"onClick\" | \"onClickCapture\" | "                    \
+  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderEnd\" | "              \
+  "\"onResponderGrant\" | \"onResponderMove\" | \"onResponderRelease\" | "             \
+  "\"onResponderStart\" | \"persistentScrollbar\" | \"progressViewOffset\" | "         \
+  "\"renderScrollComponent\" | \"screenReaderFocusable\" | \"scrollViewRef\" | "       \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; "          \
+  "VirtualizedList: \"StickyHeaderComponent\" | \"accessibilityActions\" | "           \
   "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
   "\"focusable\" | \"innerViewRef\" | \"nativeBackgroundAndroid\" | "                  \
@@ -76,21 +75,21 @@
   "\"progressViewOffset\" | \"renderScrollComponent\" | "                              \
   "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; Pressable: IgnoredView | "           \
-  "\"android_disableSound\" | \"android_ripple\" | \"pressRetentionOffset\" | "        \
-  "\"tabIndex\" | \"unstable_pressDelay\"; TouchableOpacity: "                         \
-  "\"accessibilityActions\" | \"hostRef\" | \"nextFocusDown\" | "                      \
-  "\"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                   \
-  "\"nextFocusUp\" | \"onAccessibilityAction\" | \"pressRetentionOffset\" | "          \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableHighlight: "           \
-  "\"accessibilityActions\" | \"hostRef\" | \"nextFocusDown\" | "                      \
-  "\"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                   \
-  "\"nextFocusUp\" | \"onAccessibilityAction\" | \"pressRetentionOffset\" | "          \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableWithoutFeedback: "     \
-  "\"accessibilityActions\" | \"onAccessibilityAction\" | "                            \
-  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"testID\" | "               \
-  "\"touchSoundDisabled\"; TouchableNativeFeedback: \"accessibilityActions\" | "       \
-  "\"background\" | \"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" "     \
-  "| \"nextFocusRight\" | \"nextFocusUp\" | \"onAccessibilityAction\" | "              \
+  "\"android_disableSound\" | \"pressRetentionOffset\" | \"tabIndex\" | "              \
+  "\"unstable_pressDelay\"; TouchableOpacity: \"accessibilityActions\" | "             \
+  "\"hostRef\" | \"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "      \
+  "\"nextFocusRight\" | \"nextFocusUp\" | \"onAccessibilityAction\" | "                \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
+  "\"touchSoundDisabled\"; TouchableHighlight: \"accessibilityActions\" | "            \
+  "\"hostRef\" | \"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "      \
+  "\"nextFocusRight\" | \"nextFocusUp\" | \"onAccessibilityAction\" | "                \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
+  "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"accessibilityActions\" | "      \
+  "\"onAccessibilityAction\" | \"pressRetentionOffset\" | "                            \
+  "\"screenReaderFocusable\" | \"testID\" | \"touchSoundDisabled\"; "                  \
+  "TouchableNativeFeedback: \"accessibilityActions\" | \"background\" | "              \
+  "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
+  "\"nextFocusRight\" | \"nextFocusUp\" | \"onAccessibilityAction\" | "                \
   "\"onLongPress\" | \"onPress\" | \"onPressIn\" | \"onPressOut\" | "                  \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"style\" | "                \
   "\"touchSoundDisabled\" | \"useForeground\"; Button: \"accessibilityActions\" "      \

@@ -97,8 +97,94 @@ static zx_value pressed_value(zx_value value, zx_value state) {
   return value;
 }
 
+static zx_value last_handle;
+
+/* The id of an element for the host where the app gave none. */
+static zx_value own_id(zx_value slot) {
+  if (u_is_null(u_get(slot, "current"))) {
+    last_handle = zxv_number(u_value_number(last_handle) + 1);
+    u_set(slot, "current",
+          zxv_concat(zxv_string("rn-feedback-"), zxv_to_string(last_handle)));
+  }
+  return u_get(slot, "current");
+}
+
+static zx_value ripple_release(zx_value binding, zx_value args) {
+  host_sync(zxv_string("releaseRipple"), zxv_list(u_get(binding, "id")));
+  return call_responder(u_get(binding, "props"), "onPressOut", u_at(args, 0));
+}
+
+static zx_value ripple_move(zx_value binding, zx_value args) {
+  zx_value point = u_get(u_at(args, 0), "nativeEvent");
+  host_sync(
+      zxv_string("moveRipple"),
+      zxv_list(u_get(binding, "id"), u_get(point, "pageX"), u_get(point, "pageY")));
+  return call_responder(u_get(binding, "props"), "onPressMove", u_at(args, 0));
+}
+
+static zx_value ripple_down(zx_value binding, zx_value args) {
+  zx_value id = u_get(binding, "id"), box = zxv_bounds(id),
+           point = u_get(u_at(args, 0), "nativeEvent"), spec = u_get(binding, "spec");
+  if (!u_is_object(spec)) {
+    spec = zxv_object();
+  }
+  if (u_is_object(box)) {
+    zx_value color = u_get(spec, "color"), borderless = u_get(spec, "borderless"),
+             alpha = u_get(spec, "alpha");
+    if (!zxv_is_number(color)) {
+      color = process_color(color);
+    }
+    if (zxv_is_number(color) && zxv_is_number(alpha)) {
+      unsigned argb = (unsigned)(long long)u_value_number(color);
+      double part = fmin(1, fmax(0, u_value_number(alpha)));
+      argb = (argb & 0xffffff) | (unsigned)floor((argb >> 24) * part + 0.5) << 24;
+      color = zxv_number((int)argb);
+    }
+    if (u_is(u_get(spec, "attribute"), "selectableItemBackgroundBorderless")) {
+      borderless = zxv_boolean(1);
+    }
+    host_sync(zxv_string("startRipple"),
+              zxv_list(id, box, u_get(point, "pageX"), u_get(point, "pageY"), color,
+                       borderless, u_get(spec, "rippleRadius")));
+  }
+  return call_responder(u_get(binding, "props"), "onPressIn", u_at(args, 0));
+}
+
+static void ripple_handlers(zx_value config, zx_value id, zx_value props,
+                            zx_value spec) {
+  zx_value binding = zxv_record("id", id, "props", props, "spec", spec);
+  u_set(config, "onPressIn", zxv_bind(ripple_down, binding));
+  u_set(config, "onPressMove", zxv_bind(ripple_move, binding));
+  u_set(config, "onPressOut", zxv_bind(ripple_release, binding));
+}
+
+/* React Native's useAndroidRippleForView: one of the three has to be there. */
+static int has_ripple(zx_value props) {
+  zx_value spec = u_read(props, "android_ripple");
+  return zxv_truth(android_host) && u_is_object(spec) &&
+         (!is_nothing(u_get(spec, "color")) || !is_nothing(u_get(spec, "borderless")) ||
+          !is_nothing(u_get(spec, "radius")));
+}
+
+static zx_value with_ripple(zx_value out, zx_value props, zx_value slot) {
+  if (!has_ripple(props) || zxv_truth(u_get(out, "disabled"))) {
+    return props;
+  }
+  zx_value config = zxv_object(), spec = zxv_object(),
+           asked = u_read(props, "android_ripple");
+  if (!zxv_is_string(u_get(out, "id"))) {
+    u_set(out, "id", own_id(slot));
+  }
+  merge(config, props);
+  merge(spec, asked);
+  u_set(spec, "rippleRadius", u_get(asked, "radius"));
+  ripple_handlers(config, u_get(out, "id"), props, spec);
+  return config;
+}
+
 static zx_value pressable_feedback(zx_value props) {
-  zx_value hook = zxv_call1(state_hook, zxv_boolean(0));
+  zx_value hook = zxv_call1(state_hook, zxv_boolean(0)),
+           slot = zxv_call1(gesture_ref, zxv_null());
   int disabled = zxv_truth(u_read(props, "disabled"));
   zx_value state =
       zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))));
@@ -110,7 +196,7 @@ static zx_value pressable_feedback(zx_value props) {
   }
   zx_value out = attributes(view, BOX_VIEW);
   press_handlers(out, props);
-  track_press(out, props, u_at(hook, 1), 0);
+  track_press(out, with_ripple(out, props, slot), u_at(hook, 1), 0);
   return press_surface(out, props, children);
 }
 
@@ -216,8 +302,9 @@ static zx_value touch_pressable(zx_value props) {
   }
   int feedback =
       u_is_function(u_get(props, "style")) || takes_state(u_get(props, "children"));
-  return feedback || needs_capture(props) ? zxv_call1(feedback_button, props)
-                                          : pressable(props);
+  return feedback || needs_capture(props) || has_ripple(props)
+             ? zxv_call1(feedback_button, props)
+             : pressable(props);
 }
 
 static zx_value touch_child(zx_value props) {

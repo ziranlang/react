@@ -117,44 +117,11 @@ static zx_value selectable(zx_value borderless, zx_value args) {
 }
 
 static zx_value foreground_available(void) {
-  return zxv_boolean(zxv_truth(android_host) && u_num(system_info(), "version") >= 23);
-}
-
-static zx_value ripple_release(zx_value binding, zx_value args) {
-  zx_value id = u_get(binding, "id");
-  host_sync(zxv_string("releaseRipple"), zxv_list(id));
-  return call_responder(u_get(binding, "props"), "onPressOut", u_at(args, 0));
-}
-
-static zx_value ripple_down(zx_value binding, zx_value args) {
-  zx_value id = u_get(binding, "id"), box = zxv_bounds(id),
-           point = u_get(u_at(args, 0), "nativeEvent"), props = u_get(binding, "props"),
-           spec = u_get(props, "background");
-  if (!u_is_object(spec)) {
-    spec = zxv_object();
-  }
-  if (u_is_object(box)) {
-    zx_value color = u_get(spec, "color"), borderless = u_get(spec, "borderless");
-    if (!zxv_is_number(color)) {
-      color = process_color(color);
-    }
-    if (u_is(u_get(spec, "attribute"), "selectableItemBackgroundBorderless")) {
-      borderless = zxv_boolean(1);
-    }
-    host_sync(zxv_string("startRipple"),
-              zxv_list(id, box, u_get(point, "pageX"), u_get(point, "pageY"), color,
-                       borderless, u_get(spec, "rippleRadius")));
-  }
-  return call_responder(props, "onPressIn", u_at(args, 0));
+  return zxv_boolean(zxv_truth(android_host) && system_version() >= 23);
 }
 
 static zx_value ripple_view(zx_value props) {
   zx_value slot = zxv_call1(gesture_ref, zxv_null()), child = only_component(props);
-  if (u_is_null(u_get(slot, "current"))) {
-    last_handle = zxv_number(u_value_number(last_handle) + 1);
-    u_set(slot, "current",
-          zxv_concat(zxv_string("rn-feedback-"), zxv_to_string(last_handle)));
-  }
   int component = u_is_object(child);
   zx_value node = component ? child : touch_without_feedback(props),
            attrs = u_get(node, "props"),
@@ -166,12 +133,10 @@ static zx_value ripple_view(zx_value props) {
     id = view_id(attrs);
   }
   if (!zxv_is_string(id)) {
-    id = u_get(slot, "current");
+    id = own_id(slot);
   }
-  zx_value binding = zxv_record("id", id, "props", props);
   merge(config, props);
-  u_set(config, "onPressIn", zxv_bind(ripple_down, binding));
-  u_set(config, "onPressOut", zxv_bind(ripple_release, binding));
+  ripple_handlers(config, id, props, u_get(props, "background"));
   if (component) {
     u_set(config, "id", id);
     return component_child(config, child);

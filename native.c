@@ -412,12 +412,14 @@ static zx_value field_key(zx_value state, zx_value args) {
 }
 
 static zx_value field_focused(zx_value state, zx_value args) {
+  u_set(state, "focused", zxv_boolean(1));
   text_event(state, "onFocus", u_at(args, 0));
   return zxv_undefined();
 }
 
 /* Android tells about the lost focus first and then about the finished text. */
 static zx_value field_blurred(zx_value state, zx_value args) {
+  u_set(state, "focused", zxv_boolean(0));
   text_event(state, "onBlur", u_at(args, 0));
   text_event(state, "onEndEditing", u_at(args, 0));
   return zxv_undefined();
@@ -430,8 +432,7 @@ static zx_value use_pressability(zx_value config);
 #include "native_fields.h"
 
 static zx_value text_input(zx_value props) {
-  zx_value out = attributes(props, BOX_FIELD), value = u_read(props, "value"),
-           first = u_read(props, "defaultValue");
+  zx_value out = attributes(props, BOX_FIELD), first = u_read(props, "defaultValue");
   if (u_is_undefined(first)) {
     first = zxv_string("");
   }
@@ -439,11 +440,15 @@ static zx_value text_input(zx_value props) {
   zx_value state = u_at(
       zxv_call1(state_hook, zxv_record("key", zxv_string("text"), "last", first)), 0);
   u_set(state, "props", props);
-  if (!u_is_undefined(value)) {
-    u_set(out, "value", value);
-    u_set(state, "last", value);
-  } else {
-    u_set(out, "defaultValue", first);
+  u_set(state, "redraw", u_at(zxv_call1(state_hook, zxv_number(0)), 1));
+  if (u_is_object(u_get(props, "fieldHandle"))) {
+    u_set(u_get(props, "fieldHandle"), "_field", state);
+  }
+  field_text(out, props, state, first);
+  field_selection(out, props, state);
+  if (u_is_function(u_get(props, "onSelectionChange")) ||
+      u_is_object(u_read(props, "selection"))) {
+    u_set(out, "onSelectionChange", zxv_bind(selection_changed, state));
   }
   field_presses(out, props);
   field_props(out, props);
@@ -461,14 +466,9 @@ static zx_value text_input(zx_value props) {
   if (zxv_truth(u_read(props, "secureTextEntry"))) {
     u_set(out, "type", zxv_string("password"));
   }
-  u_set(out, "onInput", zxv_bind(input_event, state));
-  if (u_is_function(u_get(props, "onFocus"))) {
-    u_set(out, "onFocus", zxv_bind(field_focused, state));
-  }
-  if (u_is_function(u_get(props, "onBlur")) ||
-      u_is_function(u_get(props, "onEndEditing"))) {
-    u_set(out, "onBlur", zxv_bind(field_blurred, state));
-  }
+  u_set(out, "onInput", zxv_bind(field_input, state));
+  u_set(out, "onFocus", zxv_bind(field_focused, state));
+  u_set(out, "onBlur", zxv_bind(field_blurred, state));
   u_set(out, "onKeyDown", zxv_bind(field_key, state));
   return u_element(zxv_string(is_multiline(props) ? "textarea" : "input"), out,
                    zxv_array());

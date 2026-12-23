@@ -707,10 +707,12 @@ public final class ReactPlatform {
                         y = Math.round((float) box.optDouble("y") * scale);
                     int width = Math.round((float) box.optDouble("width") * scale),
                         height = Math.round((float) box.optDouble("height") * scale);
-                    android.util.TypedValue highlight = new android.util.TypedValue();
-                    current.getTheme().resolveAttribute(
-                        android.R.attr.colorControlHighlight, highlight, true);
-                    int color = args.optInt(4, highlight.data);
+                    // The two grays of Android's own light and dark theme.
+                    int gray = (current.getResources().getConfiguration().uiMode
+                                   & Configuration.UI_MODE_NIGHT_MASK)
+                            == Configuration.UI_MODE_NIGHT_YES
+                        ? 0x33ffffff : 0x1f000000;
+                    int color = args.optInt(4, gray);
                     RippleDrawable ripple =
                         new RippleDrawable(ColorStateList.valueOf(color), null,
                             args.optBoolean(5) ? null : new ColorDrawable(0xffffffff));
@@ -723,6 +725,17 @@ public final class ReactPlatform {
                     ripple.setState(new int[] {
                         android.R.attr.state_enabled, android.R.attr.state_pressed});
                     ripples.put(id, ripple);
+                });
+                return null;
+            }
+            case "moveRipple": {
+                Activity current = activity();
+                float scale = current.getResources().getDisplayMetrics().density;
+                current.runOnUiThread(() -> {
+                    RippleDrawable ripple = ripples.get(args.optString(0));
+                    if (ripple != null)
+                        ripple.setHotspot((float) args.optDouble(1) * scale,
+                            (float) args.optDouble(2) * scale);
                 });
                 return null;
             }

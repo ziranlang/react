@@ -21,12 +21,110 @@ static zx_value input_mode(zx_value props) {
   return zxv_undefined();
 }
 
-static zx_value selection_changed(zx_value handler, zx_value args) {
+/* What a field was asked last. The numbers grow over all fields of the program. */
+static int selections;
+
+static void ask_selection(zx_value state, double start, double end) {
+  u_number(state, "asked", ++selections);
+  u_number(state, "start", start);
+  u_number(state, "end", end);
+}
+
+static zx_value redraw_field(zx_value state) {
+  double turn = u_num(state, "turn") + 1;
+  u_number(state, "turn", turn);
+  return zxv_call1(u_get(state, "redraw"), zxv_number(turn));
+}
+
+static zx_value selection_changed(zx_value state, zx_value args) {
   double anchor = u_num(u_at(args, 0), "anchor"), caret = u_num(u_at(args, 0), "caret");
-  zx_value selection = zxv_record("start", zxv_number(fmin(anchor, caret)), "end",
+  zx_value props = u_get(state, "props"), handler = u_get(props, "onSelectionChange"),
+           selection = zxv_record("start", zxv_number(fmin(anchor, caret)), "end",
                                   zxv_number(fmax(anchor, caret)));
-  zxv_call1(handler, zxv_record("nativeEvent", zxv_record("selection", selection)));
+  if (u_is_function(handler)) {
+    zxv_call1(handler, zxv_record("nativeEvent", zxv_record("selection", selection)));
+  }
+  merge(state, selection);
+  if (u_is_object(u_read(props, "selection"))) {
+    redraw_field(state);
+  }
   return zxv_undefined();
+}
+
+/* The selection property holds against the reader's own selection, as in React Native.
+ */
+static void field_selection(zx_value out, zx_value props, zx_value state) {
+  zx_value asked = u_read(props, "selection");
+  if (u_is_object(asked)) {
+    double start = u_num(asked, "start");
+    zx_value last = u_get(asked, "end");
+    double end = zxv_is_number(last) ? u_value_number(last) : start;
+    if (!zxv_equal(u_get(state, "start"), zxv_number(start)) ||
+        !zxv_equal(u_get(state, "end"), zxv_number(end))) {
+      ask_selection(state, start, end);
+    }
+  }
+  int all = zxv_truth(u_read(props, "selectTextOnFocus"));
+  if (!all && u_is_undefined(u_get(state, "asked"))) {
+    return;
+  }
+  zx_value text = u_number_suffix(zxv_string(""), u_num(state, "asked"), " ");
+  text = u_number_suffix(text, u_num(state, "start"), " ");
+  text = u_number_suffix(text, u_num(state, "end"), all ? " 1" : " 0");
+  u_set(out, "textSelection", text);
+}
+
+/* clear() empties the field once; what the reader types afterwards stays. */
+static void field_text(zx_value out, zx_value props, zx_value state, zx_value first) {
+  zx_value value = u_read(props, "value"), cleared = u_get(state, "cleared");
+  if (!u_is_undefined(cleared) && !zxv_equal(value, u_get(state, "clearedAt"))) {
+    cleared = zxv_undefined();
+    u_set(state, "cleared", cleared);
+  }
+  if (!u_is_undefined(cleared)) {
+    u_set(out, "value", cleared);
+  } else if (!u_is_undefined(value)) {
+    u_set(out, "value", value);
+    u_set(state, "last", value);
+  } else {
+    u_set(out, "defaultValue", first);
+  }
+}
+
+static zx_value field_input(zx_value state, zx_value args) {
+  if (!u_is_undefined(u_get(state, "cleared"))) {
+    int controlled = !u_is_undefined(u_read(u_get(state, "props"), "value"));
+    u_set(state, "cleared", controlled ? zxv_undefined() : u_at(args, 0));
+    redraw_field(state);
+  }
+  return input_event(state, args);
+}
+
+static zx_value ref_clear(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value state = u_get(u_at(args, 0), "_field");
+  if (u_is_object(state)) {
+    u_set(state, "cleared", zxv_string(""));
+    u_set(state, "clearedAt", u_read(u_get(state, "props"), "value"));
+    u_set(state, "last", zxv_string(""));
+    redraw_field(state);
+  }
+  return zxv_undefined();
+}
+
+static zx_value ref_select(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value state = u_get(u_at(args, 0), "_field");
+  if (u_is_object(state)) {
+    ask_selection(state, u_value_number(u_at(args, 1)), u_value_number(u_at(args, 2)));
+    redraw_field(state);
+  }
+  return zxv_undefined();
+}
+
+static zx_value ref_focused(zx_value unused, zx_value args) {
+  (void)unused;
+  return zxv_boolean(zxv_truth(u_get(u_get(u_at(args, 0), "_field"), "focused")));
 }
 
 /* A field answers to a contact like any touchable. */
@@ -61,8 +159,7 @@ static zx_value vertical_place(zx_value props) {
 static void field_props(zx_value out, zx_value props) {
   zx_value length = u_read(props, "maxLength"),
            complete = u_read(props, "autoComplete"), lines = u_read(props, "rows"),
-           only = u_read(props, "readOnly"), select = u_get(props, "onSelectionChange"),
-           style = zxv_object();
+           only = u_read(props, "readOnly"), style = zxv_object();
   /* React Native lets readOnly replace editable. */
   if (zxv_truth(u_is_undefined(only) || u_is_null(only)
                     ? zxv_boolean(zxv_equal(u_read(props, "editable"), zxv_boolean(0)))
@@ -96,9 +193,6 @@ static void field_props(zx_value out, zx_value props) {
   }
   if (!is_multiline(props) || return_key(props, 1) != RETURN_NEWLINE) {
     u_set(out, "enterKeyHint", u_is(key, "none") ? zxv_string("enter") : key);
-  }
-  if (u_is_function(select)) {
-    u_set(out, "onSelectionChange", zxv_bind(selection_changed, select));
   }
   if (!zxv_is_number(lines)) {
     lines = u_read(props, "numberOfLines");

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `TextInput` has `selectTextOnFocus` and `selection`, and its ref `setSelection`, `clear`, `isFocused` and `getNativeRef`.
+- `Pressable` has `android_ripple`, with its color, `alpha`, `radius` and `borderless`.
 - `fadeDuration` works as on Android: 300 ms unless set, for every picture that isn't a file of the app, and only if the picture comes after its place is in sight. It takes no second render.
 - `<Image>` shows pictures that a service of the app opened again.
 - An `Image` or `TextInput` covers an absolute sibling that comes before it.

@@ -3372,8 +3372,6 @@ export interface JSXIgnored {
     | "onScroll"
     | "returnKeyLabel"
     | "screenReaderFocusable"
-    | "selectTextOnFocus"
-    | "selection"
     | "selectionHandleColor"
     | "tabIndex"
     | "textBreakStrategy"
@@ -3516,7 +3514,6 @@ export interface JSXIgnored {
   Pressable:
     | IgnoredView
     | "android_disableSound"
-    | "android_ripple"
     | "pressRetentionOffset"
     | "tabIndex"
     | "unstable_pressDelay";

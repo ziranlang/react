@@ -1,8 +1,8 @@
 /* The element side of a view reference: React Native gives every mounted host view
  * the read-only DOM interface of ReactNativeElement. All views share one prototype.
  * Parents and children come from the last committed view, positions from the host. */
-static zx_value element_prototype, scroll_prototype, document_prototype, text_prototype,
-    mounted_ids, layout_requests;
+static zx_value element_prototype, scroll_prototype, field_prototype,
+    document_prototype, text_prototype, mounted_ids, layout_requests;
 
 /* A node of the committed view that React Native would call a host view. */
 static int element_node(zx_value node) {

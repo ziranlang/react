@@ -180,6 +180,11 @@ static void install_handles(void) {
   element_method(scroll_prototype, "getScrollResponder", scroll_ref_self);
   element_method(scroll_prototype, "getNativeScrollRef", scroll_ref_self);
   element_method(scroll_prototype, "getScrollableNode", scroll_ref_tag);
+  field_prototype = with_prototype(zxv_object(), element_prototype);
+  element_method(field_prototype, "clear", ref_clear);
+  element_method(field_prototype, "isFocused", ref_focused);
+  element_method(field_prototype, "getNativeRef", scroll_ref_self);
+  element_method(field_prototype, "setSelection", ref_select);
 }
 
 static void assign_handle(zx_value ref, zx_value value) {
@@ -235,12 +240,14 @@ static zx_value render_handle(zx_value entry, zx_value args) {
            ref = u_get(props, "ref"), slot = zxv_call1(gesture_ref, zxv_null()),
            handle = u_get(slot, "current"),
            kind = u_get(u_get(entry, "config"), "uiViewClassName");
-  int scrolls = u_is(kind, "RCTScrollView");
+  int scrolls = u_is(kind, "RCTScrollView"), types = u_is(kind, "AndroidTextInput");
   if (u_is_null(handle)) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
     handle = with_prototype(
         zxv_record("_nativeTag", last_handle, "events", zxv_object(), "_name", kind),
-        scrolls ? scroll_prototype : element_prototype);
+        scrolls ? scroll_prototype
+        : types ? field_prototype
+                : element_prototype);
     u_set(slot, "current", handle);
   }
   if (scrolls) {
@@ -269,6 +276,9 @@ static zx_value render_handle(zx_value entry, zx_value args) {
   }
   watch_layout(input, handle);
   u_set(input, "ref", zxv_undefined());
+  if (types) {
+    u_set(input, "fieldHandle", handle);
+  }
   zx_value id = view_id(props);
   if (!zxv_is_string(id)) {
     id = u_read(props, "testID");
