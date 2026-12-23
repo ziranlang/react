@@ -1,5 +1,4 @@
-/* Android and desktop pointer packets use logical viewport coordinates. Keep
- * the responder lock across React refreshes until release or cancellation. */
+/* Android and desktop pointer packets use logical viewport coordinates. */
 static zx_value gesture_ref;
 
 static zx_value responder_event(zx_value source, int finished) {
@@ -32,91 +31,6 @@ static zx_value responder_event(zx_value source, int finished) {
 static zx_value call_responder(zx_value props, const char *name, zx_value event) {
   zx_value fn = u_get(props, name);
   return u_is_function(fn) ? zxv_call1(fn, event) : zxv_undefined();
-}
-
-static zx_value gesture_packet(zx_value binding, zx_value args) {
-  zx_value props = u_get(binding, "props"), phase = u_get(binding, "phase"),
-           lock = u_get(binding, "lock");
-  int start = u_is(phase, "down"), move = u_is(phase, "move"),
-      cancel = u_is(phase, "cancel");
-  zx_value event = responder_event(u_at(args, 0), !start && !move);
-  if (start) {
-    u_set(lock, "down", zxv_boolean(1));
-    u_set(lock, "granted", zxv_boolean(0));
-    u_set(lock, "blocks", zxv_boolean(0));
-  }
-  if (!zxv_truth(u_get(lock, "down"))) {
-    return zxv_undefined();
-  }
-  if ((start || move) && !zxv_truth(u_get(lock, "granted"))) {
-    zx_value wants = call_responder(props,
-                                    start ? "onStartShouldSetResponderCapture"
-                                          : "onMoveShouldSetResponderCapture",
-                                    event);
-    if (!zxv_truth(wants)) {
-      wants = call_responder(
-          props, start ? "onStartShouldSetResponder" : "onMoveShouldSetResponder",
-          event);
-    }
-    if (zxv_truth(wants)) {
-      u_set(lock, "granted", zxv_boolean(1));
-      u_set(lock, "blocks",
-            zxv_boolean(zxv_equal(call_responder(props, "onResponderGrant", event),
-                                  zxv_boolean(1))));
-    }
-  }
-  if (!start && !move) {
-    u_set(lock, "down", zxv_boolean(0));
-  }
-  if (!zxv_truth(u_get(lock, "granted"))) {
-    return zxv_undefined();
-  }
-  zx_value touch_phase = u_get(u_at(args, 0), "touchPhase");
-  if (move && zxv_is_number(touch_phase) && u_value_number(touch_phase) != 1) {
-    return call_responder(
-        props, u_value_number(touch_phase) == 0 ? "onResponderStart" : "onResponderEnd",
-        event);
-  }
-  if (start || move) {
-    return call_responder(props, start ? "onResponderStart" : "onResponderMove", event);
-  }
-  u_set(lock, "granted", zxv_boolean(0));
-  call_responder(props, "onResponderEnd", event);
-  return call_responder(props, cancel ? "onResponderTerminate" : "onResponderRelease",
-                        event);
-}
-
-/* A list may take the finger from a responder unless its onResponderGrant returned
- * true, as PanResponder's does. */
-static zx_value responder_yields(zx_value lock, zx_value args) {
-  (void)args;
-  return zxv_boolean(!zxv_truth(u_get(lock, "blocks")));
-}
-
-static zx_value responder_view(zx_value props) {
-  zx_value lock = zxv_call1(gesture_ref, zxv_null()), out = attributes(props, BOX_VIEW);
-  const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
-                         "onPointerCancel"};
-  const char *phases[] = {"down", "move", "up", "cancel"};
-  for (size_t i = 0; i < u_count(names); i++) {
-    u_set(out, names[i],
-          zxv_bind(gesture_packet, zxv_record("phase", zxv_string(phases[i]), "lock",
-                                              lock, "props", props)));
-  }
-  u_set(out, "pointerYields", zxv_bind(responder_yields, lock));
-  return u_element(zxv_string("div"), out, content(props));
-}
-
-static zx_value gesture_view;
-
-static zx_value native_view(zx_value props) {
-  if (u_is_function(u_get(props, "onStartShouldSetResponder")) ||
-      u_is_function(u_get(props, "onMoveShouldSetResponder")) ||
-      u_is_function(u_get(props, "onStartShouldSetResponderCapture")) ||
-      u_is_function(u_get(props, "onMoveShouldSetResponderCapture"))) {
-    return zxv_call1(gesture_view, props);
-  }
-  return view(props);
 }
 
 /* The middle of TOUCHES, or of where the same fingers were before. */
@@ -426,16 +340,16 @@ static zx_value use_pressability(zx_value config) {
 
 /* A captured finger or mouse receives release/cancel instead of a separate click.
  * Reuse pressability for those packets. Keep onClick for keyboard activation. */
+static zx_value pressing;
+
 static zx_value captured_packet(zx_value binding, zx_value args) {
   zx_value state = u_get(binding, "state"), event = u_at(args, 0),
            phase = u_get(binding, "phase"), handlers = u_get(state, "handlers");
   int start = u_is(phase, "down"), move = u_is(phase, "move");
   zx_value own = u_get(state, "own");
   if (start) {
-    zx_value wants = !u_is_object(own) ? own : u_get(own, "onStartShouldSetResponder");
-    int refused =
-        u_is_function(wants) && !zxv_truth(zxv_call1(wants, responder_event(event, 0)));
-    u_set(state, "start", refused ? zxv_undefined() : event);
+    u_set(state, "start", press_lost ? zxv_undefined() : event);
+    pressing = state;
   }
   zx_value origin = u_get(state, "start");
   if (!u_is_object(origin)) {
@@ -457,6 +371,16 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
     call_responder(own, name, packet);
   }
   return answer;
+}
+
+/* Another view took the contact from the pressed one. */
+static void press_cancelled(zx_value event) {
+  zx_value start = u_get(pressing, "start");
+  if (u_is_object(start)) {
+    u_set(pressing, "start", zxv_undefined());
+    call_responder(u_get(pressing, "handlers"), "onResponderTerminate", event);
+    call_responder(u_get(pressing, "own"), "onResponderTerminate", event);
+  }
 }
 
 static zx_value capture_press(zx_value attrs, zx_value config) {

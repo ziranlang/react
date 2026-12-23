@@ -29,6 +29,17 @@ static zx_value selection_changed(zx_value handler, zx_value args) {
   return zxv_undefined();
 }
 
+/* A field answers to a contact like any touchable. */
+static void field_presses(zx_value out, zx_value props) {
+  zx_value own = zxv_object(),
+           config = zxv_record("onPress", u_get(props, "onPress"), "onPressIn",
+                               u_get(props, "onPressIn"), "onPressOut",
+                               u_get(props, "onPressOut"));
+  merge(own, props);
+  merge(own, use_pressability(config));
+  u_set(out, "onResponder", zxv_bind(view_responds, own));
+}
+
 /* Where the text of a field stands if the field is higher. A style can say it, too. */
 static zx_value vertical_place(zx_value props) {
   static const char *const places[][2] = {

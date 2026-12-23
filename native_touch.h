@@ -154,6 +154,7 @@ static zx_value text_capture(zx_value props) {
     u_set(attrs, "onClick", zxv_bind(press, click));
   }
   u_set(capture_press(attrs, props), "own", props);
+  u_set(attrs, "onResponder", zxv_bind(text_responds, props));
   return node;
 }
 

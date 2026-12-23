@@ -90,7 +90,7 @@ for (const [name, touchable] of [
       React.createElement(View, { testID: "own" })
     );
   const { props } = elements("Around", {})[0]!;
-  console.log(name + ": " + props.id + " " + typeof props.onPointerUp);
+  console.log(name + ": " + props.id + " " + typeof props.onResponder);
 }
 
 const wait = (time: number) => new Promise<void>((done) => setTimeout(done, time));
@@ -100,8 +100,14 @@ async function touch(name: string, props: any, time: number) {
   const text = elements("Text", props, "word").find(
     (node) => node.tag === "span"
   )!.props;
+  const contact = (phase: string) =>
+    [true, false].forEach((capture) =>
+      text.onResponder?.({ ...finger, phase, capture, rank: 0 })
+    );
+  contact("start");
   text.onPointerDown?.(finger);
   await wait(time);
+  contact("end");
   text.onPointerUp?.(finger);
   await wait(200);
   console.log(name + ": " + told.join(" "));

@@ -170,7 +170,7 @@ static zx_value modal(zx_value props) {
 
 static zx_value safe_area(zx_value props) {
   if (!zxv_truth(android_host)) {
-    return native_view(props);
+    return view(props);
   }
   zx_value inset = host_sync(zxv_string("safeArea"), zxv_array()), input = zxv_object(),
            style = zxv_object();
@@ -188,7 +188,7 @@ static zx_value safe_area(zx_value props) {
     }
   }
   u_set(input, "style", style);
-  return native_view(input);
+  return view(input);
 }
 
 static zx_value keyboard_changed(zx_value setter, zx_value args) {
@@ -225,7 +225,7 @@ static zx_value avoiding_view(zx_value props) {
   zx_value keyboard = u_at(state, 0), behavior = u_get(props, "behavior");
   if (!enabled || !u_is_object(keyboard) || u_num(keyboard, "height") <= 0 ||
       !zxv_is_string(behavior)) {
-    return native_view(props);
+    return view(props);
   }
   double overlap =
       u_max(0, u_num(window_size(), "height") - u_num(keyboard, "screenY") +
@@ -249,7 +249,7 @@ static zx_value avoiding_view(zx_value props) {
     u_number(style, "paddingBottom", anim_num(style, "paddingBottom", 0) + overlap);
   }
   u_set(input, "style", style);
-  return native_view(input);
+  return view(input);
 }
 
 static zx_value progress_frame(zx_value state, zx_value args) {

@@ -50,15 +50,49 @@ static zx_value slop_sides(zx_value slop) {
   return out;
 }
 
+static zx_value view_responds(zx_value props, zx_value args);
+static zx_value press_responds(zx_value props, zx_value args);
+static zx_value text_responds(zx_value props, zx_value args);
+static zx_value switch_responds(zx_value props, zx_value args);
+static zx_value scroll_responds(zx_value props, zx_value args);
+static zx_value gives_way(zx_value ignored, zx_value args);
+
+/* A press belongs to the contact's responder, unless another view took that. */
+static int press_lost;
+
+static zx_value holds_finger(zx_value ignored, zx_value args) {
+  (void)ignored;
+  (void)args;
+  return zxv_boolean(0);
+}
+
+/* onResponder..., onStartShould... and onMoveShould... */
+static int responder_name(zx_value name, unsigned third) {
+  return third == 'R'   ? zxv_char_code(name, 5) == 'p'
+         : third == 'S' ? zxv_char_code(name, 7) == 'S'
+                        : third == 'M' && zxv_char_code(name, 6) == 'S';
+}
+
 /* Most views have none of these, so look at the names that are there. */
 static void listeners(zx_value out, zx_value props, int box) {
   zx_value names = zxv_keys(props);
+  int responds = 0;
   for (size_t i = 0; i < u_length(names); i++) {
     zx_value name = u_at(names, i);
     size_t length = u_length(name);
     unsigned first = length > 5 ? (unsigned)zxv_char_code(name, 0) : 0,
              third = first == 'o' ? (unsigned)zxv_char_code(name, 2) : 0;
-    if (first == 'h' && u_is(name, "hitSlop") && box != BOX_TEXT) {
+    if (!responds && length > 13 && responder_name(name, third)) {
+      responds = 1;
+      int scrolls = box == BOX_SCROLL;
+      u_set(out, "onResponder",
+            scrolls ? zxv_bind(scroll_responds, props)
+                    : zxv_bind(view_responds, props));
+      u_set(out, "pointerYields", zxv_bind(gives_way, zxv_null()));
+      if (!scrolls && box != BOX_FIELD) {
+        u_set(out, "onPointerDown", zxv_bind(holds_finger, zxv_null()));
+      }
+    } else if (first == 'h' && u_is(name, "hitSlop") && box != BOX_TEXT) {
       u_set(out, "pressSlop", slop_sides(zxv_get(props, name)));
     } else if (first == 'f' && u_is(name, "focusHandler")) {
       u_set(out, "onFocusCapture", zxv_get(props, name));

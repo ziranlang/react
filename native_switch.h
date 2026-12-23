@@ -20,6 +20,7 @@ static zx_value switch_view(zx_value props) {
   int disabled = zxv_truth(u_read(props, "disabled")) ||
                  (u_is_object(state) && zxv_truth(u_get(state, "disabled")));
   zx_value out = attributes(props, BOX_VIEW);
+  u_set(out, "onResponder", zxv_bind(switch_responds, props));
   if (u_is_undefined(u_get(out, "role"))) {
     u_set(out, "role", zxv_string("switch"));
   }

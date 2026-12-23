@@ -215,6 +215,9 @@ static zx_value view(zx_value props) {
 }
 
 static zx_value press(zx_value fn, zx_value args) {
+  if (press_lost) {
+    return zxv_undefined();
+  }
   zx_value source = u_at(args, 0), event = zxv_object();
   if (u_is_object(source)) {
     u_set(event, "pageX", u_get(source, "clientX"));
@@ -231,6 +234,11 @@ static void press_handlers(zx_value out, zx_value props) {
   if (disabled) {
     u_set(out, "disabled", zxv_boolean(1));
     return;
+  }
+  u_set(out, "onResponder", zxv_bind(press_responds, props));
+  if (u_is_function(u_get(out, "onPointerDown"))) {
+    /* The finger of a view that answers to contacts; here a click has to arrive. */
+    zxv_delete_property(out, zxv_string("onPointerDown"));
   }
   const char *from[] = {"onPress", "onPressIn", "onPressOut", "onPressOut"};
   const char *to[] = {"onClick", "onPointerDown", "onPointerUp", "onPointerCancel"};
@@ -301,6 +309,9 @@ static zx_value text(zx_value props) {
   zx_value node = text_box(props);
   if (text_presses(props) || zxv_truth(u_read(props, "disabled"))) {
     press_handlers(u_get(node, "props"), props);
+  }
+  if (text_presses(props)) {
+    u_set(u_get(node, "props"), "onResponder", zxv_bind(text_responds, props));
   }
   return node;
 }
@@ -414,6 +425,8 @@ static zx_value field_blurred(zx_value state, zx_value args) {
 
 static zx_value state_hook;
 
+static zx_value use_pressability(zx_value config);
+
 #include "native_fields.h"
 
 static zx_value text_input(zx_value props) {
@@ -432,6 +445,7 @@ static zx_value text_input(zx_value props) {
   } else {
     u_set(out, "defaultValue", first);
   }
+  field_presses(out, props);
   field_props(out, props);
   u_set(out, "placeholder", u_get(props, "placeholder"));
   zx_value names = u_get(out, "className");
@@ -795,6 +809,7 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_info.h"
 #include "native_sections.h"
 #include "native_gestures.h"
+#include "native_responder.h"
 #include "native_touch.h"
 #include "native_switch.h"
 #include "native_animated.h"
@@ -1865,7 +1880,6 @@ static void zx_module_init(void) {
   zxv_export("useAnimatedValueXY", zxv_bind(anim_hook, zxv_callback(anim_xy)));
   zxv_export("useAnimatedColor", zxv_bind(anim_hook, zxv_callback(anim_color)));
   next_pan = zxv_number(0);
-  gesture_view = zxv_call1(wrap_component, zxv_callback(responder_view));
   zxv_export("PanResponder", zxv_record("create", zxv_callback(pan_create)));
   zxv_export("usePressability", zxv_callback(use_pressability));
   managers = zxv_object();
@@ -1882,7 +1896,7 @@ static void zx_module_init(void) {
                         "unstable_hasStaticViewConfig", zxv_callback(has_view)));
   zxv_export("UIManager", manager_api());
   zxv_export("registerCallableModule", zxv_callback(register_callable));
-  zx_value view_component = register_view("RCTView", zxv_callback(native_view)),
+  zx_value view_component = register_view("RCTView", zxv_callback(view)),
            text_component = register_view("RCTText", zxv_callback(text));
   plain_view = view_component;
   plain_text = text_component;

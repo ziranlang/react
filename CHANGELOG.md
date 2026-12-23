@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- One view answers to a contact, on every component, and another can take it over, as in React Native. A swipe over a row takes the press from it. `TextInput` tells of `onPress`, `onPressIn` and `onPressOut`.
 - React Native's own `index.js`, which only registers the app, starts it: no `<window>` and no line for Ziran.
 - `Image` without its picture yet is still a picture for a screen reader.
 - `TextInput` has the size of Android's field: 14 px text, its padding, a gray placeholder, and a width and height from its text. `textAlignVertical` and `verticalAlign` place the text; several lines stand in the middle by default.
