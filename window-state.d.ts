@@ -1,3 +1,4 @@
+// Generated from the ZX01 image descriptor table.
 export type WindowState = "active" | "background";
 
 export declare function onWindowState(
