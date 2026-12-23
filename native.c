@@ -561,12 +561,14 @@ static zx_value image_source(zx_value props) {
   return source;
 }
 
-/* The file of the app that a source stands for, or undefined. */
+/* The file of the app or the picture of a service that a source stands for, or
+ * undefined. */
 static zx_value image_resource(zx_value source) {
   if (!u_is_object(source)) {
     return zxv_undefined();
   }
-  return zxv_is_number(u_get(source, "__ziranResource"))
+  return zxv_is_number(u_get(source, "__ziranResource")) ||
+                 zxv_is_number(u_get(source, "__ziranImage"))
              ? source
              : react_resource(u_get(source, "uri"));
 }

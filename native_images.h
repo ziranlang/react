@@ -90,7 +90,9 @@ static zx_value picture_open(zx_value uri, zx_value headers, zx_value cache,
 }
 
 static zx_value resource_size(zx_value resource) {
-  return picture_host("pictureSize", zxv_list(u_get(resource, "__ziranResource")));
+  zx_value file = u_get(resource, "__ziranResource");
+  return zxv_is_number(file) ? picture_host("pictureSize", zxv_list(file))
+                             : zxv_undefined();
 }
 
 /* The Image component. It asks for its picture while it is rendered and gives the
@@ -211,7 +213,7 @@ static zx_value loading_image(zx_value props) {
            latest = zxv_call1(image_ref, zxv_null()),
            hook = zxv_call1(state_hook, zxv_null()), state = u_at(hook, 0);
   int own = u_is_object(resource);
-  key = own ? u_get(resource, "__ziranResource")
+  key = own ? zxv_json_stringify(resource)
             : zxv_json_stringify(
                   zxv_list(uri, u_get(source, "headers"), u_get(source, "cache")));
   u_set(latest, "current", props);
