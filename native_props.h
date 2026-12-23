@@ -1,0 +1,84 @@
+/* Properties that many components share and few programs set: who hears of a touch, the
+ * focus or a pointer, and how far around a view a press counts. */
+static zx_value tell_program(zx_value handler, zx_value event);
+static zx_value responder_event(zx_value source, int finished);
+
+/* The host tells of a contact on the way in to the touched element and on the way out.
+ */
+static zx_value touch_told(zx_value props, zx_value args) {
+  static const char *const names[2][4] = {
+      {"onTouchStart", "onTouchMove", "onTouchEnd", "onTouchCancel"},
+      {"onTouchStartCapture", "onTouchMoveCapture", "onTouchEndCapture",
+       "onTouchCancelCapture"}};
+  zx_value source = u_at(args, 0), phase = u_get(source, "phase");
+  int kind = u_is(phase, "start")  ? 0
+             : u_is(phase, "move") ? 1
+             : u_is(phase, "end")  ? 2
+                                   : 3;
+  zx_value handler = u_get(props, names[zxv_truth(u_get(source, "capture"))][kind]);
+  return u_is_function(handler)
+             ? tell_program(handler,
+                            u_get(responder_event(source, kind > 1), "nativeEvent"))
+             : zxv_boolean(0);
+}
+
+static zx_value focus_told(zx_value handlers, zx_value args) {
+  (void)args;
+  int used = 0;
+  for (size_t i = 0; i < u_length(handlers); i++) {
+    if (u_is_function(u_at(handlers, i))) {
+      used |= zxv_truth(tell_program(u_at(handlers, i), zxv_object()));
+    }
+  }
+  return zxv_boolean(used);
+}
+
+/* Only a mouse hovers. */
+static zx_value hover_told(zx_value handler, zx_value args) {
+  zx_value source = u_at(args, 0);
+  return u_is(u_get(source, "pointerType"), "mouse")
+             ? tell_program(handler, u_get(responder_event(source, 1), "nativeEvent"))
+             : zxv_boolean(0);
+}
+
+static zx_value slop_sides(zx_value slop) {
+  static const char *const sides[] = {"top", "right", "bottom", "left"};
+  zx_value out = zxv_array();
+  for (size_t i = 0; i < u_count(sides); i++) {
+    u_push(out, zxv_is_number(slop) ? slop : u_get(slop, sides[i]));
+  }
+  return out;
+}
+
+/* Most views have none of these, so look at the names that are there. */
+static void listeners(zx_value out, zx_value props, int box) {
+  zx_value names = zxv_keys(props);
+  for (size_t i = 0; i < u_length(names); i++) {
+    zx_value name = u_at(names, i);
+    size_t length = u_length(name);
+    unsigned first = length > 5 ? (unsigned)zxv_char_code(name, 0) : 0,
+             third = first == 'o' ? (unsigned)zxv_char_code(name, 2) : 0;
+    if (first == 'h' && u_is(name, "hitSlop") && box != BOX_TEXT) {
+      u_set(out, "pressSlop", slop_sides(zxv_get(props, name)));
+    } else if (first == 'f' && u_is(name, "focusHandler")) {
+      u_set(out, "onFocusCapture", zxv_get(props, name));
+    } else if (third == 'T' && zxv_char_code(name, 3) == 'o' &&
+               zxv_char_code(name, 6) == 'h') {
+      u_set(out, "onTouch", zxv_bind(touch_told, props));
+    } else if (third == 'F' && box != BOX_FIELD &&
+               (u_is(name, "onFocus") || u_is(name, "onFocusCapture"))) {
+      u_set(out, "onFocusCapture",
+            zxv_bind(focus_told, zxv_list(u_get(props, "onFocusCapture"),
+                                          u_get(props, "onFocus"))));
+    } else if (third == 'B' && box != BOX_FIELD &&
+               (u_is(name, "onBlur") || u_is(name, "onBlurCapture"))) {
+      u_set(out, "onBlurCapture",
+            zxv_bind(focus_told,
+                     zxv_list(u_get(props, "onBlurCapture"), u_get(props, "onBlur"))));
+    } else if (third == 'H' && u_is_function(zxv_get(props, name)) &&
+               (u_is(name, "onHoverIn") || u_is(name, "onHoverOut"))) {
+      u_set(out, length == 9 ? "onPointerEnter" : "onPointerLeave",
+            zxv_bind(hover_told, zxv_get(props, name)));
+    }
+  }
+}

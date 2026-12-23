@@ -498,7 +498,7 @@ static zx_value render_cell(zx_value props) {
     u_set(wrapper, "style", zxv_record("flexDirection", zxv_string("row")));
   }
   u_set(wrapper, "children", parts);
-  u_set(wrapper, "onFocusCapture", zxv_bind(cell_focused, props));
+  u_set(wrapper, "focusHandler", zxv_bind(cell_focused, props));
   zx_value placed = zxv_truth(u_get(state, "layout")) ? zxv_undefined()
                                                       : zxv_bind(cell_placed, props);
   if (zxv_truth(own)) {

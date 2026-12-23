@@ -193,10 +193,9 @@ static int weak_style(zx_value style) {
   return 0;
 }
 
-/* STYLE with its properties in rank order under their CSS names. Most styles
- * already are, and stay as they come. */
-static zx_value ranked_style(zx_value style) {
-  zx_value keys = zxv_keys(style);
+/* STYLE, whose names are KEYS, with its properties in rank order under their CSS names.
+ * Most styles already are, and stay as they come. */
+static zx_value ranked_style(zx_value style, zx_value keys) {
   size_t count = u_length(keys);
   unsigned present = 0, last = 0;
   int ordered = 1;

@@ -102,10 +102,10 @@ static zx_value text_content(zx_value props);
 static zx_value color_css(zx_value input);
 
 /* The base styles live in native.css. */
-enum { BOX_OTHER, BOX_VIEW, BOX_TEXT, BOX_SCROLL, BOX_MODAL };
+enum { BOX_OTHER, BOX_VIEW, BOX_TEXT, BOX_SCROLL, BOX_MODAL, BOX_FIELD };
 
-static const char *const box_names[] = {NULL, "rn-view", "rn-text", "rn-view rn-scroll",
-                                        "rn-view rn-modal"};
+static const char *const box_names[] = {
+    NULL, "rn-view", "rn-text", "rn-view rn-scroll", "rn-view rn-modal", NULL};
 
 static void add_class(zx_value out, const char *name) {
   zx_value names = u_get(out, "className");
@@ -135,6 +135,8 @@ static zx_value view_id(zx_value props) {
   return u_is_undefined(id) ? u_read(props, "nativeID") : id;
 }
 
+#include "native_props.h"
+
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
   if (u_is_function(back_callback)) {
@@ -155,10 +157,7 @@ static zx_value attributes(zx_value props, int box) {
   if (u_is_function(place)) {
     u_set(out, "onLayout", place);
   }
-  zx_value focused = u_get(props, "onFocusCapture");
-  if (u_is_function(focused)) {
-    u_set(out, "onFocusCapture", focused);
-  }
+  listeners(out, props, box);
   /* className is a ZX extension. The app's stylesheet then decides the look, and
    * the element brings nothing but the column of a view. */
   zx_value names = u_get(props, "className"), column = zxv_undefined();
@@ -167,7 +166,7 @@ static zx_value attributes(zx_value props, int box) {
     if (box == BOX_VIEW || box == BOX_MODAL) {
       column = zxv_string("display:flex;flex-direction:column;flex-shrink:0;");
     }
-  } else if (box != BOX_OTHER) {
+  } else if (box_names[box]) {
     u_set(out, "className", zxv_string(box_names[box]));
   }
   access_props(out, props);
@@ -184,8 +183,9 @@ static zx_value attributes(zx_value props, int box) {
   if (!u_is_undefined(u_get(props, "color"))) {
     u_set(style, "backgroundColor", u_read(props, "color"));
   }
-  if (u_length(zxv_keys(style))) {
-    text = style_text(ranked_style(style));
+  zx_value named = zxv_keys(style);
+  if (u_length(named)) {
+    text = style_text(ranked_style(style, named));
     u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
   } else if (!u_is_undefined(column)) {
     u_set(out, "style", column);
@@ -264,8 +264,11 @@ static zx_value text_box(zx_value props) {
                               zxv_string("hidden"), "textOverflow",
                               zxv_string(clip ? "clip" : "ellipsis")));
   } else if (lines > 1) {
-    add_style(out, zxv_record("overflow", zxv_string("hidden"), "lineClamp",
-                              zxv_number(lines)));
+    zx_value clamp = zxv_to_string(zxv_number(lines));
+    if (u_is(u_read(props, "ellipsizeMode"), "clip")) {
+      clamp = u_suffix(clamp, " no-ellipsis");
+    }
+    add_style(out, zxv_record("overflow", zxv_string("hidden"), "lineClamp", clamp));
   }
   if (text_selects(props)) {
     /* A selection stays in its own text, as in an Android text view. */
@@ -410,7 +413,7 @@ static zx_value state_hook;
 #include "native_fields.h"
 
 static zx_value text_input(zx_value props) {
-  zx_value out = attributes(props, BOX_OTHER), value = u_read(props, "value"),
+  zx_value out = attributes(props, BOX_FIELD), value = u_read(props, "value"),
            first = u_read(props, "defaultValue");
   if (u_is_undefined(first)) {
     first = zxv_string("");
@@ -599,6 +602,8 @@ static zx_value view_scrolled(zx_value handler, zx_value args) {
   return scroll_reported(handler, u_get(u_at(args, 0), "currentTarget"));
 }
 
+static zx_value require_component(zx_value name);
+
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
   int horizontal = zxv_truth(u_read(props, "horizontal"));
   zx_value out = attributes(props, BOX_SCROLL);
@@ -624,8 +629,16 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
   merge(inner, u_read(props, "contentContainerStyle"));
   zx_value placed = u_get(out, "contentPlaced");
   zxv_delete_property(out, zxv_string("contentPlaced"));
-  zx_value container =
-      view(zxv_record("style", inner, "children", children, "placeHandler", placed));
+  zx_value resized = u_get(props, "onContentSizeChange"), container;
+  if (u_is_function(resized) && u_is_undefined(placed)) {
+    container = u_element(
+        require_component(zxv_string("RCTView")),
+        zxv_record("style", inner, "onLayout", zxv_bind(content_resized, resized)),
+        children);
+  } else {
+    container =
+        view(zxv_record("style", inner, "children", children, "placeHandler", placed));
+  }
   return u_element(zxv_string("div"), out, u_children(container));
 }
 

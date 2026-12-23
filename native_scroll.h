@@ -45,6 +45,12 @@ static zx_value scroll_phase(zx_value props, zx_value args) {
   return zxv_boolean(zxv_truth(tell_program(handler, report)) || dismissed);
 }
 
+/* The app hears of the size of its contents as two numbers. */
+static zx_value content_resized(zx_value handler, zx_value args) {
+  zx_value size = u_get(u_get(u_at(args, 0), "nativeEvent"), "layout");
+  return zxv_call2(handler, u_get(size, "width"), u_get(size, "height"));
+}
+
 static void scroll_motion(zx_value out, zx_value props) {
   const char *const phases[] = {"onScrollBeginDrag", "onScrollEndDrag",
                                 "onMomentumScrollBegin", "onMomentumScrollEnd"};
@@ -106,5 +112,17 @@ static void scroll_motion(zx_value out, zx_value props) {
   if (!zxv_truth(u_read(props, "nestedScrollEnabled"))) {
     u_set(rules, "scrollYields", zxv_boolean(1));
   }
+  zx_value offset = u_read(props, "contentOffset"),
+           hold = u_read(props, "maintainVisibleContentPosition");
+  if (u_is_object(offset)) {
+    u_set(rules, "contentOffset", offset);
+  }
+  if (u_is_object(hold)) {
+    u_set(rules, "holdVisible",
+          zxv_record("first", u_get(hold, "minIndexForVisible"), "top",
+                     u_get(hold, "autoscrollToTopThreshold"), "across",
+                     u_read(props, "horizontal")));
+  }
+  u_set(rules, "eventThrottle", u_read(props, "scrollEventThrottle"));
   u_set(out, "scrollRules", rules);
 }

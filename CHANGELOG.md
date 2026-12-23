@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Views, texts, scroll views and pressables tell of `onTouchStart`, `onTouchMove`, `onTouchEnd` and `onTouchCancel` with their capture forms, of `onFocus` and `onBlur` around a field, and of `onHoverIn` and `onHoverOut`; `hitSlop` widens where a press counts.
+- Scroll views and lists follow `onContentSizeChange`, `scrollEventThrottle`, `contentOffset` and `maintainVisibleContentPosition`.
+- `ellipsizeMode="clip"` cuts a text without an ellipsis.
 - `selectable` texts can be selected on Linux and Android.
 - `Text` follows `onLongPress`, `disabled` and the responder properties, and screen readers call a text with `onPress` a link, as in React Native.
 - Views follow `id`, `tabIndex` and `focusable`, `Image` follows `src`, the picture of an `ImageBackground` gets its properties, and `ActivityIndicator` and `ProgressBarAndroid` take all properties of a view.
