@@ -447,6 +447,9 @@ static void capture_press(zx_value attrs, zx_value config) {
   if (disabled) {
     return;
   }
+  /* A list takes the finger over as soon as it moves far enough. */
+  u_set(attrs, "pointerYields",
+        zxv_boolean(!zxv_equal(u_get(config, "blockNativeResponder"), zxv_boolean(1))));
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
                          "onPointerCancel"};
   const char *phases[] = {"down", "move", "up", "cancel"};
