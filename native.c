@@ -1953,6 +1953,8 @@ static void zx_module_init(void) {
   zxv_export("ScrollView", scroll_component);
   observers = zxv_array();
   watch_system = zxv_import("./react.c", "react_watch");
+  read_window = zxv_import("./window-state.c", "windowState");
+  listen_window = zxv_import("./window-state.c", "onWindowState");
   react_updates = zxv_import("./react.c", "react_update_count");
   anim_hosts =
       zxv_list(view_component, text_component, image_component, scroll_component);

@@ -482,30 +482,25 @@ static zx_value permission_names(void) {
   return names;
 }
 
-/* "active" or "background". The host tells of a change while it happens: Android while
- * the activity pauses and a browser while it hides the page, so a listener can save. */
-static zx_value window_state;
+/* window-state.c hears of the changes. Here they get React Native's names. */
+static zx_value read_window, listen_window;
+static int window_heard;
 
 static zx_value window_changed(zx_value state) {
   if (u_is(state, "focus") || u_is(state, "blur")) {
     return zxv_method2(system_events, "emit", zxv_string("appStateFocusChange"),
                        zxv_boolean(u_is(state, "focus")));
   }
-  if (!zxv_equal(state, window_state)) {
-    window_state = state;
-    zxv_method2(system_events, "emit", zxv_string("appStateDidChange"),
-                zxv_record("app_state", state));
-  }
-  return zxv_undefined();
+  return zxv_method2(system_events, "emit", zxv_string("appStateDidChange"),
+                     zxv_record("app_state", state));
 }
 
 static zx_value current_state(void) {
-  if (!zxv_truth(window_state)) {
-    zx_value state = zxv_call1(zxv_value_service("react"),
-                               zxv_record("windowState", zxv_callback(window_changed)));
-    window_state = zxv_is_string(state) ? state : zxv_string("active");
+  if (!window_heard) {
+    window_heard = 1;
+    zxv_call1(listen_window, zxv_callback(window_changed));
   }
-  return window_state;
+  return zxv_call0(read_window);
 }
 
 static zx_value lifecycle_remove(zx_value binding, zx_value ignored) {

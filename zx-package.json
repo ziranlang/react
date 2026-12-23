@@ -48,6 +48,10 @@
       "source": "async-storage.c",
       "kind": "library"
     },
+    "window-state": {
+      "source": "window-state.c",
+      "kind": "library"
+    },
     "netinfo": {
       "source": "netinfo.c",
       "kind": "library"
