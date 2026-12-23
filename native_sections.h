@@ -96,6 +96,12 @@ static zx_value sections_view(zx_value props, int opaque) {
   u_set(list, "keyExtractor", zxv_undefined());
   u_set(list, "renderItem", zxv_bind(section_render, props));
   u_set(list, "sectionOffsets", offsets);
+  zx_value sticky = u_read(props, "stickySectionHeadersEnabled");
+  if (is_nothing(sticky) && !opaque) {
+    sticky = zxv_boolean(u_is(u_get(system_info(), "os"), "ios"));
+  }
+  u_set(list, "stickySections", sticky);
+  u_set(list, "stickyHeaderIndices", zxv_undefined());
   u_set(list, "ItemSeparatorComponent", zxv_undefined());
   getter = zxv_bind(section_item, state);
   u_set(made, "current",

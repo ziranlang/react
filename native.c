@@ -79,6 +79,19 @@ static zx_value android_host;
 #include "native_styles.h"
 #include "native_access.h"
 
+static int is_nothing(zx_value value) {
+  return u_is_undefined(value) || u_is_null(value);
+}
+
+static int includes_number(zx_value numbers, double wanted) {
+  for (size_t i = 0; i < u_length(numbers); i++) {
+    if (u_at_number(numbers, i) == wanted) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static zx_value content(zx_value props) {
   zx_value children = u_get(props, "children");
   return zxv_is_array(children) ? children : u_children(children);
@@ -136,6 +149,10 @@ static zx_value attributes(zx_value props, int box) {
   if (u_is_function(place)) {
     u_set(out, "onLayout", place);
   }
+  zx_value focused = u_get(props, "onFocusCapture");
+  if (u_is_function(focused)) {
+    u_set(out, "onFocusCapture", focused);
+  }
   /* className is a ZX extension. The app's stylesheet then decides the look, and
    * the element brings nothing but the column of a view. */
   zx_value names = u_get(props, "className"), column = zxv_undefined();
@@ -148,7 +165,7 @@ static zx_value attributes(zx_value props, int box) {
     u_set(out, "className", zxv_string(box_names[box]));
   }
   access_props(out, props);
-  zx_value style = zxv_object();
+  zx_value style = zxv_object(), text = zxv_undefined();
   merge(style, u_read(props, "style"));
   touch_through(out, style, u_read(props, "pointerEvents"));
   native_style(style);
@@ -156,10 +173,17 @@ static zx_value attributes(zx_value props, int box) {
     u_set(style, "backgroundColor", u_read(props, "color"));
   }
   if (u_length(zxv_keys(style))) {
-    zx_value text = style_text(ranked_style(style));
+    text = style_text(ranked_style(style));
     u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
   } else if (!u_is_undefined(column)) {
     u_set(out, "style", column);
+  }
+  if (zxv_truth(u_get(props, "stuck"))) {
+    /* A sticky header stays at the top until the next one pushes it away. */
+    u_set(out, "stickyPushed", zxv_boolean(1));
+    text = u_get(out, "style");
+    column = zxv_string("position:sticky;top:0;z-index:10;");
+    u_set(out, "style", u_is_undefined(text) ? column : zxv_concat(text, column));
   }
   return out;
 }
@@ -555,12 +579,46 @@ static zx_value scroll(zx_value props, zx_value children) {
   return scroll_element(props, children, zxv_undefined());
 }
 
+static zx_value clone_element;
+
+/* The headers of a scroll view that stay in sight are views around the children with
+ * these indices, and take over their styles. */
+static void sticky_children(zx_value out, zx_value children, zx_value indices) {
+  for (size_t i = 0; i < u_length(children); i++) {
+    zx_value child = u_eval(u_at(children, i));
+    if (zxv_is_array(child)) {
+      sticky_children(out, child, indices);
+      continue;
+    }
+    if (is_nothing(child) || zxv_equal(child, zxv_boolean(0)) ||
+        zxv_equal(child, zxv_boolean(1))) {
+      continue;
+    }
+    if (u_is_object(child) && includes_number(indices, u_length(out))) {
+      zx_value own = u_get(child, "props"), key = u_get(child, "key"),
+               fill = zxv_record("style", zxv_record("flex", zxv_number(1)));
+      zx_value header = zxv_record(
+          "stuck", zxv_boolean(1), "style",
+          u_is_object(own) ? u_get(own, "style") : zxv_undefined(), "children",
+          zxv_call3(clone_element, child, fill, zxv_undefined()));
+      child = view(header);
+      u_set(child, "key", key);
+    }
+    u_push(out, child);
+  }
+}
+
 static zx_value scroll_view(zx_value props) {
   zx_value forward = u_get(props, "onScroll"), extra = zxv_undefined();
   if (u_is_function(forward)) {
     extra = zxv_record("onScroll", zxv_bind(view_scrolled, forward));
   }
-  return scroll_element(props, content(props), extra);
+  zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices");
+  if (zxv_is_array(indices) && u_length(indices)) {
+    children = zxv_array();
+    sticky_children(children, content(props), indices);
+  }
+  return scroll_element(props, children, extra);
 }
 
 /* Hook entry point from react.c, resolved once at module init. FlatList
@@ -575,6 +633,8 @@ static zx_value spacer_view(int horizontal, double size) {
   u_set(style, axis, zxv_number(size));
   return view(zxv_record("style", style));
 }
+
+static zx_value system_info(void);
 
 #include "native_list_layout.h"
 
@@ -1638,6 +1698,7 @@ static void zx_module_init(void) {
   make_root = zxv_import("./react.c", "react_native_root");
   wrap_component = zxv_import("./react.c", "react_component");
   state_hook = zxv_import("./react.c", "react_state");
+  clone_element = zxv_import("./react.c", "react_clone");
   zx_value make_context = zxv_import("./react.c", "react_context");
   root_context = zxv_call1(make_context, zxv_number(0));
   zxv_export("RootTagContext", root_context);

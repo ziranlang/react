@@ -78,13 +78,18 @@ static zx_value list_to_item(zx_value state, zx_value args) {
   return zxv_undefined();
 }
 
-/* A section occupies its header, its items and its footer. */
+/* A section occupies its header, its items and its footer. An item stops below the
+ * header that sticks. */
 static zx_value list_to_location(zx_value state, zx_value args) {
   zx_value options = zxv_object();
   merge(options, u_at(args, 0));
-  double section = u_num(options, "sectionIndex");
-  u_number(options, "index",
-           u_num(options, "itemIndex") + u_at_number(u_get(state, "offsets"), section));
+  double item = u_num(options, "itemIndex"),
+         header = u_at_number(u_get(state, "offsets"), u_num(options, "sectionIndex"));
+  u_number(options, "index", item + header);
+  if (item > 0 && zxv_truth(u_get(u_get(state, "props"), "stickySections"))) {
+    u_number(options, "viewOffset",
+             list_option(options, "viewOffset", 0) + cell_guess(state, header).length);
+  }
   return list_to_index(state, zxv_list(options));
 }
 
@@ -335,6 +340,22 @@ static zx_value cell_mounted(zx_value cell, zx_value args) {
   return zxv_bind(cell_gone, props);
 }
 
+/* The row that holds the focus stays, with a viewport of rows on both sides. */
+static zx_value cell_focused(zx_value props, zx_value args) {
+  (void)args;
+  zx_value state = u_get(props, "list");
+  Cells before[MAX_REGIONS], after[MAX_REGIONS];
+  int amount = list_regions(state, before);
+  u_set(state, "focusKey", u_get(props, "cellKey"));
+  u_set(state, "focusIndex", u_get(props, "index"));
+  if (list_regions(state, after) == amount &&
+      !memcmp(before, after, (size_t)amount * sizeof *after)) {
+    return zxv_boolean(0);
+  }
+  draw_list(state);
+  return zxv_boolean(1);
+}
+
 static zx_value render_cell(zx_value props) {
   zx_value state = u_get(props, "list"), item = u_get(props, "item"),
            between = u_get(props, "separator"), component = u_get(props, "component"),
@@ -360,6 +381,7 @@ static zx_value render_cell(zx_value props) {
     u_set(wrapper, "style", zxv_record("flexDirection", zxv_string("row")));
   }
   u_set(wrapper, "children", parts);
+  u_set(wrapper, "onFocusCapture", zxv_bind(cell_focused, props));
   zx_value placed = zxv_truth(u_get(state, "layout")) ? zxv_undefined()
                                                       : zxv_bind(cell_placed, props);
   if (zxv_truth(own)) {
@@ -367,8 +389,12 @@ static zx_value render_cell(zx_value props) {
     u_set(wrapper, "index", u_get(props, "index"));
     u_set(wrapper, "item", item);
     u_set(wrapper, "placeHandler", placed);
-    return u_element(own, wrapper, parts);
+    element = u_element(own, wrapper, parts);
+    return zxv_truth(u_get(props, "stuck"))
+               ? view(zxv_record("stuck", zxv_boolean(1), "children", element))
+               : element;
   }
+  u_set(wrapper, "stuck", u_get(props, "stuck"));
   u_set(wrapper, "placeHandler", placed);
   return view(wrapper);
 }
@@ -394,13 +420,17 @@ static void list_cells(zx_value rows, zx_value state, double first, double last)
   double end = u_num(state, "count") - 1;
   for (double i = first; i <= last; i++) {
     zx_value item = list_item(state, i), key = list_key(state, item, i);
+    if (zxv_equal(key, u_get(state, "focusKey"))) {
+      u_number(state, "focusIndex", i);
+    }
     zx_value cell = u_element(
         list_cell,
         zxv_record("list", state, "item", item, "index", zxv_number(i), "cellKey", key,
                    "previousKey", previous, "render", u_get(props, "renderItem"),
                    "component", u_get(props, "ListItemComponent"), "renderer",
                    u_get(props, "CellRendererComponent"), "separator",
-                   i < end ? separator : zxv_undefined(), "pass", u_get(state, "pass")),
+                   i < end ? separator : zxv_undefined(), "pass", u_get(state, "pass"),
+                   "stuck", zxv_boolean(sticky_before(state, i + 1) == i)),
         zxv_array());
     u_set(cell, "key", key);
     u_push(rows, cell);
@@ -408,21 +438,11 @@ static void list_cells(zx_value rows, zx_value state, double first, double last)
   }
 }
 
-/* The rows a list starts with stay, so that a jump to its start is never blank. */
-static void list_regions(zx_value rows, zx_value state) {
-  zx_value props = u_get(state, "props");
-  Cells window = current_cells(state), regions[2] = {window, window};
+static void list_rows(zx_value rows, zx_value state) {
+  Cells regions[MAX_REGIONS];
   double count = u_num(state, "count"), next = 0;
-  int amount = 1, spacers = !zxv_truth(u_get(props, "disableVirtualization"));
-  if (!(list_option(props, "initialScrollIndex", 0) > 0)) {
-    Cells start = initial_cells(state);
-    if (start.last + 1 >= window.first) {
-      regions[0] = (Cells){0, fmax(start.last, window.last)};
-    } else {
-      regions[0] = start;
-      amount = 2;
-    }
-  }
+  int amount = list_regions(state, regions),
+      spacers = !zxv_truth(u_get(u_get(state, "props"), "disableVirtualization"));
   for (int i = 0; i < amount; i++) {
     if (regions[i].first > next && spacers) {
       list_spacer(rows, state, next, regions[i].first - 1, 0);
@@ -436,11 +456,11 @@ static void list_regions(zx_value rows, zx_value state) {
 }
 
 static void list_component(zx_value rows, zx_value component, const char *key,
-                           zx_value style, zx_value placed) {
+                           zx_value style, zx_value placed, int stuck) {
   zx_value element = chrome(component, zxv_object());
   if (!u_is_null(element)) {
-    element =
-        view(zxv_record("style", style, "children", element, "placeHandler", placed));
+    element = view(zxv_record("style", style, "children", element, "placeHandler",
+                              placed, "stuck", zxv_boolean(stuck)));
     u_set(element, "key", zxv_string(key));
     u_push(rows, element);
   }
@@ -450,9 +470,10 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
   zx_value state = list_state(props, items, getter, count), rows = zxv_array();
   list_component(rows, u_get(props, "ListHeaderComponent"), "$header",
-                 u_get(props, "ListHeaderComponentStyle"), zxv_undefined());
+                 u_get(props, "ListHeaderComponentStyle"), zxv_undefined(),
+                 includes_number(u_read(props, "stickyHeaderIndices"), 0));
   if (count > 0) {
-    list_regions(rows, state);
+    list_rows(rows, state);
   } else {
     zx_value empty = chrome(u_get(props, "ListEmptyComponent"), zxv_object());
     if (!u_is_null(empty)) {
@@ -461,7 +482,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   }
   list_component(rows, u_get(props, "ListFooterComponent"), "$footer",
                  u_get(props, "ListFooterComponentStyle"),
-                 zxv_bind(footer_placed, state));
+                 zxv_bind(footer_placed, state), 0);
   zx_value extra =
       zxv_record("id", u_get(state, "id"), "onScroll", zxv_bind(list_scrolled, state),
                  "onScrollLayout", zxv_bind(list_resized, state), "contentPlaced",

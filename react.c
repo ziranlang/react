@@ -7,7 +7,7 @@
 /* A root is a ZX child binding. The UI host evaluates it on refresh. Each
  * mounted instance owns its hooks, never the view or process as a whole. */
 static zx_value active;
-static unsigned next_id;
+static unsigned next_id, next_serial;
 
 #include "effects.h"
 #include "tree_ids.h"
@@ -159,6 +159,27 @@ static zx_value lazy_child(zx_value child) {
   return child;
 }
 
+/* The host keeps the focus, the text and the choice of a control by its name. One
+ * without an id is named by its component and its place there. */
+static void name_control(zx_value result, zx_value tag, zx_value props, zx_value key) {
+  static const char *const controls[] = {"input",    "button", "select",
+                                         "textarea", "dialog", "a"};
+  size_t i = 0, count = sizeof controls / sizeof *controls;
+  while (i < count && !u_is(tag, controls[i])) {
+    i++;
+  }
+  if (i == count && no_key(u_get(props, "tabIndex"))) {
+    return;
+  }
+  double serial = u_num(active, "serial");
+  if (!serial) {
+    serial = ++next_serial;
+    u_number(active, "serial", serial);
+  }
+  zx_value name = u_number_suffix(zxv_string("ziran-react-"), serial, "-");
+  u_set(result, "place", zxv_concat(name, named_place(key)));
+}
+
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
@@ -186,13 +207,14 @@ static zx_value snapshot_children(zx_value child) {
     if (u_is_function(tag) && valid_element(child)) {
       return snapshot_component(child);
     }
-    zx_value own = element_key(child), base = place_base;
+    zx_value own = element_key(child), base = place_base, result = zxv_object();
     int first = place_first;
+    name_control(result, tag, u_get(child, "props"), own);
     if (!no_key(own) || !u_is(tag, "div")) {
       zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
       enter_place(zxv_concat(named_place(own), name));
     }
-    zx_value result = zxv_object(), keys = zxv_keys(child);
+    zx_value keys = zxv_keys(child);
     for (size_t i = 0; i < u_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
       zxv_set(result, key,

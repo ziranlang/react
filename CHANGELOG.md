@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
+- `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.
+- `Modal` slides and fades with `animationType`.
 - A computed `key` in a window of `ziran/react` works in browsers, and `useMemoCache` and `browser` work in programs that do not use `Symbol`.
 - `TextInput` follows `maxLength`, `readOnly`, `autoFocus`, `keyboardType`, `inputMode`, `autoComplete`, `rows`, `textAlign`, `cursorColor`, `selectionColor`, `caretHidden` and `onSelectionChange`; `Image` follows `alt` and `onError`.
 - `pointerEvents` works as a property and in a style, and scroll views can hide their indicators.

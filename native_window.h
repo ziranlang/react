@@ -18,10 +18,6 @@ static void require(int holds, const char *message) {
   }
 }
 
-static int is_nothing(zx_value value) {
-  return u_is_undefined(value) || u_is_null(value);
-}
-
 static double list_option(zx_value props, const char *name, double usual) {
   zx_value value = u_read(props, name);
   return is_nothing(value) ? usual : u_value_number(value);
@@ -167,6 +163,86 @@ static Cells current_cells(zx_value state) {
   return (Cells){u_num(state, "first"), u_num(state, "last")};
 }
 
+/* The last row before INDEX that sticks to the top, or -1. */
+static double sticky_before(zx_value state, double index) {
+  zx_value props = u_get(state, "props"), found = zxv_undefined();
+  if (zxv_truth(u_get(state, "horizontal"))) {
+    return -1;
+  }
+  if (zxv_truth(u_get(props, "stickySections"))) {
+    zx_value offsets = u_get(state, "offsets");
+    size_t left = 0, right = u_length(offsets) - 1;
+    while (left < right) {
+      size_t middle = left + (right - left) / 2;
+      if (u_at_number(offsets, middle) < index) {
+        left = middle + 1;
+      } else {
+        right = middle;
+      }
+    }
+    return left ? u_at_number(offsets, left - 1) : -1;
+  }
+  double header = zxv_truth(u_get(props, "ListHeaderComponent")), best = -1;
+  found = u_read(props, "stickyHeaderIndices");
+  for (size_t i = 0; i < u_length(found); i++) {
+    double row = u_at_number(found, i) - header;
+    if (row >= 0 && row < index && row > best) {
+      best = row;
+    }
+  }
+  return best;
+}
+
+/* The rows a list starts with stay, so that a jump to its start is never blank. So do
+ * the rows around the focus, and the header that sticks above the first row. */
+enum { MAX_REGIONS = 4 };
+
+static int list_regions(zx_value state, Cells *regions) {
+  zx_value focus = u_get(state, "focusKey");
+  double count = u_num(state, "count"), visible = u_num(state, "viewport");
+  Cells window = current_cells(state);
+  int amount = 0;
+  regions[amount++] = window;
+  if (!(list_option(u_get(state, "props"), "initialScrollIndex", 0) > 0)) {
+    regions[amount++] = initial_cells(state);
+  }
+  double at = u_num(state, "focusIndex"), header = sticky_before(state, window.first);
+  if (header >= 0) {
+    regions[amount++] = (Cells){header, header};
+  }
+  if (zxv_is_string(focus) && at < count &&
+      zxv_equal(focus, list_key(state, list_item(state, at), at))) {
+    Cells around = {at, at};
+    for (double room = 0; around.first > 0 && room < visible;) {
+      room += cell_guess(state, --around.first).length;
+    }
+    for (double room = 0; around.last < count - 1 && room < visible;) {
+      room += cell_guess(state, ++around.last).length;
+    }
+    regions[amount++] = around;
+  }
+  /* In order, and as one where they touch. */
+  int kept = 0;
+  for (int i = 1; i < amount; i++) {
+    for (int j = i; j && regions[j].first < regions[j - 1].first; j--) {
+      Cells other = regions[j];
+      regions[j] = regions[j - 1];
+      regions[j - 1] = other;
+    }
+  }
+  for (int i = 0; i < amount; i++) {
+    if (regions[i].last < regions[i].first) {
+      continue;
+    }
+    if (kept && regions[i].first <= regions[kept - 1].last + 1) {
+      regions[kept - 1].last = fmax(regions[kept - 1].last, regions[i].last);
+    } else {
+      regions[kept++] = regions[i];
+    }
+  }
+  return kept;
+}
+
 static Cells next_cells(zx_value state) {
   zx_value props = u_get(state, "props");
   Cells cells = current_cells(state);
@@ -213,6 +289,12 @@ static int is_urgent(zx_value state) {
 
 #include "native_viewability.h"
 
+static void draw_list(zx_value state) {
+  double tick = u_num(state, "tick") + 1;
+  u_number(state, "tick", tick);
+  zxv_call1(u_get(state, "dispatch"), zxv_number(tick));
+}
+
 /* Returns whether the list will be drawn with other rows. */
 static int update_cells(zx_value state) {
   update_viewable(state);
@@ -222,9 +304,7 @@ static int update_cells(zx_value state) {
   }
   u_number(state, "first", after.first);
   u_number(state, "last", after.last);
-  double tick = u_num(state, "tick") + 1;
-  u_number(state, "tick", tick);
-  zxv_call1(u_get(state, "dispatch"), zxv_number(tick));
+  draw_list(state);
   return 1;
 }
 
