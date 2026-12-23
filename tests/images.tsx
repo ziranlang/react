@@ -1,4 +1,4 @@
-import { useState } from "../index.c";
+import { useEffect, useState } from "../index.c";
 import {
   AppRegistry,
   Image,
@@ -7,6 +7,7 @@ import {
   Text,
   View
 } from "../native.c";
+import yellow from "./yellow.png";
 
 /* tests/ui/react_images.py writes the server's address here. */
 const SERVER = "http://127.0.0.1:1";
@@ -43,6 +44,15 @@ const Told = ({
     {...rest}
   />
 );
+
+const Changing = ({ first, then }: { first: string; then: string }) => {
+  const [uri, change] = useState(first);
+  useEffect(() => {
+    const later = setTimeout(() => change(then), 300);
+    return () => clearTimeout(later);
+  }, []);
+  return <Image style={box} source={{ uri }} fadeDuration={0} />;
+};
 
 const asked = async () => {
   const size = await Image.getSize(SERVER + "/red.png");
@@ -89,6 +99,24 @@ const pages: Record<string, () => any> = {
       src={SERVER + "/red.png"}
       source={{ uri: SERVER + "/none.png" }}
     />
+  ),
+  /* The first picture goes when the source changes, whether it was there or not. */
+  changed: () => (
+    <View>
+      <Changing first={SERVER + "/red.png"} then={DOT} />
+      <Changing first={SERVER + "/slow.png"} then={SERVER + "/red.png"} />
+      <Changing first={SERVER + "/red.png"} then={SERVER + "/slow.png?late"} />
+      <Told
+        name="fading"
+        source={{ uri: SERVER + "/ahead.png?fading" }}
+        defaultSource={yellow}
+      />
+      <Told
+        name="waiting"
+        source={{ uri: SERVER + "/slow.png?waiting" }}
+        defaultSource={yellow}
+      />
+    </View>
   ),
   slow: () => <Told name="slow" source={{ uri: SERVER + "/slow.png" }} />,
   asked: () => {

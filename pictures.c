@@ -661,6 +661,22 @@ static ZxValue news(Pictures *all, Picture *p) {
   return out;
 }
 
+/* How far a picture is, for a new watcher. The others still hear of it. */
+static ZxValue news_now(Pictures *all, ZxValue id) {
+  pthread_mutex_lock(&all->lock);
+  Picture *p = id.type == ZX_NUMBER ? find(all, (int)id.number) : NULL;
+  ZxValue out = zx_void();
+  if (p) {
+    const int told = p->told;
+    const double loaded = p->told_loaded;
+    out = news(all, p);
+    p->told = told;
+    p->told_loaded = loaded;
+  }
+  pthread_mutex_unlock(&all->lock);
+  return out;
+}
+
 static ZxValue open_picture(Pictures *all, ZxValue args) {
   ZxRuntime *r = all->runtime;
   char *address = text_of(r, item(args, 0)), *cache = text_of(r, item(args, 2));
@@ -852,6 +868,8 @@ int pictures_request(Pictures *all, ZxValue request, ZxValue *result) {
     values[1] = open_picture(all, args);
   } else if (!strcmp(op, "pictureNews")) {
     values[1] = all_news(all, item(args, 0));
+  } else if (!strcmp(op, "pictureNow")) {
+    values[1] = news_now(all, item(args, 0));
   } else if (!strcmp(op, "pictureClose")) {
     close_picture(all, item(args, 0));
   } else if (!strcmp(op, "pictureBase64")) {

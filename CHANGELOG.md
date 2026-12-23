@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `<Image>` gives its picture to the window in its first render. It renders again only for a default source or a fade.
+- An `<Image>` without a picture keeps its size when it has a border.
 - A list that was scrolled draws its next rows together with the data that brings them, as in React Native, so a glide no longer runs into an empty area while more loads.
 - `Image` shows phone photos of up to 256 megapixels and doesn't keep local files in memory.
 - `onScroll` of a list draws the screen again only if it changed something.

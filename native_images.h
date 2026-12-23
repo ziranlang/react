@@ -60,17 +60,18 @@ static zx_value picture_poll(zx_value state, zx_value ignored) {
   return zxv_undefined();
 }
 
-/* Asks for the picture at URI. TOLD hears of its progress and of its end, at once if
- * the picture is there already. */
-static zx_value picture_open(zx_value uri, zx_value headers, zx_value cache,
-                             zx_value told) {
-  zx_value watcher = zxv_record("told", told),
-           news = picture_host("pictureOpen", zxv_list(uri, headers, cache));
-  if (!u_is_object(news)) {
-    news = zxv_record("error",
-                      zxv_string("Platform service unavailable: pictures by address"));
-  }
-  u_set(watcher, "id", u_get(news, "id"));
+/* Asks for the picture at URI and returns its number and how far it is. */
+static zx_value picture_ask(zx_value uri, zx_value headers, zx_value cache) {
+  zx_value news = picture_host("pictureOpen", zxv_list(uri, headers, cache));
+  return u_is_object(news)
+             ? news
+             : zxv_record("error", zxv_string("Platform service unavailable: pictures "
+                                              "by address"));
+}
+
+/* TOLD hears of the progress of picture ID and of its end, at once if NEWS tells it. */
+static zx_value picture_watch(zx_value id, zx_value news, zx_value told) {
+  zx_value watcher = zxv_record("told", told, "id", id);
   if (picture_ended(news)) {
     zxv_call1(told, news);
   } else {
@@ -82,13 +83,56 @@ static zx_value picture_open(zx_value uri, zx_value headers, zx_value cache,
   return watcher;
 }
 
+static zx_value picture_open(zx_value uri, zx_value headers, zx_value cache,
+                             zx_value told) {
+  zx_value news = picture_ask(uri, headers, cache);
+  return picture_watch(u_get(news, "id"), news, told);
+}
+
 static zx_value resource_size(zx_value resource) {
   return picture_host("pictureSize", zxv_list(u_get(resource, "__ziranResource")));
 }
 
-/* The Image component */
+/* The Image component. It asks for its picture while it is rendered and gives the
+ * picture's number to the window, which draws it as soon as it is there. Only what must
+ * change with the picture, such as a default source, takes a second render. */
 
-static zx_value image_layout, image_ref;
+static zx_value image_layout, image_ref, image_expected;
+static double image_swept;
+
+/* A program may render an image and never mount it. Its picture goes a while later. */
+static void image_expect(zx_value loader) {
+  enum { SWEEP = 1000, LOST = 5000 };
+
+  double now = zxv_now();
+  if (now - image_swept > SWEEP) {
+    zx_value keep = zxv_array();
+    for (size_t i = 0; i < u_length(image_expected); i++) {
+      zx_value other = u_at(image_expected, i);
+      if (zxv_truth(u_get(other, "mounted"))) {
+        continue;
+      }
+      if (now - u_num(other, "time") > LOST) {
+        picture_close(other);
+        u_set(other, "news", zxv_undefined());
+      } else {
+        u_push(keep, other);
+      }
+    }
+    image_expected = keep;
+    image_swept = now;
+  }
+  u_number(loader, "time", now);
+  u_push(image_expected, loader);
+}
+
+static void image_ask_for(zx_value loader) {
+  zx_value source = u_get(loader, "source"),
+           news = picture_ask(u_get(loader, "uri"), u_get(source, "headers"),
+                              u_get(source, "cache"));
+  u_set(loader, "id", u_get(news, "id"));
+  u_set(loader, "news", news);
+}
 
 static void tell_image(zx_value loader, const char *name, zx_value event) {
   zx_value handler = u_get(u_get(u_get(loader, "props"), "current"), name);
@@ -115,9 +159,11 @@ static zx_value image_told(zx_value loader, zx_value args) {
     }
     return zxv_undefined();
   }
-  zxv_call1(u_get(loader, "show"),
-            zxv_record("key", u_get(loader, "key"), "id", u_get(news, "id"), "error",
-                       error, "quick", u_get(loader, "opening")));
+  if (!zxv_truth(u_get(loader, "shown"))) {
+    zxv_call1(u_get(loader, "show"),
+              zxv_record("key", u_get(loader, "key"), "id", u_get(news, "id"), "error",
+                         error, "quick", u_get(loader, "quick")));
+  }
   if (u_is_undefined(error)) {
     image_done(loader, news);
   } else {
@@ -143,12 +189,19 @@ static zx_value image_begins(zx_value loader, zx_value ignored) {
     image_done(loader, u_is_object(size) ? size : zxv_object());
     return zxv_undefined();
   }
-  u_set(loader, "opening", zxv_boolean(1));
-  zx_value source = u_get(loader, "source"),
-           watcher = picture_open(u_get(loader, "uri"), u_get(source, "headers"),
-                                  u_get(source, "cache"), zxv_bind(image_told, loader));
-  u_set(loader, "opening", zxv_boolean(0));
-  return zxv_bind(image_leaves, watcher);
+  zx_value news = u_get(loader, "news");
+  u_set(loader, "mounted", zxv_boolean(1));
+  if (u_is_undefined(news)) {
+    /* It was unmounted before, so the number in the window is no longer its own. */
+    image_ask_for(loader);
+    u_set(loader, "shown", zxv_boolean(0));
+    news = u_get(loader, "news");
+  } else if (!picture_ended(news)) {
+    news = picture_host("pictureNow", zxv_list(u_get(loader, "id")));
+  }
+  u_set(loader, "news", zxv_undefined());
+  return zxv_bind(image_leaves, picture_watch(u_get(loader, "id"), news,
+                                              zxv_bind(image_told, loader)));
 }
 
 /* An image whose program waits for it, or that comes from an address. */
@@ -162,27 +215,43 @@ static zx_value loading_image(zx_value props) {
             : zxv_json_stringify(
                   zxv_list(uri, u_get(source, "headers"), u_get(source, "cache")));
   u_set(latest, "current", props);
-  zxv_call2(image_layout,
-            zxv_bind(image_begins, zxv_record("props", latest, "source", source, "uri",
-                                              uri, "resource", resource, "key", key,
-                                              "show", u_at(hook, 1))),
-            zxv_list(key));
-  zx_value inner = zxv_object(), shown = resource;
+  zx_value inner = zxv_object(), shown = resource, loader = u_get(latest, "loader");
   merge(inner, props);
+  if (!u_is_object(loader) || !zxv_equal(u_get(loader, "key"), key)) {
+    loader = zxv_record("props", latest, "source", source, "uri", uri, "resource",
+                        resource, "key", key, "show", u_at(hook, 1));
+    u_set(latest, "loader", loader);
+    if (!own) {
+      image_ask_for(loader);
+      image_expect(loader);
+    }
+  }
+  zxv_call2(image_layout, zxv_bind(image_begins, loader), zxv_list(key));
   if (!own) {
-    int loaded = u_is_object(state) && zxv_equal(u_get(state, "key"), key) &&
-                 u_is_undefined(u_get(state, "error"));
-    zx_value fade = u_read(props, "fadeDuration");
+    zx_value fade = u_read(props, "fadeDuration"), news = u_get(loader, "news");
+    double fades =
+        zxv_is_number(fade) && u_value_number(fade) >= 0 ? u_value_number(fade) : 300;
+    int told = u_is_object(state) && zxv_equal(u_get(state, "key"), key),
+        loaded = told && u_is_undefined(u_get(state, "error"));
     zx_value until =
         u_is_object(state) ? zxv_undefined() : u_read(props, "loadingIndicatorSource");
     if (!u_is_object(until) && !zxv_is_number(until)) {
       until = u_read(props, "defaultSource");
     }
+    until = image_resource(numbered_resource(until));
+    if (u_is_undefined(u_get(loader, "shown"))) {
+      int there = picture_ended(news) && u_is_undefined(u_get(news, "error"));
+      u_set(loader, "quick", zxv_boolean(there));
+      u_set(loader, "shown",
+            zxv_boolean(there ||
+                        (!picture_ended(news) && !u_is_object(until) && !fades)));
+    }
     shown = loaded ? zxv_record("__ziranImage", u_get(state, "id"))
-                   : image_resource(numbered_resource(until));
-    if (loaded && !zxv_truth(u_get(state, "quick"))) {
-      u_set(inner, "fades",
-            zxv_is_number(fade) && u_value_number(fade) >= 0 ? fade : zxv_number(300));
+            : zxv_truth(u_get(loader, "shown"))
+                ? zxv_record("__ziranImage", u_get(loader, "id"))
+                : until;
+    if (loaded && fades && !zxv_truth(u_get(state, "quick"))) {
+      u_set(inner, "fades", zxv_number(fades));
     }
   }
   u_set(inner, "shown", u_is_object(shown) ? shown : zxv_null());
@@ -328,6 +397,7 @@ static zx_value image_base64(zx_value uri, zx_value success, zx_value failure) {
 
 static zx_value image_static(void) {
   picture_watchers = zxv_array();
+  image_expected = zxv_array();
   picture_requests = zxv_object();
   image_layout = zxv_import("./react.c", "react_layout");
   image_ref = zxv_import("./react.c", "react_ref");

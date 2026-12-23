@@ -40,7 +40,7 @@
 }
 
 /* Yoga has no automatic minimum size. */
-:where(.rn-view > .rn-text, .rn-view > img, .rn-field) {
+:where(.rn-view > .rn-text, .rn-view > img, .rn-picture, .rn-field) {
   min-width: 0;
   min-height: 0;
 }
@@ -51,7 +51,7 @@
   flex-shrink: 1;
 }
 
-:where(.rn-view > img, .rn-field) {
+:where(.rn-view > img, .rn-picture, .rn-field) {
   box-sizing: border-box;
 }
 
