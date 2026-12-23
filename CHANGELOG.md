@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `PixelRatio`, `Dimensions` and `StyleSheet.hairlineWidth` know the display's scale on Linux, also before the first view.
 - A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
 - `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.
 - The compiler warns where a program sets a property that has no effect yet.

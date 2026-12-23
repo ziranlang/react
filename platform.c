@@ -225,19 +225,21 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   if (uname(&os)) {
     return zx_void();
   }
-  double width = 0, height = 0;
+  double width = 0, height = 0, scale = 1;
   if (r->monitor_bounds) {
     ZxValue bounds = r->monitor_bounds(r);
     if (bounds.type == ZX_OBJECT) {
       width = zx_get(r, bounds, zx_utf8(r, "width")).number;
       height = zx_get(r, bounds, zx_utf8(r, "height")).number;
+      ZxValue pixels = zx_get(r, bounds, zx_utf8(r, "scale"));
+      scale = pixels.type == ZX_NUMBER && pixels.number > 0 ? pixels.number : 1;
     }
   }
   char data[256];
-  snprintf(data, sizeof data,
-           "{\"os\":\"linux\",\"version\":\"%.64s\",\"scale\":1,\"fontScale\":1,"
-           "\"width\":%.0f,\"height\":%.0f}",
-           os.release, width, height);
+  ascii_snprintf(data, sizeof data,
+                 "{\"os\":\"linux\",\"version\":\"%.64s\",\"scale\":%.17g,"
+                 "\"fontScale\":1,\"width\":%.0f,\"height\":%.0f}",
+                 os.release, scale, width, height);
   return zx_utf8(r, data);
 }
 
