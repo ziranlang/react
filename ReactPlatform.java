@@ -197,6 +197,19 @@ public final class ReactPlatform {
         }
         return area;
     }
+    // What the bars cover of the app, from the left on. The activity moves its contents
+    // out of the way of the same insets, before or after somebody asks here, so their
+    // place on the screen says nothing yet.
+    private static int[] covered(android.view.WindowInsets insets) {
+        return new int[] {
+            Math.max(
+                0, insets.getStableInsetLeft() - insets.getSystemWindowInsetLeft()),
+            Math.max(0, insets.getStableInsetTop() - insets.getSystemWindowInsetTop()),
+            Math.max(
+                0, insets.getStableInsetRight() - insets.getSystemWindowInsetRight()),
+            Math.max(0,
+                insets.getStableInsetBottom() - insets.getSystemWindowInsetBottom())};
+    }
     private Activity activity() {
         Activity a = window.get();
         if (a == null || a.isFinishing() || a.isDestroyed())
@@ -645,7 +658,8 @@ public final class ReactPlatform {
                     int gray = (current.getResources().getConfiguration().uiMode
                                    & Configuration.UI_MODE_NIGHT_MASK)
                             == Configuration.UI_MODE_NIGHT_YES
-                        ? 0x33ffffff : 0x1f000000;
+                        ? 0x33ffffff
+                        : 0x1f000000;
                     int color = args.optInt(4, gray);
                     RippleDrawable ripple =
                         new RippleDrawable(ColorStateList.valueOf(color), null,
@@ -733,30 +747,18 @@ public final class ReactPlatform {
                 Activity current = window.get();
                 if (current == null)
                     return new JSONObject();
-                View content = current.findViewById(android.R.id.content);
                 View root = current.getWindow().getDecorView();
                 android.view.WindowInsets insets =
                     Build.VERSION.SDK_INT >= 23 ? root.getRootWindowInsets() : null;
-                if (insets == null || content == null)
+                if (insets == null)
                     return new JSONObject();
-                // Only the part of a bar that covers the app counts.
-                Rect area = appArea(content);
+                int[] covered = covered(insets);
                 float density = current.getResources().getDisplayMetrics().density;
                 return new JSONObject()
-                    .put("paddingTop",
-                        Math.max(0, insets.getStableInsetTop() - area.top) / density)
-                    .put("paddingLeft",
-                        Math.max(0, insets.getStableInsetLeft() - area.left) / density)
-                    .put("paddingBottom",
-                        Math.max(0,
-                            insets.getStableInsetBottom() + area.bottom
-                                - root.getHeight())
-                            / density)
-                    .put("paddingRight",
-                        Math.max(0,
-                            insets.getStableInsetRight() + area.right
-                                - root.getWidth())
-                            / density);
+                    .put("paddingLeft", covered[0] / density)
+                    .put("paddingTop", covered[1] / density)
+                    .put("paddingRight", covered[2] / density)
+                    .put("paddingBottom", covered[3] / density);
             }
             case "forceRTL":
             case "allowRTL":
