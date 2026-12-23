@@ -6,6 +6,7 @@
 - A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
 - `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.
 - The compiler warns where a program sets a property that has no effect yet.
+- `TextInput` follows `autoCapitalize`, `autoCorrect`, `enterKeyHint` and `returnKeyType`, with sentences and Done as defaults.
 - `inverted` lists start at the other end, with upright rows. A list in a list of the same direction builds only the rows near the viewport of the outer one.
 - `Modal` slides and fades with `animationType`.
 - A computed `key` in a window of `ziran/react` works in browsers, and `useMemoCache` and `browser` work in programs that do not use `Symbol`.

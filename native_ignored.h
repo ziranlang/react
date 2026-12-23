@@ -70,11 +70,11 @@
   "\"maxFontSizeMultiplier\" | \"minimumFontScale\" | \"onAccessibilityAction\" | "    \
   "\"onTextLayout\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "         \
   "\"selectable\" | \"textBreakStrategy\"; TextInput: IgnoredView | "                  \
-  "\"allowFontScaling\" | \"autoCapitalize\" | \"autoCorrect\" | "                     \
-  "\"contextMenuHidden\" | \"disableFullscreenUI\" | \"enterKeyHint\" | "              \
+  "\"allowFontScaling\" | "                                                            \
+  "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
   "\"experimental_acceptDragAndDropTypes\" | \"importantForAutofill\" | "              \
   "\"inlineImageLeft\" | \"inlineImagePadding\" | \"maxFontSizeMultiplier\" | "        \
-  "\"onMouseEnter\" | \"onMouseLeave\" | \"returnKeyLabel\" | \"returnKeyType\" | "    \
+  "\"onMouseEnter\" | \"onMouseLeave\" | \"returnKeyLabel\" | "                        \
   "\"scrollEnabled\" | \"selectTextOnFocus\" | \"selectionHandleColor\" | "            \
   "\"textAlignVertical\" | \"textBreakStrategy\" | \"underlineColorAndroid\"; "        \
   "TouchableHighlight: IgnoredTouch | \"nextFocusDown\" | \"nextFocusForward\" "       \

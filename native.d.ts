@@ -4301,11 +4301,8 @@ export interface JSXIgnored {
   TextInput:
     | IgnoredView
     | "allowFontScaling"
-    | "autoCapitalize"
-    | "autoCorrect"
     | "contextMenuHidden"
     | "disableFullscreenUI"
-    | "enterKeyHint"
     | "experimental_acceptDragAndDropTypes"
     | "importantForAutofill"
     | "inlineImageLeft"
@@ -4314,7 +4311,6 @@ export interface JSXIgnored {
     | "onMouseEnter"
     | "onMouseLeave"
     | "returnKeyLabel"
-    | "returnKeyType"
     | "scrollEnabled"
     | "selectTextOnFocus"
     | "selectionHandleColor"

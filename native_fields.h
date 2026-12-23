@@ -54,6 +54,20 @@ static void field_props(zx_value out, zx_value props) {
                                            : complete);
   }
   u_set(out, "inputMode", input_mode(props));
+  zx_value capitals = u_read(props, "autoCapitalize"),
+           correct = u_read(props, "autoCorrect"), key = u_read(props, "enterKeyHint");
+  u_set(out, "autoCapitalize",
+        zxv_truth(capitals) ? capitals : zxv_string("sentences"));
+  if (zxv_equal(correct, zxv_boolean(1)) || zxv_equal(correct, zxv_boolean(0))) {
+    u_set(out, "autoCorrect", zxv_string(zxv_truth(correct) ? "on" : "off"));
+  }
+  if (!zxv_is_string(key)) {
+    key = u_read(props, "returnKeyType");
+    key = u_is(key, "default") || !zxv_is_string(key) ? zxv_string("done") : key;
+  }
+  if (!is_multiline(props) || return_key(props, 1) != RETURN_NEWLINE) {
+    u_set(out, "enterKeyHint", u_is(key, "none") ? zxv_string("enter") : key);
+  }
   if (u_is_function(select)) {
     u_set(out, "onSelectionChange", zxv_bind(selection_changed, select));
   }
