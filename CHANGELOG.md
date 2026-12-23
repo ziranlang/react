@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An `Image` or `TextInput` covers an absolute sibling that comes before it.
+- Drawing a row of three tiles again takes 11.6 ms on a Moto e6 play instead of 19.2: a text no longer asks Java for the font size, nor an element without accessibility properties for each of them.
 - `<Image>` gives its picture to the window in its first render. It renders again only for a default source or a fade.
 - An `<Image>` without a picture keeps its size when it has a border.
 - A list that was scrolled draws its next rows together with the data that brings them, as in React Native, so a glide no longer runs into an empty area while more loads.

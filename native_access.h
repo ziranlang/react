@@ -24,7 +24,23 @@ static void access_field(zx_value out, zx_value props, const char *aria,
   }
 }
 
+/* Most elements say nothing to a screen reader, and one look at their names is cheaper
+ * than asking for each of the thirty. */
+static int access_named(zx_value props) {
+  zx_value names = zxv_keys(props);
+  for (size_t i = 0; i < u_length(names); i++) {
+    double first = zxv_char_code(u_at(names, i), 0);
+    if (first == 'a' || first == 'r' || first == 'i') {
+      return 1;
+    }
+  }
+  return 0;
+}
+
 static void access_props(zx_value out, zx_value props) {
+  if (!access_named(props)) {
+    return;
+  }
   access_field(out, props, "aria-label", u_read(props, "accessibilityLabel"));
   access_field(out, props, "aria-labelledby", u_read(props, "accessibilityLabelledBy"));
   zx_value role = u_read(props, "role");

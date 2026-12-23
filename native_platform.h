@@ -75,8 +75,23 @@ static double scale(void) {
   return u_num(system_info(), "scale");
 }
 
+/* What stays while the program runs, for Android restarts it for a new font size. A
+ * question to Java for every text would cost more than drawing the text. */
+static double fixed_info(const char *name, double *known) {
+  if (*known == 0) {
+    *known = u_num(system_info(), name);
+  }
+  return *known;
+}
+
 static double font_scale(void) {
-  return u_num(system_info(), "fontScale");
+  static double known;
+  return fixed_info("fontScale", &known);
+}
+
+static double system_version(void) {
+  static double known;
+  return fixed_info("version", &known);
 }
 
 static double physical_size(double size) {

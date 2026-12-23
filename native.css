@@ -52,6 +52,7 @@
 }
 
 :where(.rn-view > img, .rn-picture, .rn-field) {
+  position: relative;
   box-sizing: border-box;
 }
 
