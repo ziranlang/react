@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
 - `RefreshControl` looks and moves as on Android: a disc with an arc comes over the list, which stays in its place. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
 - `ActivityIndicator` takes every way to write a color.
 - `TextInput` has `selectTextOnFocus` and `selection`, and its ref `setSelection`, `clear`, `isFocused` and `getNativeRef`.

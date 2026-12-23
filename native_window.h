@@ -345,9 +345,9 @@ static int schedule_cells(zx_value state) {
     u_set(state, "urgent", zxv_boolean(drawn));
     return drawn;
   }
-  Cells now = current_cells(state), next = next_cells(state);
-  if (u_is_undefined(u_get(state, "timer")) &&
-      (now.first != next.first || now.last != next.last)) {
+  /* Every row asks for this once it has its place. Which rows come next is found once,
+   * when the time is up. */
+  if (u_is_undefined(u_get(state, "timer"))) {
     zx_value timer = zxv_record("state", state);
     u_set(state, "timer", timer);
     after_delay(list_option(u_get(state, "props"), "updateCellsBatchingPeriod", 50),
