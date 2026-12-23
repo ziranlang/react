@@ -39,9 +39,12 @@ static zx_value app_view(zx_value tag) {
    * Calling the root here would initialize hooks against the default viewport,
    * before the enclosing window has been visited. Keep the render deferred. */
   zx_value view = u_get(state, "root");
-  /* A key reaches the document handler even when nothing has the focus. */
+  /* A key reaches the document handler even when nothing has the focus. Only scroll
+   * views close the keyboard at a tap. */
+  zx_value taps = zxv_record("persistTaps", zxv_string("always"));
   return u_element(zxv_string("div"),
-                   zxv_record("onDocumentKeyDown", back_callback, "style",
+                   zxv_record("onDocumentKeyDown", back_callback, "scrollRules", taps,
+                              "style",
                               zxv_string("display:flex;flex-direction:column;"
                                          "width:100%;height:100%;"
                                          "min-width:0;min-height:0")),

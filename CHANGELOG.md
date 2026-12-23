@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled` and `keyboardDismissMode`, and tell of a drag and a glide in Android's order.
+- Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled`, `overScrollMode`, `keyboardDismissMode` and `keyboardShouldPersistTaps`, and tell of a drag and a glide in Android's order.
+- A tap outside a scroll view leaves the keyboard open; in one it only closes the keyboard, as in React Native.
 - A list takes the finger from a responder unless its `onResponderGrant` returns true.
 - A scroll view that is mounted anew starts at the top.
 - `PixelRatio`, `Dimensions` and `StyleSheet.hairlineWidth` know the display's scale on Linux, also before the first view.

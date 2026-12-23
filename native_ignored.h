@@ -19,10 +19,10 @@
   "\"onTouchStart\" | \"onTouchStartCapture\" | \"screenReaderFocusable\";\n"          \
   "type IgnoredScroll = \"StickyHeaderComponent\" | \"endFillColor\" | "               \
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
-  "\"innerViewRef\" | \"keyboardShouldPersistTaps\" | "                                \
+  "\"innerViewRef\" | "                                                                \
   "\"maintainVisibleContentPosition\" | \"onKeyboardDidHide\" | "                      \
   "\"onKeyboardDidShow\" | \"onMouseEnter\" | \"onMouseLeave\" | "                     \
-  "\"overScrollMode\" | \"persistentScrollbar\" | \"scrollViewRef\" | "                \
+  "\"persistentScrollbar\" | \"scrollViewRef\" | "                                     \
   "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\";\n"                        \
   "type IgnoredTouch = \"accessibilityActions\" | "                                    \
   "\"hitSlop\" | \"onAccessibilityAction\" | "                                         \

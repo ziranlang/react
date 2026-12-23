@@ -1216,8 +1216,8 @@ export type ViewToken<T = any> = {
 };
 export type FlatListProps<T = any> = ListProps<T> & {
   data: readonly T[] | null | undefined;
-  getItemLayout?: (arg0: any, arg1: number) => ItemLayout;
   ListItemComponent?: any;
+  getItemLayout?: (arg0: any, arg1: number) => ItemLayout;
   numColumns?: number;
   columnWrapperStyle?: StyleProp<ViewStyle>;
 };
@@ -3299,6 +3299,229 @@ export type FontVariant =
   | "stylistic-eighteen"
   | "stylistic-nineteen"
   | "stylistic-twenty";
+export type IgnoredView =
+  | "accessibilityActions"
+  | "hitSlop"
+  | "nativeBackgroundAndroid"
+  | "nativeForegroundAndroid"
+  | "nextFocusDown"
+  | "nextFocusForward"
+  | "nextFocusLeft"
+  | "nextFocusRight"
+  | "nextFocusUp"
+  | "onAccessibilityAction"
+  | "onBlurCapture"
+  | "onClickCapture"
+  | "onGotPointerCapture"
+  | "onGotPointerCaptureCapture"
+  | "onKeyDownCapture"
+  | "onKeyUp"
+  | "onKeyUpCapture"
+  | "onLostPointerCapture"
+  | "onLostPointerCaptureCapture"
+  | "onPointerCancelCapture"
+  | "onPointerDownCapture"
+  | "onPointerEnterCapture"
+  | "onPointerLeaveCapture"
+  | "onPointerMoveCapture"
+  | "onPointerOut"
+  | "onPointerOutCapture"
+  | "onPointerOver"
+  | "onPointerOverCapture"
+  | "onPointerUpCapture"
+  | "onTouchCancel"
+  | "onTouchCancelCapture"
+  | "onTouchEnd"
+  | "onTouchEndCapture"
+  | "onTouchMove"
+  | "onTouchMoveCapture"
+  | "onTouchStart"
+  | "onTouchStartCapture"
+  | "screenReaderFocusable";
+export type IgnoredScroll =
+  | "StickyHeaderComponent"
+  | "endFillColor"
+  | "experimental_endDraggingSensitivityMultiplier"
+  | "fadingEdgeLength"
+  | "innerViewRef"
+  | "maintainVisibleContentPosition"
+  | "onKeyboardDidHide"
+  | "onKeyboardDidShow"
+  | "onMouseEnter"
+  | "onMouseLeave"
+  | "persistentScrollbar"
+  | "scrollViewRef"
+  | "scrollsChildToFocus"
+  | "stickyHeaderHiddenOnScroll";
+export type IgnoredTouch =
+  | "accessibilityActions"
+  | "hitSlop"
+  | "onAccessibilityAction"
+  | "pressRetentionOffset"
+  | "screenReaderFocusable";
+
+export interface JSXIgnored {
+  ActivityIndicator:
+    | IgnoredView
+    | "experimental_accessibilityOrder"
+    | "hidesWhenStopped"
+    | "onMouseEnter"
+    | "onMouseLeave";
+  Button:
+    | "accessibilityActions"
+    | "nextFocusDown"
+    | "nextFocusForward"
+    | "nextFocusLeft"
+    | "nextFocusRight"
+    | "nextFocusUp"
+    | "onAccessibilityAction";
+  DrawerLayoutAndroid:
+    | IgnoredView
+    | "experimental_accessibilityOrder"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "statusBarBackgroundColor";
+  FlatList:
+    IgnoredView | IgnoredScroll | "progressViewOffset" | "renderScrollComponent";
+  Image:
+    | IgnoredView
+    | "blurRadius"
+    | "crossOrigin"
+    | "defaultSource"
+    | "experimental_accessibilityOrder"
+    | "fadeDuration"
+    | "loadingIndicatorSource"
+    | "onLoad"
+    | "onLoadEnd"
+    | "onLoadStart"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "onProgress"
+    | "referrerPolicy"
+    | "srcSet";
+  ImageBackground:
+    | IgnoredView
+    | "blurRadius"
+    | "crossOrigin"
+    | "defaultSource"
+    | "experimental_accessibilityOrder"
+    | "fadeDuration"
+    | "imageRef"
+    | "loadingIndicatorSource"
+    | "onLoad"
+    | "onLoadEnd"
+    | "onLoadStart"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "onProgress"
+    | "referrerPolicy"
+    | "srcSet";
+  KeyboardAvoidingView:
+    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
+  Modal:
+    | IgnoredView
+    | "experimental_accessibilityOrder"
+    | "modalRef"
+    | "navigationBarTranslucent"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "statusBarTranslucent";
+  Pressable:
+    | IgnoredView
+    | IgnoredTouch
+    | "android_ripple"
+    | "delayHoverIn"
+    | "delayHoverOut"
+    | "experimental_accessibilityOrder"
+    | "onHoverIn"
+    | "onHoverOut"
+    | "unstable_pressDelay";
+  ProgressBarAndroid:
+    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
+  RefreshControl:
+    | IgnoredView
+    | "experimental_accessibilityOrder"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "progressBackgroundColor"
+    | "progressViewOffset";
+  ScrollView: IgnoredView | IgnoredScroll;
+  SectionList:
+    | IgnoredView
+    | IgnoredScroll
+    | "SectionSeparatorComponent"
+    | "progressViewOffset"
+    | "renderScrollComponent";
+  Switch:
+    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
+  Text:
+    | "accessibilityActions"
+    | "adjustsFontSizeToFit"
+    | "allowFontScaling"
+    | "android_hyphenationFrequency"
+    | "dataDetectorType"
+    | "maxFontSizeMultiplier"
+    | "minimumFontScale"
+    | "onAccessibilityAction"
+    | "onTextLayout"
+    | "pressRetentionOffset"
+    | "screenReaderFocusable"
+    | "selectable"
+    | "textBreakStrategy";
+  TextInput:
+    | IgnoredView
+    | "allowFontScaling"
+    | "contextMenuHidden"
+    | "disableFullscreenUI"
+    | "experimental_acceptDragAndDropTypes"
+    | "importantForAutofill"
+    | "inlineImageLeft"
+    | "inlineImagePadding"
+    | "maxFontSizeMultiplier"
+    | "onMouseEnter"
+    | "onMouseLeave"
+    | "returnKeyLabel"
+    | "scrollEnabled"
+    | "selectTextOnFocus"
+    | "selectionHandleColor"
+    | "textAlignVertical"
+    | "textBreakStrategy"
+    | "underlineColorAndroid";
+  TouchableHighlight:
+    | IgnoredTouch
+    | "nextFocusDown"
+    | "nextFocusForward"
+    | "nextFocusLeft"
+    | "nextFocusRight"
+    | "nextFocusUp";
+  TouchableNativeFeedback:
+    | IgnoredTouch
+    | "nextFocusDown"
+    | "nextFocusForward"
+    | "nextFocusLeft"
+    | "nextFocusRight"
+    | "nextFocusUp"
+    | "useForeground";
+  TouchableOpacity:
+    | IgnoredTouch
+    | "nextFocusDown"
+    | "nextFocusForward"
+    | "nextFocusLeft"
+    | "nextFocusRight"
+    | "nextFocusUp";
+  TouchableWithoutFeedback: IgnoredTouch;
+  View:
+    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
+  VirtualizedList:
+    IgnoredView | IgnoredScroll | "progressViewOffset" | "renderScrollComponent";
+  VirtualizedSectionList:
+    | IgnoredView
+    | IgnoredScroll
+    | "SectionSeparatorComponent"
+    | "progressViewOffset"
+    | "renderScrollComponent";
+}
+
 export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";
 
 export interface StatusBarProps {
@@ -4099,230 +4322,3 @@ export declare const RootTagContext: {
   Provider: (arg0: { value: any; children?: any }) => any;
   Consumer: (arg0: { children: (arg0: any) => any }) => any;
 };
-
-export type IgnoredView =
-  | "accessibilityActions"
-  | "hitSlop"
-  | "nativeBackgroundAndroid"
-  | "nativeForegroundAndroid"
-  | "nextFocusDown"
-  | "nextFocusForward"
-  | "nextFocusLeft"
-  | "nextFocusRight"
-  | "nextFocusUp"
-  | "onAccessibilityAction"
-  | "onBlurCapture"
-  | "onClickCapture"
-  | "onGotPointerCapture"
-  | "onGotPointerCaptureCapture"
-  | "onKeyDownCapture"
-  | "onKeyUp"
-  | "onKeyUpCapture"
-  | "onLostPointerCapture"
-  | "onLostPointerCaptureCapture"
-  | "onPointerCancelCapture"
-  | "onPointerDownCapture"
-  | "onPointerEnterCapture"
-  | "onPointerLeaveCapture"
-  | "onPointerMoveCapture"
-  | "onPointerOut"
-  | "onPointerOutCapture"
-  | "onPointerOver"
-  | "onPointerOverCapture"
-  | "onPointerUpCapture"
-  | "onTouchCancel"
-  | "onTouchCancelCapture"
-  | "onTouchEnd"
-  | "onTouchEndCapture"
-  | "onTouchMove"
-  | "onTouchMoveCapture"
-  | "onTouchStart"
-  | "onTouchStartCapture"
-  | "screenReaderFocusable";
-
-export type IgnoredScroll =
-  | "StickyHeaderComponent"
-  | "endFillColor"
-  | "experimental_endDraggingSensitivityMultiplier"
-  | "fadingEdgeLength"
-  | "innerViewRef"
-  | "keyboardShouldPersistTaps"
-  | "maintainVisibleContentPosition"
-  | "onKeyboardDidHide"
-  | "onKeyboardDidShow"
-  | "onMouseEnter"
-  | "onMouseLeave"
-  | "overScrollMode"
-  | "persistentScrollbar"
-  | "scrollViewRef"
-  | "scrollsChildToFocus"
-  | "stickyHeaderHiddenOnScroll";
-
-export type IgnoredTouch =
-  | "accessibilityActions"
-  | "hitSlop"
-  | "onAccessibilityAction"
-  | "pressRetentionOffset"
-  | "screenReaderFocusable";
-
-export interface JSXIgnored {
-  ActivityIndicator:
-    | IgnoredView
-    | "experimental_accessibilityOrder"
-    | "hidesWhenStopped"
-    | "onMouseEnter"
-    | "onMouseLeave";
-  Button:
-    | "accessibilityActions"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "onAccessibilityAction";
-  DrawerLayoutAndroid:
-    | IgnoredView
-    | "experimental_accessibilityOrder"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "statusBarBackgroundColor";
-  FlatList:
-    IgnoredView | IgnoredScroll | "progressViewOffset" | "renderScrollComponent";
-  Image:
-    | IgnoredView
-    | "blurRadius"
-    | "crossOrigin"
-    | "defaultSource"
-    | "experimental_accessibilityOrder"
-    | "fadeDuration"
-    | "loadingIndicatorSource"
-    | "onLoad"
-    | "onLoadEnd"
-    | "onLoadStart"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "onProgress"
-    | "referrerPolicy"
-    | "srcSet";
-  ImageBackground:
-    | IgnoredView
-    | "blurRadius"
-    | "crossOrigin"
-    | "defaultSource"
-    | "experimental_accessibilityOrder"
-    | "fadeDuration"
-    | "imageRef"
-    | "loadingIndicatorSource"
-    | "onLoad"
-    | "onLoadEnd"
-    | "onLoadStart"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "onProgress"
-    | "referrerPolicy"
-    | "srcSet";
-  KeyboardAvoidingView:
-    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
-  Modal:
-    | IgnoredView
-    | "experimental_accessibilityOrder"
-    | "modalRef"
-    | "navigationBarTranslucent"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "statusBarTranslucent";
-  Pressable:
-    | IgnoredView
-    | IgnoredTouch
-    | "android_ripple"
-    | "delayHoverIn"
-    | "delayHoverOut"
-    | "experimental_accessibilityOrder"
-    | "onHoverIn"
-    | "onHoverOut"
-    | "unstable_pressDelay";
-  ProgressBarAndroid:
-    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
-  RefreshControl:
-    | IgnoredView
-    | "experimental_accessibilityOrder"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "progressBackgroundColor"
-    | "progressViewOffset";
-  ScrollView: IgnoredView | IgnoredScroll;
-  SectionList:
-    | IgnoredView
-    | IgnoredScroll
-    | "SectionSeparatorComponent"
-    | "progressViewOffset"
-    | "renderScrollComponent";
-  Switch:
-    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
-  Text:
-    | "accessibilityActions"
-    | "adjustsFontSizeToFit"
-    | "allowFontScaling"
-    | "android_hyphenationFrequency"
-    | "dataDetectorType"
-    | "maxFontSizeMultiplier"
-    | "minimumFontScale"
-    | "onAccessibilityAction"
-    | "onTextLayout"
-    | "pressRetentionOffset"
-    | "screenReaderFocusable"
-    | "selectable"
-    | "textBreakStrategy";
-  TextInput:
-    | IgnoredView
-    | "allowFontScaling"
-    | "contextMenuHidden"
-    | "disableFullscreenUI"
-    | "experimental_acceptDragAndDropTypes"
-    | "importantForAutofill"
-    | "inlineImageLeft"
-    | "inlineImagePadding"
-    | "maxFontSizeMultiplier"
-    | "onMouseEnter"
-    | "onMouseLeave"
-    | "returnKeyLabel"
-    | "scrollEnabled"
-    | "selectTextOnFocus"
-    | "selectionHandleColor"
-    | "textAlignVertical"
-    | "textBreakStrategy"
-    | "underlineColorAndroid";
-  TouchableHighlight:
-    | IgnoredTouch
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp";
-  TouchableNativeFeedback:
-    | IgnoredTouch
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "useForeground";
-  TouchableOpacity:
-    | IgnoredTouch
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp";
-  TouchableWithoutFeedback: IgnoredTouch;
-  View:
-    IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
-  VirtualizedList:
-    IgnoredView | IgnoredScroll | "progressViewOffset" | "renderScrollComponent";
-  VirtualizedSectionList:
-    | IgnoredView
-    | IgnoredScroll
-    | "SectionSeparatorComponent"
-    | "progressViewOffset"
-    | "renderScrollComponent";
-}

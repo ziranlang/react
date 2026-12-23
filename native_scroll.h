@@ -51,7 +51,8 @@ static void scroll_motion(zx_value out, zx_value props) {
   zx_value rate = u_read(props, "decelerationRate"),
            interval = u_read(props, "snapToInterval"),
            offsets = u_read(props, "snapToOffsets"),
-           align = u_read(props, "snapToAlignment");
+           align = u_read(props, "snapToAlignment"),
+           over = u_read(props, "overScrollMode");
   int told = u_is(u_read(props, "keyboardDismissMode"), "on-drag");
   for (size_t i = 0; i < u_count(phases); i++) {
     told |= u_is_function(u_get(props, phases[i]));
@@ -59,7 +60,12 @@ static void scroll_motion(zx_value out, zx_value props) {
   if (told) {
     u_set(out, "onScrollPhase", zxv_bind(scroll_phase, props));
   }
-  zx_value rules = zxv_object();
+  zx_value rules = zxv_object(), taps = u_read(props, "keyboardShouldPersistTaps");
+  if (zxv_equal(taps, zxv_boolean(1))) {
+    taps = zxv_string("always");
+  }
+  u_set(rules, "persistTaps",
+        u_is(taps, "always") || u_is(taps, "handled") ? taps : zxv_string("never"));
   if (u_is(rate, "fast")) {
     rate = zxv_number(0.9);
   }
@@ -79,6 +85,9 @@ static void scroll_motion(zx_value out, zx_value props) {
   }
   if (zxv_is_string(align)) {
     u_set(rules, "snapAlign", align);
+  }
+  if (zxv_is_string(over)) {
+    u_set(rules, "overScroll", over);
   }
   if (zxv_equal(u_read(props, "snapToStart"), zxv_boolean(0))) {
     u_set(rules, "snapStart", zxv_boolean(0));
