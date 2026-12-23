@@ -353,10 +353,18 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
   u_set(state, "horizontal", zxv_boolean(across));
   u_set(state, "dispatch", u_at(tick, 1));
   int changed = u_num(state, "count") != count;
+  int longer = u_num(state, "count") < count;
   u_number(state, "count", count);
   if (fresh || changed) {
     Cells cells =
         fresh ? initial_cells(state) : constrained(state, current_cells(state));
+    if (!fresh && longer && u_num(state, "velocity") != 0) {
+      /* A scroll asked React Native's list for its next rows, and setState finds them
+       * while it draws, with the new items. */
+      u_number(state, "first", cells.first);
+      u_number(state, "last", cells.last);
+      cells = next_cells(state);
+    }
     u_number(state, "first", cells.first);
     u_number(state, "last", cells.last);
   }

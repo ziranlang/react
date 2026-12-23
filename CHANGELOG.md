@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A list that was scrolled draws its next rows together with the data that brings them, as in React Native, so a glide no longer runs into an empty area while more loads.
 - `Image` shows phone photos of up to 256 megapixels and doesn't keep local files in memory.
 - `onScroll` of a list draws the screen again only if it changed something.
 - A `FlatList` with several columns builds only the rows that come into its window, not all of them again at each step.
