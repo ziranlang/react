@@ -80,7 +80,7 @@ static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key
 
 static zx_value element_key(zx_value node) {
   zx_value key = u_get(node, "key");
-  return no_key(key) ? u_get(u_get(node, "props"), "key") : key;
+  return u_eval(no_key(key) ? u_get(u_get(node, "props"), "key") : key);
 }
 
 /* Children of a keyed group belong to its own frame, so a new key remounts them. */

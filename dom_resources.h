@@ -12,9 +12,7 @@ static zx_value resource_document(void) {
 }
 
 zx_value react_browser(zx_value reason) {
-  zx_value window = u_get(resource_document(), "defaultView");
-  zx_value tag =
-      zxv_method1(u_get(window, "Symbol"), "for", zxv_string("react.recoverable"));
+  zx_value tag = zxv_shared_key(zxv_string("react.recoverable"));
   return zxv_record("$$typeof", tag, "_reason", reason);
 }
 

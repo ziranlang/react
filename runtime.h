@@ -1,18 +1,5 @@
 /* Entry points used by compiled code, test tools and libraries that reach into
  * React. They expose the state of this renderer, not a second dispatcher. */
-static zx_value registered_symbol(const char *name) {
-  /* The registry is a member of every symbol's constructor, and the iterator of
-   * the array prototype is always at hand. */
-  zx_value array = zxv_get(zxv_array(), zxv_string("constructor"));
-  zx_value keys = zxv_property_keys(u_get(array, "prototype"));
-  for (size_t i = 0; i < u_length(keys); i++) {
-    if (u_is(zxv_typeof(u_at(keys, i)), "symbol")) {
-      return zxv_method1(u_get(u_at(keys, i), "constructor"), "for", zxv_string(name));
-    }
-  }
-  zxv_throw(zxv_error(zxv_string("No symbol registry")));
-  return zxv_undefined();
-}
 
 /* The compiler stores one array of slots per call. Slots start with a shared
  * marker that compiled code compares before it reads a cached value. */
@@ -21,7 +8,7 @@ zx_value react_memo_cache(zx_value count) {
   zx_value slot = hook("memoCache"), data = u_get(slot, "data");
   if (!zxv_is_array(data)) {
     data = zxv_array();
-    zx_value marker = registered_symbol("react.memo_cache_sentinel");
+    zx_value marker = zxv_shared_key(zxv_string("react.memo_cache_sentinel"));
     for (double i = 0; i < size; i++) {
       u_push(data, marker);
     }

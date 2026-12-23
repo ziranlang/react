@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A computed `key` in a window of `ziran/react` works in browsers, and `useMemoCache` and `browser` work in programs that do not use `Symbol`.
 - `TextInput` follows `maxLength`, `readOnly`, `autoFocus`, `keyboardType`, `inputMode`, `autoComplete`, `rows`, `textAlign`, `cursorColor`, `selectionColor`, `caretHidden` and `onSelectionChange`; `Image` follows `alt` and `onError`.
 - `pointerEvents` works as a property and in a style, and scroll views can hide their indicators.
 - `FlatList` has columns: `numColumns` and `columnWrapperStyle`, with React Native's rows, keys, viewable items and errors.
