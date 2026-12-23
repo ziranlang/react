@@ -237,8 +237,7 @@ static zx_value list_scrolled(zx_value state, zx_value args) {
   edge_reached(state);
   schedule_cells(state);
   tell_inner(state);
-  return zxv_boolean(u_is_function(handler) ||
-                     !zxv_equal(updates, zxv_call0(react_updates)));
+  return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
 }
 
 static zx_value content_placed(zx_value state, zx_value args) {

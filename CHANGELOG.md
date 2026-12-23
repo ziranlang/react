@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `onScroll` of a list draws the screen again only if it changed something.
 - A `FlatList` with several columns builds only the rows that come into its window, not all of them again at each step.
 - One view answers to a contact, on every component, and another can take it over, as in React Native. A swipe over a row takes the press from it. `TextInput` tells of `onPress`, `onPressIn` and `onPressOut`.
 - React Native's own `index.js`, which only registers the app, starts it: no `<window>` and no line for Ziran.
