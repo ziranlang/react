@@ -87,6 +87,7 @@ static zx_value class_render(zx_value descriptor, zx_value args) {
       state = merged;
     }
   }
+  u_set(active, "boundaryDraws", zxv_boolean(1));
   int render = 1, forced = zxv_truth(u_get(slot, "forced"));
   u_set(slot, "forced", zxv_boolean(0));
   zx_value should = u_get(self, "shouldComponentUpdate");

@@ -84,7 +84,7 @@ static void dom_child(zx_value node) {
           u_set(input, "children",
                 u_length(children) == 1 ? u_at(children, 0) : children);
         }
-        draw(mount_child(type, type, key), input, 0);
+        draw(mount_child(type, type, key), input, input, 0);
         return;
       }
       if (!u_length(children) && !u_is_undefined(u_get(props, "children"))) {
@@ -341,7 +341,7 @@ static zx_value dom_commit(zx_value root, zx_value args) {
   wake_settled(root);
   for (unsigned pass = 0; pass < 25; pass++) {
     tree_reset();
-    draw(root, zxv_undefined(), 1);
+    draw(root, zxv_undefined(), zxv_undefined(), 1);
     commit(root, "insertion");
     zx_value container = u_get(root, "container");
     if (!zxv_truth(u_get(root, "started"))) {

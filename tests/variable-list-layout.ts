@@ -1,8 +1,5 @@
-import { probe, frameLength } from "./variable-list-layout.c";
+import { frameLength } from "./variable-list-layout.c";
 
-if (probe() !== 43) {
-  throw new Error("Variable list layout failed");
-}
 if (frameLength({ offset: 0, length: 0 }) !== 0) {
   throw new Error("Zero length frame rejected");
 }

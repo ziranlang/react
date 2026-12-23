@@ -20,6 +20,7 @@ static zx_value suspense_try(zx_value binding, zx_value args) {
 static zx_value suspense(zx_value context, zx_value args) {
   (void)context;
   zx_value boundary = active, props = u_at(args, 0), slot = hook("suspense");
+  u_set(active, "boundaryDraws", zxv_boolean(1));
   zx_value base = place_base;
   int first = place_first, depth = place_depth;
   if (u_is_undefined(u_get(slot, "content"))) {

@@ -4,7 +4,7 @@ static zx_value anim_ref;
 
 /* The components a platform view stands for, in the order View, Text, Image and
  * ScrollView, and the number of React state updates so far. */
-static zx_value anim_hosts, react_updates;
+static zx_value anim_hosts;
 
 /* A frame time that never arrives. */
 #define ANIM_IDLE 9007199254740991.0

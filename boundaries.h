@@ -31,6 +31,7 @@ static zx_value activity(zx_value context, zx_value args) {
   if (u_is_object(u_get(active, "dom"))) {
     return u_get(props, "children");
   }
+  u_set(active, "boundaryDraws", zxv_boolean(1));
   zx_value content = snapshot_children(u_get(props, "children"));
   return hidden ? hide_content(content) : content;
 }
@@ -47,6 +48,7 @@ static zx_value view_transition(zx_value context, zx_value args) {
   if (u_is_object(u_get(active, "dom"))) {
     return u_get(props, "children");
   }
+  u_set(active, "boundaryDraws", zxv_boolean(1));
   zx_value content = snapshot_children(u_get(props, "children"));
   if (u_length(content) != 1 || !valid_element(u_at(content, 0))) {
     zxv_throw(zxv_string("ViewTransition requires one host element"));

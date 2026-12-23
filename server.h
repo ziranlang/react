@@ -271,7 +271,7 @@ static zx_value server_root(zx_value content, zx_value options, zx_value schedul
 static zx_value draw_server(zx_value root, zx_value args) {
   (void)args;
   tree_reset();
-  draw(root, zxv_undefined(), 1);
+  draw(root, zxv_undefined(), zxv_undefined(), 1);
   return zxv_undefined();
 }
 

@@ -65,6 +65,12 @@ static zx_value section_render(zx_value props, zx_value args) {
 }
 
 static zx_value sections_view(zx_value props, int opaque) {
+  /* While the props stand, so do the rows made from them. */
+  zx_value made = zxv_call1(list_ref_hook, zxv_null()), known = u_get(made, "current");
+  if (u_is_object(known) && zxv_equal(u_get(known, "props"), props)) {
+    return render_list(u_get(known, "list"), u_read(props, "sections"),
+                       u_get(known, "getter"), u_num(known, "total"));
+  }
   zx_value sections = u_read(props, "sections"), offsets = zxv_array();
   zx_value getter = opaque ? u_get(props, "getItem") : zxv_undefined();
   zx_value length = opaque ? u_get(props, "getItemCount") : zxv_undefined();
@@ -91,7 +97,11 @@ static zx_value sections_view(zx_value props, int opaque) {
   u_set(list, "renderItem", zxv_bind(section_render, props));
   u_set(list, "sectionOffsets", offsets);
   u_set(list, "ItemSeparatorComponent", zxv_undefined());
-  return render_list(list, sections, zxv_bind(section_item, state), total);
+  getter = zxv_bind(section_item, state);
+  u_set(made, "current",
+        zxv_record("props", props, "list", list, "getter", getter, "total",
+                   zxv_number(total)));
+  return render_list(list, sections, getter, total);
 }
 
 static zx_value section_list(zx_value props) {

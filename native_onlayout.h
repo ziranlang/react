@@ -59,3 +59,10 @@ static zx_value with_layout(zx_value component) {
       zxv_record("render", component, "placed",
                  zxv_call1(wrap_component, zxv_bind(render_placed, component))));
 }
+
+static zx_value pure_component(zx_value render) {
+  return zxv_call2(zxv_import("./react.c", "react_pure"), render, zxv_undefined());
+}
+
+/* React Native's lists are pure: the same props do not draw them again. */
+#define pure_list(render) with_layout(pure_component(zxv_callback(render)))

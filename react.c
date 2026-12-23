@@ -71,7 +71,7 @@ static zx_value named_place(zx_value key) {
 }
 
 static zx_value mount_child(zx_value type, zx_value render, zx_value key);
-static zx_value draw(zx_value frame, zx_value props, int root);
+static zx_value draw(zx_value frame, zx_value props, zx_value source, int root);
 static int valid_element(zx_value node);
 static zx_value copy_props(zx_value props, zx_value source, zx_value key);
 static void finish_children(zx_value frame);
@@ -109,7 +109,7 @@ static zx_value snapshot_component(zx_value node) {
   if (u_length(children) && u_is_undefined(u_get(props, "children"))) {
     u_set(props, "children", u_length(children) == 1 ? u_at(children, 0) : children);
   }
-  return draw(mount_child(type, type, key), props, 0);
+  return draw(mount_child(type, type, key), props, node, 0);
 }
 
 #include "styles.h"
@@ -138,11 +138,32 @@ static zx_value snapshot_list(zx_value children) {
   return result;
 }
 
+/* A lazy child belongs to the last call of its component. While that call still
+ * stands, its children do too, in the order in which they were resolved. */
+static zx_value lazy_child(zx_value child) {
+  zx_value frame = active;
+  while (u_is(u_get(frame, "type"), "#fragment")) {
+    frame = u_get(frame, "parent");
+  }
+  zx_value known = u_get(frame, "lazy");
+  if (!zxv_is_array(known)) {
+    return zxv_call0(child);
+  }
+  double at = u_num(frame, "lazyAt");
+  u_number(frame, "lazyAt", at + 1);
+  if (zxv_truth(u_get(frame, "kept"))) {
+    return u_at(known, (size_t)at);
+  }
+  child = zxv_call0(child);
+  u_push(known, child);
+  return child;
+}
+
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
   if (u_is_function(child)) {
-    child = zxv_call0(child);
+    child = lazy_child(child);
     /* A TSX binding can return an already resolved memo component. Its
      * children must stay owned by that component, including hook slots. */
     if (u_is_object(child) && zxv_equal(child, u_get(active, "memoView"))) {
@@ -186,22 +207,50 @@ static zx_value snapshot_children(zx_value child) {
   return child;
 }
 
-static zx_value draw(zx_value frame, zx_value props, int root) {
+/* As in React, a component is called again only for its own state, a context it
+ * reads or a new element. Otherwise its last output stands, and only the changed
+ * components below it are drawn. Boundaries draw their children themselves. */
+static int output_stands(zx_value frame, zx_value source) {
+  return zxv_truth(u_get(frame, "mounted")) && !zxv_truth(u_get(frame, "changed")) &&
+         !u_is_object(u_get(frame, "dom")) &&
+         !zxv_truth(u_get(frame, "boundaryDraws")) &&
+         zxv_truth(u_get(frame, "drawn")) && zxv_equal(u_get(frame, "source"), source);
+}
+
+static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) {
+  int kept = output_stands(frame, source);
+  if (kept && !root && !zxv_truth(u_get(frame, "dirty"))) {
+    return u_get(frame, "view");
+  }
+  if (root && !zxv_truth(u_get(frame, "dirty"))) {
+    /* The host asks for a new picture for a reason of its own. */
+    kept = 0;
+  }
   zx_value parent = root ? zxv_undefined() : active;
   zx_value base = place_base;
   int first = place_first, depth = place_depth;
   active = frame;
   enter_place(zxv_string(""));
   u_set(frame, "dirty", zxv_boolean(0));
-  u_number(frame, "cursor", 0);
   u_number(frame, "ordinal", 0);
+  u_number(frame, "lazyAt", 0);
+  u_set(frame, "kept", zxv_boolean(kept));
+  u_set(frame, "drawn", zxv_boolean(0));
   u_set(frame, "next", zxv_object());
   if (u_is_object(u_get(frame, "dom"))) {
     u_set(frame, "order", zxv_array());
   }
-  u_set(frame, "contexts", zxv_undefined());
-  zx_value render = u_get(frame, "render");
-  zx_value view = root ? zxv_call0(render) : zxv_call1(render, props);
+  zx_value view = u_get(frame, "output");
+  if (!kept) {
+    u_number(frame, "cursor", 0);
+    u_set(frame, "changed", zxv_boolean(0));
+    u_set(frame, "contexts", zxv_undefined());
+    u_set(frame, "lazy",
+          u_is_object(u_get(frame, "dom")) ? zxv_undefined() : zxv_array());
+    zx_value render = u_get(frame, "render");
+    view = root ? zxv_call0(render) : zxv_call1(render, props);
+    u_set(frame, "output", view);
+  }
   zx_value dom = u_get(frame, "dom");
   if (u_is_object(dom)) {
     unsigned path = tree_path;
@@ -231,6 +280,9 @@ static zx_value draw(zx_value frame, zx_value props, int root) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
   }
   u_set(frame, "mounted", zxv_boolean(1));
+  u_set(frame, "drawn", zxv_boolean(1));
+  u_set(frame, "source", source);
+  u_set(frame, "view", view);
   finish_children(frame);
   return view;
 }
@@ -277,7 +329,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
   wake_settled(frame);
   for (unsigned pass = 0; pass < 25; pass++) {
-    zx_value view = draw(frame, zxv_undefined(), 1);
+    zx_value view = draw(frame, zxv_undefined(), zxv_undefined(), 1);
     commit(frame, "insertion");
     commit(frame, "layout");
     flush_removed_effects(frame);
@@ -403,16 +455,19 @@ static zx_value child(zx_value descriptor, zx_value args) {
 static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key) {
   zx_value frame = mount_child(descriptor, u_get(descriptor, "render"), key);
   if (!zxv_truth(u_get(descriptor, "memo"))) {
-    return draw(frame, props, 0);
+    return draw(frame, props, props, 0);
   }
-  if (zxv_truth(u_get(frame, "mounted")) && !zxv_truth(u_get(frame, "dirty")) &&
-      same_props(u_get(frame, "props"), props, u_get(descriptor, "compare"))) {
-    u_set(active, "memoView", u_get(frame, "view"));
-    return u_get(frame, "view");
+  zx_value source = props, before = u_get(frame, "props");
+  if (zxv_truth(u_get(frame, "mounted")) &&
+      same_props(before, props, u_get(descriptor, "compare"))) {
+    source = props = before;
+    if (!zxv_truth(u_get(frame, "dirty"))) {
+      u_set(active, "memoView", u_get(frame, "view"));
+      return u_get(frame, "view");
+    }
   }
-  zx_value view = draw(frame, props, 0);
-  u_set(frame, "props", props);
-  u_set(frame, "view", view);
+  zx_value view = draw(frame, props, source, 0);
+  u_set(frame, "props", source);
   u_set(active, "memoView", view);
   return view;
 }

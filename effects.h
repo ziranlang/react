@@ -9,8 +9,11 @@ zx_value react_update_count(void) {
   return zxv_number(updates);
 }
 
+/* The component itself has to be called again. The frames above it are only on the
+ * way to it. */
 static void dirty(zx_value frame) {
   updates++;
+  u_set(frame, "changed", zxv_boolean(1));
   while (u_is_object(frame)) {
     u_set(frame, "dirty", zxv_boolean(1));
     zx_value parent = u_get(frame, "parent");
@@ -116,6 +119,7 @@ static void disconnect_effects(zx_value frame) {
   u_set(frame, "layout", zxv_undefined());
   u_set(frame, "passive", zxv_undefined());
   u_set(frame, "dirty", zxv_boolean(1));
+  u_set(frame, "changed", zxv_boolean(1));
   zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
   for (size_t i = 0; i < u_length(keys); i++) {
     disconnect_effects(zxv_get(children, u_at(keys, i)));

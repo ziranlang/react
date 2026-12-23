@@ -1,0 +1,319 @@
+/* Which rows of a list are built, by React Native's VirtualizedList.js,
+ * VirtualizeUtils.js and ListMetricsAggregator.js: the rows around the viewport, a
+ * batch at a time. Rows without getItemLayout are measured where they are drawn. */
+
+typedef struct Frame {
+  double offset, length;
+} Frame;
+
+typedef struct Cells {
+  double first, last;
+} Cells;
+
+static void require(int holds, const char *message) {
+  if (!holds) {
+    zx_value error = zxv_error(zxv_string(message));
+    u_set(error, "name", zxv_string("Invariant Violation"));
+    zxv_throw(error);
+  }
+}
+
+static int is_nothing(zx_value value) {
+  return u_is_undefined(value) || u_is_null(value);
+}
+
+static double list_option(zx_value props, const char *name, double usual) {
+  zx_value value = u_read(props, name);
+  return is_nothing(value) ? usual : u_value_number(value);
+}
+
+static zx_value item_id(zx_value props, zx_value item, double index) {
+  zx_value extract = u_get(props, "keyExtractor");
+  if (u_is_function(extract)) {
+    return zxv_call2(extract, item, zxv_number(index));
+  }
+  zx_value key = u_is_object(item) ? u_get(item, "key") : zxv_undefined();
+  if (is_nothing(key) && u_is_object(item)) {
+    key = u_get(item, "id");
+  }
+  return is_nothing(key) ? zxv_to_string(zxv_number(index)) : key;
+}
+
+static zx_value list_item(zx_value state, double index) {
+  zx_value items = u_get(state, "items"), getter = u_get(state, "getter");
+  return u_is_function(getter) ? zxv_call2(getter, items, zxv_number(index))
+                               : u_at(items, (size_t)index);
+}
+
+static zx_value list_key(zx_value state, zx_value item, double index) {
+  return zxv_to_string(item_id(u_get(state, "props"), item, index));
+}
+
+/* A row that was measured, or that the app describes. */
+static int cell_frame(zx_value state, double index, Frame *frame) {
+  if (zxv_truth(u_get(state, "layout"))) {
+    zx_value known = list_frame(u_get(state, "props"), u_get(state, "items"), index);
+    *frame = (Frame){u_num(known, "offset"), u_num(known, "length")};
+    return 1;
+  }
+  zx_value cell =
+      zxv_get(u_get(state, "cells"), list_key(state, list_item(state, index), index));
+  if (!u_is_object(cell) || u_num(cell, "index") != index) {
+    return 0;
+  }
+  *frame = (Frame){u_num(cell, "offset"), u_num(cell, "length")};
+  return 1;
+}
+
+static double average_length(zx_value state) {
+  double measured = u_num(state, "measured");
+  return measured > 0 ? u_num(state, "total") / measured : 0;
+}
+
+/* Rows that were never drawn count as average ones. */
+static Frame cell_guess(zx_value state, double index) {
+  Frame frame, highest;
+  if (cell_frame(state, index, &frame)) {
+    return frame;
+  }
+  double average = average_length(state), top = u_num(state, "highest");
+  if (top < index && cell_frame(state, top, &highest)) {
+    return (Frame){highest.offset + highest.length + average * (index - top - 1),
+                   average};
+  }
+  return (Frame){average * index, average};
+}
+
+/* The first row that contains OFFSET, or -1. */
+static double cell_at(zx_value state, double offset) {
+  double left = 0, right = u_num(state, "count") - 1;
+  while (left <= right) {
+    double middle = left + floor((right - left) / 2);
+    Frame frame = cell_guess(state, middle);
+    if (middle == 0 ? offset < frame.offset : offset <= frame.offset) {
+      right = middle - 1;
+    } else if (offset > frame.offset + frame.length) {
+      left = middle + 1;
+    } else {
+      return middle;
+    }
+  }
+  return -1;
+}
+
+static Cells initial_cells(zx_value state) {
+  zx_value props = u_get(state, "props");
+  double count = u_num(state, "count"),
+         from = floor(list_option(props, "initialScrollIndex", 0)),
+         first = fmax(0, fmin(count - 1, from));
+  return (Cells){first,
+                 fmin(count, first + list_option(props, "initialNumToRender", 10)) - 1};
+}
+
+static Cells constrained(zx_value state, Cells cells) {
+  double last = u_num(state, "count") - 1,
+         batch = list_option(u_get(state, "props"), "maxToRenderPerBatch", 10);
+  return (Cells){fmax(0, fmin(cells.first, fmax(0, last - batch))),
+                 fmin(last, cells.last)};
+}
+
+/* The visible rows, then more on both sides, most in the direction of the scroll,
+ * until the window is full or the batch has enough new rows. */
+static Cells window_cells(zx_value state, Cells previous) {
+  zx_value props = u_get(state, "props");
+  double count = u_num(state, "count"), visible = u_num(state, "viewport"),
+         velocity = u_num(state, "velocity"),
+         batch = list_option(props, "maxToRenderPerBatch", 10),
+         ahead = (list_option(props, "windowSize", 21) - 1) * visible / 2,
+         begin = fmax(0, u_num(state, "offset")), end = begin + visible;
+  if (count == 0) {
+    return (Cells){0, -1};
+  }
+  if (cell_guess(state, count - 1).offset < fmax(0, begin - ahead)) {
+    return (Cells){fmax(0, count - 1 - batch), count - 1};
+  }
+  double low = cell_at(state, fmax(0, begin - ahead)), first = cell_at(state, begin),
+         last = cell_at(state, end), high = cell_at(state, fmax(0, end + ahead));
+  low = low < 0 ? 0 : low;
+  first = first < 0 ? low : first;
+  high = high < 0 ? count - 1 : high;
+  last = last < 0 ? fmin(high, first + batch - 1) : last;
+  double shared = fmin(last, previous.last) - fmax(first, previous.first) + 1,
+         added = last - first + 1 - fmax(0, shared);
+  while (first > low || last < high) {
+    int full = added >= batch,
+        new_first = first <= previous.first || first > previous.last,
+        new_last = last >= previous.last ||
+                   last<previous.first, up = first> low && (!full || !new_first),
+        down = last < high && (!full || !new_last);
+    if (full && !up && !down) {
+      break;
+    }
+    int skip_up = velocity > 1 && down && new_last,
+        skip_down = velocity < -1 && up && new_first;
+    if (up && !skip_up) {
+      added += new_first;
+      first--;
+    }
+    if (down && !skip_down) {
+      added += new_last;
+      last++;
+    }
+  }
+  return (Cells){first, last};
+}
+
+static Cells current_cells(zx_value state) {
+  return (Cells){u_num(state, "first"), u_num(state, "last")};
+}
+
+static Cells next_cells(zx_value state) {
+  zx_value props = u_get(state, "props");
+  Cells cells = current_cells(state);
+  double visible = u_num(state, "viewport"), size = u_num(state, "size"),
+         count = u_num(state, "count");
+  int turned_off = zxv_truth(u_get(props, "disableVirtualization"));
+  if (visible <= 0 || size <= 0 || (!turned_off && zxv_truth(u_get(state, "moving")))) {
+    return cells.last >= count ? constrained(state, cells) : cells;
+  }
+  if (turned_off) {
+    double threshold = list_option(props, "onEndReachedThreshold", 2) * visible,
+           left = size - visible - u_num(state, "offset"),
+           more = left < threshold ? list_option(props, "maxToRenderPerBatch", 10) : 0;
+    return (Cells){0, fmin(cells.last + more, count - 1)};
+  }
+  return window_cells(state, cells);
+}
+
+/* Blank space is in sight, or will be soon: build now instead of with the batch. */
+static int is_urgent(zx_value state) {
+  zx_value props = u_get(state, "props");
+  Cells cells = current_cells(state);
+  double offset = u_num(state, "offset"), visible = u_num(state, "viewport"),
+         velocity = u_num(state, "velocity"), count = u_num(state, "count");
+  if (!zxv_truth(u_get(state, "layout")) && average_length(state) <= 0) {
+    return 0;
+  }
+  if (cells.first > 0) {
+    double above = offset - cell_guess(state, cells.first).offset;
+    if (above < 0 ||
+        (velocity < -2 &&
+         above < list_option(props, "onStartReachedThreshold", 2) * visible / 2)) {
+      return 1;
+    }
+  }
+  if (cells.last >= 0 && cells.last < count - 1) {
+    double below = cell_guess(state, cells.last).offset - (offset + visible);
+    return below < 0 ||
+           (velocity > 2 &&
+            below < list_option(props, "onEndReachedThreshold", 2) * visible / 2);
+  }
+  return 0;
+}
+
+#include "native_viewability.h"
+
+/* Returns whether the list will be drawn with other rows. */
+static int update_cells(zx_value state) {
+  update_viewable(state);
+  Cells before = current_cells(state), after = next_cells(state);
+  if (after.first == before.first && after.last == before.last) {
+    return 0;
+  }
+  u_number(state, "first", after.first);
+  u_number(state, "last", after.last);
+  double tick = u_num(state, "tick") + 1;
+  u_number(state, "tick", tick);
+  zxv_call1(u_get(state, "dispatch"), zxv_number(tick));
+  return 1;
+}
+
+static zx_value cells_due(zx_value timer, zx_value args) {
+  (void)args;
+  zx_value state = u_get(timer, "state");
+  if (zxv_equal(u_get(state, "timer"), timer)) {
+    u_set(state, "timer", zxv_undefined());
+    if (!zxv_truth(u_get(state, "gone"))) {
+      update_cells(state);
+    }
+  }
+  return zxv_undefined();
+}
+
+static int schedule_cells(zx_value state) {
+  if (!zxv_truth(u_get(state, "urgent")) && is_urgent(state)) {
+    u_set(state, "urgent", zxv_boolean(1));
+    u_set(state, "timer", zxv_undefined());
+    int drawn = update_cells(state);
+    u_set(state, "urgent", zxv_boolean(drawn));
+    return drawn;
+  }
+  Cells now = current_cells(state), next = next_cells(state);
+  if (u_is_undefined(u_get(state, "timer")) &&
+      (now.first != next.first || now.last != next.last)) {
+    zx_value timer = zxv_record("state", state);
+    u_set(state, "timer", timer);
+    after_delay(list_option(u_get(state, "props"), "updateCellsBatchingPeriod", 50),
+                cells_due, timer);
+  }
+  return 0;
+}
+
+static void edge_reached(zx_value state) {
+  zx_value props = u_get(state, "props"), start = u_get(props, "onStartReached"),
+           end = u_get(props, "onEndReached");
+  double visible = u_num(state, "viewport"), size = u_num(state, "size"),
+         above = u_num(state, "offset"), below = size - visible - above;
+  if (visible <= 0 || size <= 0 || zxv_truth(u_get(state, "moving"))) {
+    return;
+  }
+  above = above < 0.001 ? 0 : above;
+  below = below < 0.001 ? 0 : below;
+  zx_value near_start = u_read(props, "onStartReachedThreshold"),
+           near_end = u_read(props, "onEndReachedThreshold");
+  int at_start =
+          above <= (is_nothing(near_start) ? 2 : u_value_number(near_start) * visible),
+      at_end = below <= (is_nothing(near_end) ? 2 : u_value_number(near_end) * visible);
+  Cells cells = current_cells(state);
+  if (u_is_function(end) && at_end && cells.last == u_num(state, "count") - 1 &&
+      size != u_num(state, "endSent")) {
+    u_number(state, "endSent", size);
+    zxv_call1(end, zxv_record("distanceFromEnd", zxv_number(below)));
+  }
+  if (u_is_function(start) && at_start && cells.first == 0 &&
+      size != u_num(state, "startSent")) {
+    u_number(state, "startSent", size);
+    zxv_call1(start, zxv_record("distanceFromStart", zxv_number(above)));
+  }
+  if (!at_start) {
+    u_number(state, "startSent", 0);
+  }
+  if (!at_end) {
+    u_number(state, "endSent", 0);
+  }
+}
+
+/* The host names the place of a row after every layout. */
+static zx_value cell_placed(zx_value props, zx_value args) {
+  zx_value state = u_get(props, "list"), place = u_at(args, 0),
+           cells = u_get(state, "cells"), key = u_get(props, "cellKey"),
+           cell = zxv_get(cells, key);
+  int across = zxv_truth(u_get(state, "horizontal"));
+  double offset = u_num(place, across ? "x" : "y"),
+         length = u_num(place, across ? "width" : "height"),
+         index = u_num(props, "index");
+  if (u_is_object(cell) && u_num(cell, "offset") == offset &&
+      u_num(cell, "length") == length && u_num(cell, "index") == index) {
+    return zxv_boolean(0);
+  }
+  double before = u_is_object(cell) ? u_num(cell, "length") : 0;
+  if (!u_is_object(cell)) {
+    u_number(state, "measured", u_num(state, "measured") + 1);
+  }
+  u_number(state, "total", u_num(state, "total") + length - before);
+  zxv_set(cells, key,
+          zxv_record("index", zxv_number(index), "offset", zxv_number(offset), "length",
+                     zxv_number(length)));
+  u_number(state, "highest", fmax(u_num(state, "highest"), index));
+  return zxv_boolean(schedule_cells(state));
+}

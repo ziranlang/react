@@ -19,6 +19,7 @@ function Screen() {
 }
 function text(node: any): string {
   if (Array.isArray(node)) return node.map(text).join(" ");
+  if (typeof node === "function") return text(node());
   if (node && typeof node === "object") return text(node.children);
   return typeof node === "string" ? node : "";
 }

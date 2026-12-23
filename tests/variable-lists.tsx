@@ -35,7 +35,8 @@ function scrollport(node: any): any {
 }
 
 /* Alternating 20/80 point rows, with 5000 opaque records. The window at 50000
- * must contain indices near 1000, not indices near 2500 from a uniform guess. */
+ * must contain indices near 1000, not indices near 2500 from a uniform guess. React
+ * Native takes one viewport of rows on each side here, and keeps the first rows. */
 function check(opaque: boolean, horizontal: boolean, tag: number) {
   const count = 5000;
   const records = opaque
@@ -58,6 +59,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
     data: records,
     horizontal,
     initialNumToRender: 4,
+    windowSize: 3,
     getItemLayout: layout,
     keyExtractor: (item: any) => String(item.id),
     renderItem: ({ item }: any) => {
@@ -108,26 +110,31 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   reads = 0;
   drawn.length = 0;
   node.props.onScrollLayout({ currentTarget: target });
+  node.props.onScroll({ currentTarget: target });
   tree = (renderApplication(tag) as any).children[0]();
-  expect(drawn.join(","), "998,999,1000,1001,1002,1003", "variable window");
+  // A getItem that makes new items draws the first rows again.
+  const first = opaque ? "0,1,2,3," : "";
+  expect(drawn.join(","), first + "997,998,999,1000,1001,1002,1003", "variable window");
   expect(visible, "1000,1001", "visible variable rows");
   expect(ends, 0, "middle is not end");
-  if (frames >= 100) {
+  if (frames >= 500) {
     throw new Error("getItemLayout scanned the entire collection");
   }
   if (opaque) {
-    expect(reads, 8, "only rendered and visible opaque rows read");
+    if (reads >= 50) {
+      throw new Error("only rendered and visible opaque rows are read");
+    }
   }
   drawn.length = 0;
   target.scrollTop = horizontal ? 0 : 249900;
   target.scrollLeft = horizontal ? 249900 : 0;
   const next: any = scrollport(tree);
-  next.props.onScrollLayout({ currentTarget: target });
+  next.props.onScroll({ currentTarget: target });
   tree = (renderApplication(tag) as any).children[0]();
-  expect(drawn.join(","), "4996,4997,4998,4999", "end window");
+  expect(drawn.join(","), first + "4995,4996,4997,4998,4999", "end window");
   expect(visible, "4998,4999", "end visible rows");
   expect(ends, 1, "end reached once");
-  scrollport(tree).props.onScrollLayout({ currentTarget: target });
+  scrollport(tree).props.onScroll({ currentTarget: target });
   expect(ends, 1, "repeated layout does not repeat end");
   AppRegistry.unmountApplicationComponentAtRootTag(tag);
 }

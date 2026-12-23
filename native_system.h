@@ -1,6 +1,6 @@
 /* Keep callbacks, promises and subscription lifetimes inside the C99 module.
  * Providers receive only the serializable arguments of the requested operation. */
-static zx_value system_effect, layout_api;
+static zx_value layout_api;
 
 /* The device emitter carries what the platform reports, under React Native's names. */
 static zx_value system_events;

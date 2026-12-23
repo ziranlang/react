@@ -1,18 +1,6 @@
 /* FlatList by React Native's FlatList.js: with several columns the list below it
  * sees rows, each an array of up to numColumns items. */
 
-static void require(int holds, const char *message) {
-  if (!holds) {
-    zx_value error = zxv_error(zxv_string(message));
-    u_set(error, "name", zxv_string("Invariant Violation"));
-    zxv_throw(error);
-  }
-}
-
-static int is_nothing(zx_value value) {
-  return u_is_undefined(value) || u_is_null(value);
-}
-
 static double column_count(zx_value props) {
   zx_value columns = u_read(props, "numColumns");
   return is_nothing(columns) ? 1 : u_value_number(columns);
@@ -33,18 +21,6 @@ static void check_flat_list(zx_value props, double columns) {
             zxv_truth(u_get(props, "viewabilityConfigCallbackPairs"))),
           "FlatList does not support setting both onViewableItemsChanged and "
           "viewabilityConfigCallbackPairs.");
-}
-
-static zx_value item_id(zx_value props, zx_value item, double index) {
-  zx_value extract = u_get(props, "keyExtractor");
-  if (u_is_function(extract)) {
-    return zxv_call2(extract, item, zxv_number(index));
-  }
-  zx_value key = u_is_object(item) ? u_get(item, "key") : zxv_undefined();
-  if (is_nothing(key) && u_is_object(item)) {
-    key = u_get(item, "id");
-  }
-  return is_nothing(key) ? zxv_to_string(zxv_number(index)) : key;
 }
 
 static zx_value column_row(zx_value props, zx_value args) {
@@ -121,7 +97,8 @@ static zx_value columns_visible(zx_value props, zx_value args) {
   return zxv_call1(u_get(props, "onViewableItemsChanged"),
                    zxv_record("viewableItems",
                               column_tokens(props, u_get(info, "viewableItems")),
-                              "changed", column_tokens(props, u_get(info, "changed"))));
+                              "changed", column_tokens(props, u_get(info, "changed")),
+                              "viewabilityConfig", u_get(info, "viewabilityConfig")));
 }
 
 static zx_value flat_list(zx_value props) {
@@ -141,7 +118,11 @@ static zx_value flat_list(zx_value props) {
   if (columns <= 1) {
     return render_list(props, items, zxv_undefined(), count);
   }
-  zx_value list = zxv_object();
+  if (zxv_equal(previous, props)) {
+    zx_value list = u_get(before, "list");
+    return render_list(list, items, u_get(before, "getter"), ceil(count / columns));
+  }
+  zx_value list = zxv_object(), getter = zxv_bind(column_row, props);
   merge(list, props);
   zxv_delete_property(list, zxv_string("ListItemComponent"));
   u_set(list, "renderItem", zxv_bind(column_render, props));
@@ -149,5 +130,22 @@ static zx_value flat_list(zx_value props) {
   if (u_is_function(u_get(props, "onViewableItemsChanged"))) {
     u_set(list, "onViewableItemsChanged", zxv_bind(columns_visible, props));
   }
-  return render_list(list, items, zxv_bind(column_row, props), ceil(count / columns));
+  zx_value pairs = u_get(props, "viewabilityConfigCallbackPairs");
+  if (zxv_is_array(pairs)) {
+    zx_value rows = zxv_array();
+    for (size_t i = 0; i < u_length(pairs); i++) {
+      zx_value pair = u_at(pairs, i),
+               target = zxv_record("onViewableItemsChanged",
+                                   u_get(pair, "onViewableItemsChanged"), "numColumns",
+                                   zxv_number(columns), "keyExtractor",
+                                   u_get(props, "keyExtractor"));
+      u_push(rows,
+             zxv_record("viewabilityConfig", u_get(pair, "viewabilityConfig"),
+                        "onViewableItemsChanged", zxv_bind(columns_visible, target)));
+    }
+    u_set(list, "viewabilityConfigCallbackPairs", rows);
+  }
+  u_set(before, "list", list);
+  u_set(before, "getter", getter);
+  return render_list(list, items, getter, ceil(count / columns));
 }
