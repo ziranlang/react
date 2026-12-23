@@ -499,24 +499,9 @@ static void define_getter(zx_value prototype, zx_value key, zx_value get) {
   define_getter(                                                                       \
       (prototype), zxv_string(name),                                                   \
       zxv_bind_receiver(fn, zxv_string(name), zxv_string(name), zxv_number(0)))
-/* A typed call through an interface has no `this`, so reading a method ties it to
- * its element. */
 #define element_method(prototype, name, fn)                                            \
-  define_getter((prototype), zxv_string(name),                                         \
-                zxv_bind_receiver(element_bound, zxv_bind(fn, zxv_undefined()),        \
-                                  zxv_string(name), zxv_number(0)))
-
-static zx_value call_element(zx_value binding, zx_value args) {
-  zx_value list = zxv_list(u_get(binding, "element"));
-  for (size_t i = 0; i < u_length(args); i++) {
-    u_push(list, u_at(args, i));
-  }
-  return zxv_call(u_get(binding, "method"), list);
-}
-
-static zx_value element_bound(zx_value method, zx_value args) {
-  return zxv_bind(call_element, zxv_record("method", method, "element", u_at(args, 0)));
-}
+  u_set((prototype), name,                                                             \
+        zxv_bind_receiver(fn, zxv_undefined(), zxv_string(name), zxv_number(0)))
 
 static void install_elements(void) {
   static const char *const relations[] = {"parentNode",
