@@ -5,6 +5,10 @@
     "sources": ["platform.c"],
     "packages": ["gtk+-3.0"]
   },
+  "windows": {
+    "sources": ["platform.c"],
+    "libraries": ["iphlpapi", "advapi32"]
+  },
   "android": {
     "sources": ["platform.c"],
     "java": ["ReactPlatform.java", "ReactImages.java", "ReactNetworking.java"]

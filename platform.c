@@ -107,10 +107,11 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
                       zx_java_dispose);
 }
 #else
-#include "platform/posix/network.h"
-#include <locale.h>
-#include <sys/utsname.h>
-#include <gtk/gtk.h>
+#ifdef _WIN32
+#include "platform_windows.h"
+#else
+#include "platform_linux.h"
+#endif
 
 static int matches(ZxValue value, const char *name) {
   if (value.type != ZX_STRING || value.heap->length != strlen(name)) {
@@ -164,41 +165,22 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
     }
     ZxValue op = zx_get(r, body, zx_utf8(r, "op"));
     if (matches(op, "getColorScheme")) {
-      /* GTK reads the desktop's XSettings/theme preference. A headless host
-         has no system appearance, matching React Native's nullable result. */
-      if (!gtk_init_check(NULL, NULL)) {
-        return zx_utf8(r, "{\"value\":null}");
-      }
-      g_main_context_iteration(NULL, FALSE);
-      GtkSettings *settings = gtk_settings_get_default();
-      if (!settings) {
-        return zx_utf8(r, "{\"value\":null}");
-      }
-      gboolean prefer_dark = FALSE;
-      gchar *theme = NULL;
-      g_object_get(settings, "gtk-application-prefer-dark-theme", &prefer_dark,
-                   "gtk-theme-name", &theme, NULL);
-      gchar *lower = theme ? g_ascii_strdown(theme, -1) : NULL;
-      int dark = prefer_dark || (lower && strstr(lower, "-dark"));
-      g_free(lower);
-      g_free(theme);
-      return zx_utf8(r, dark ? "{\"value\":\"dark\"}" : "{\"value\":\"light\"}");
+      int dark = system_dark();
+      return zx_utf8(r, dark < 0 ? "{\"value\":null}"
+                        : dark   ? "{\"value\":\"dark\"}"
+                                 : "{\"value\":\"light\"}");
     }
     if (matches(op, "isRTL")) {
-      return zx_utf8(r, gtk_get_locale_direction() == GTK_TEXT_DIR_RTL
-                            ? "{\"value\":true}"
-                            : "{\"value\":false}");
+      return zx_utf8(r,
+                     system_right_to_left() ? "{\"value\":true}" : "{\"value\":false}");
     }
     if (matches(op, "doLeftAndRightSwapInRTL")) {
       return zx_utf8(r, "{\"value\":true}");
     }
     if (matches(op, "localeIdentifier")) {
-      /* POSIX adds an encoding and a variant: de_CH.UTF-8@euro. */
-      const char *locale = setlocale(LC_MESSAGES, NULL);
       char name[24], data[48];
-      snprintf(name, sizeof name, "%.*s", (int)strcspn(locale, ".@"), locale);
-      int plain = !strcmp(name, "C") || !strcmp(name, "POSIX") || strchr(name, '/');
-      snprintf(data, sizeof data, "{\"value\":\"%s\"}", plain ? "en_US" : name);
+      system_language(name, sizeof name);
+      snprintf(data, sizeof data, "{\"value\":\"%s\"}", name);
       return zx_utf8(r, data);
     }
     if (matches(op, "safeArea")) {
@@ -221,8 +203,8 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
     }
     return zx_void();
   }
-  struct utsname os;
-  if (uname(&os)) {
+  char system[96];
+  if (!system_version(system, sizeof system)) {
     return zx_void();
   }
   double width = 0, height = 0, scale = 1;
@@ -237,9 +219,9 @@ static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   }
   char data[256];
   ascii_snprintf(data, sizeof data,
-                 "{\"os\":\"linux\",\"version\":\"%.64s\",\"scale\":%.17g,"
+                 "{%s,\"scale\":%.17g,"
                  "\"fontScale\":1,\"width\":%.0f,\"height\":%.0f}",
-                 os.release, scale, width, height);
+                 system, scale, width, height);
   return zx_utf8(r, data);
 }
 

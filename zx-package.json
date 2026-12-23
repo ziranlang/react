@@ -101,6 +101,8 @@
     "service": "service.json",
     "include": [
       "platform.c",
+      "platform_linux.h",
+      "platform_windows.h",
       "ReactPlatform.java",
       "ReactImages.java",
       "ReactNetworking.java",
