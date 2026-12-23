@@ -1758,6 +1758,7 @@ static void zx_module_init(void) {
   zxv_export("RefreshControl", zxv_callback(refresh_control));
   zxv_export("TouchableNativeFeedback", touch_native());
   scroll_place = zxv_import("ziran/scroll", "scrollTo");
+  scroll_glide = zxv_import("ziran/scroll", "glideTo");
   list_imperative = zxv_import("./react.c", "react_imperative");
   list_cell = pure_component(zxv_callback(render_cell));
   outer_list = zxv_import("./react.c", "react_read_context");

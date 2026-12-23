@@ -1,7 +1,7 @@
 /* A list draws the rows of its window as components of their own. When the window
  * moves, the rows that stay are not built again. */
 static zx_value list_ref_hook, list_imperative, scroll_place, list_cell, system_effect,
-    outer_list, list_context, react_updates;
+    outer_list, list_context, react_updates, scroll_glide;
 static unsigned list_id;
 
 static zx_value provided(zx_value context, zx_value value, zx_value children);
@@ -15,14 +15,20 @@ static zx_value chrome(zx_value component, zx_value props) {
   return element ? component : u_element(component, props, zxv_array());
 }
 
+/* Commands move in a visible motion unless their options say otherwise. */
+static int animated_command(zx_value options) {
+  return !u_is_object(options) ||
+         !zxv_equal(u_get(options, "animated"), zxv_boolean(0));
+}
+
 /* Moves the contents of the scroll view ID along one axis. */
-static void scroll_view_to(zx_value id, int sideways, double offset) {
+static void scroll_view_to(zx_value id, int sideways, double offset, int animated) {
   zx_value place = zxv_number(round(fmin(fmax(offset, 0), 2147483647)));
-  zxv_call3(scroll_place, id, sideways ? place : zxv_null(),
+  zxv_call3(animated ? scroll_glide : scroll_place, id, sideways ? place : zxv_null(),
             sideways ? zxv_null() : place);
 }
 
-static void list_scroll(zx_value state, double offset) {
+static void list_scroll(zx_value state, double offset, zx_value options) {
   if (u_is_object(u_get(state, "outer"))) {
     zxv_print(zxv_string(
         "No scrollTo method provided. This may be because you have two nested "
@@ -30,11 +36,12 @@ static void list_scroll(zx_value state, double offset) {
         "custom component that does not implement scrollTo."));
     return;
   }
-  scroll_view_to(u_get(state, "id"), zxv_truth(u_get(state, "horizontal")), offset);
+  scroll_view_to(u_get(state, "id"), zxv_truth(u_get(state, "horizontal")), offset,
+                 animated_command(options));
 }
 
 static zx_value list_to_offset(zx_value state, zx_value args) {
-  list_scroll(state, u_num(u_at(args, 0), "offset"));
+  list_scroll(state, u_num(u_at(args, 0), "offset"), u_at(args, 0));
   return zxv_undefined();
 }
 
@@ -60,17 +67,18 @@ static zx_value list_to_index(zx_value state, zx_value args) {
   double offset = frame.offset + (index - row) * frame.length -
                   list_option(options, "viewPosition", 0) *
                       (u_num(state, "viewport") - frame.length);
-  list_scroll(state, fmax(0, offset) - list_option(options, "viewOffset", 0));
+  list_scroll(state, fmax(0, offset) - list_option(options, "viewOffset", 0), options);
   return zxv_undefined();
 }
 
 static zx_value list_to_end(zx_value state, zx_value args) {
-  (void)args;
   double last = u_num(state, "count") - 1;
   if (last >= 0) {
     Frame frame = cell_guess(state, last);
-    list_scroll(state, fmax(0, frame.offset + frame.length + u_num(state, "footer") -
-                                   u_num(state, "viewport")));
+    list_scroll(state,
+                fmax(0, frame.offset + frame.length + u_num(state, "footer") -
+                            u_num(state, "viewport")),
+                u_at(args, 0));
   }
   return zxv_undefined();
 }
@@ -128,9 +136,10 @@ static void first_scroll(zx_value state) {
       u_num(state, "viewport") > 0) {
     u_set(state, "placed", zxv_boolean(1));
     if (index < u_num(state, "count")) {
-      list_to_index(state, zxv_list(zxv_record("index", zxv_number(index))));
+      list_to_index(state, zxv_list(zxv_record("index", zxv_number(index), "animated",
+                                               zxv_boolean(0))));
     } else {
-      list_to_end(state, zxv_undefined());
+      list_to_end(state, zxv_list(zxv_record("animated", zxv_boolean(0))));
     }
   }
 }

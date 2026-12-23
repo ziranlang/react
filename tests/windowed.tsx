@@ -83,12 +83,12 @@ AppRegistry.runApplication("windowed", { rootTag: 1 });
 
 const steps: [string, () => void][] = [
   ["start", () => {}],
-  ["beyond", () => list.scrollToIndex({ index: 40 })],
-  ["down", () => list.scrollToOffset({ offset: 600 })],
-  ["further", () => list.scrollToOffset({ offset: 1200 })],
-  ["near the end", () => list.scrollToOffset({ offset: 1600 })],
-  ["index", () => list.scrollToIndex({ index: 45, viewPosition: 1 })],
-  ["back", () => list.scrollToOffset({ offset: 0 })],
+  ["beyond", () => list.scrollToIndex({ index: 40, animated: false })],
+  ["down", () => list.scrollToOffset({ offset: 600, animated: false })],
+  ["further", () => list.scrollToOffset({ offset: 1200, animated: false })],
+  ["near the end", () => list.scrollToOffset({ offset: 1600, animated: false })],
+  ["index", () => list.scrollToIndex({ index: 45, viewPosition: 1, animated: false })],
+  ["back", () => list.scrollToOffset({ offset: 0, animated: false })],
   ["separators", () => separators.highlight()]
 ];
 

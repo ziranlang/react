@@ -10,6 +10,10 @@ import {
 } from "../native.c";
 
 const rows = Array.from({ length: 50 }, (_, index) => ({ id: String(index) }));
+// What the tall view told since the last step.
+let told: string[] = [];
+let heard = 0;
+let listed = 0;
 const place = (view: ScrollViewInstance | null) =>
   view ? `${view.scrollLeft} ${view.scrollTop}` : "gone";
 
@@ -30,6 +34,14 @@ function Screen() {
       ["to", () => tall.current!.scrollTo({ y: 130, animated: false })],
       ["twice", () => (tall.current!.scrollTo({ y: 40 }), tall.current!.scrollTo(90))],
       ["end", () => tall.current!.scrollToEnd()],
+      [
+        "turned",
+        () => {
+          tall.current!.scrollTo({ y: 0 });
+          setTimeout(() => tall.current!.scrollTo({ y: 180 }), 120);
+        }
+      ],
+      ["same place", () => tall.current!.scrollTo({ y: 180 })],
       ["past", () => tall.current!.scrollTo({ y: 99999 })],
       ["top", () => tall.current!.scrollTo({ x: 0, y: -5 })],
       ["grown", () => setMessages(21)],
@@ -46,9 +58,18 @@ function Screen() {
       steps[index][1]();
       setTimeout(() => {
         const name = steps[index][0];
-        console.log(`${name}: ${place(tall.current)} | ${place(wide.current)}`);
+        const way = heard > 3 ? "gradual" : heard ? "at once" : "still";
+        console.log(
+          [
+            `${name}: ${place(tall.current)} | ${place(wide.current)} | ${listed}`,
+            way,
+            ...told
+          ].join(" ")
+        );
+        told = [];
+        heard = 0;
         run(index + 1);
-      }, 150);
+      }, 600);
     };
     setTimeout(() => run(0), 150);
   }, []);
@@ -57,9 +78,11 @@ function Screen() {
       <ScrollView
         ref={tall}
         style={{ height: 100 }}
-        onScroll={(event: any) =>
-          console.log("tall at", event.nativeEvent.contentOffset.y)
-        }
+        onScroll={() => void heard++}
+        onMomentumScrollBegin={(event: any) => {
+          told.push("glide " + event.nativeEvent.velocity.y);
+        }}
+        onMomentumScrollEnd={() => void told.push("rest")}
       >
         {rows.slice(0, messages).map((row) => (
           <Text key={row.id} style={{ height: 24 }}>
@@ -81,9 +104,7 @@ function Screen() {
           offset: 60 * index,
           index
         })}
-        onScroll={(event: any) =>
-          console.log("list at", event.nativeEvent.contentOffset.x)
-        }
+        onScroll={(event: any) => void (listed = event.nativeEvent.contentOffset.x)}
         renderItem={({ item }: any) => <Text style={{ width: 60 }}>{item.id}</Text>}
       />
     </View>

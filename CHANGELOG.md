@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `scrollTo`, `scrollToEnd` and the commands of lists move in a quarter of a second unless `animated` is false, and tell of it with `onMomentumScrollBegin` and `onMomentumScrollEnd`.
 - Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled`, `overScrollMode`, `keyboardDismissMode` and `keyboardShouldPersistTaps`, and tell of a drag and a glide in Android's order.
 - A tap outside a scroll view leaves the keyboard open; in one it only closes the keyboard, as in React Native.
 - A list takes the finger from a responder unless its `onResponderGrant` returns true.

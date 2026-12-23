@@ -127,15 +127,16 @@ static zx_value ref_native_props(zx_value unused, zx_value args) {
   return zxv_call1(apply, next);
 }
 
-/* The platform moves at once: `animated` changes when, not where. */
 static zx_value scroll_ref_to(zx_value unused, zx_value args) {
   (void)unused;
   zx_value id = u_get(u_at(args, 0), "_id"), place = u_at(args, 1);
   int options = u_is_object(place);
   double x = options ? u_num(place, "x") : u_at_number(args, 2),
          y = options ? u_num(place, "y") : u_at_number(args, 1);
-  scroll_view_to(id, 1, x);
-  scroll_view_to(id, 0, y);
+  int animated =
+      options ? animated_command(place) : !zxv_equal(u_at(args, 3), zxv_boolean(0));
+  scroll_view_to(id, 1, x, animated);
+  scroll_view_to(id, 0, y, animated);
   return zxv_undefined();
 }
 
@@ -143,7 +144,7 @@ static zx_value scroll_ref_end(zx_value unused, zx_value args) {
   (void)unused;
   zx_value handle = u_at(args, 0);
   scroll_view_to(u_get(handle, "_id"), zxv_truth(u_get(handle, "_horizontal")),
-                 2147483647);
+                 2147483647, animated_command(u_at(args, 1)));
   return zxv_undefined();
 }
 
