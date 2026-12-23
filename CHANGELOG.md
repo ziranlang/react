@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled` and `keyboardDismissMode`, and tell of a drag and a glide in Android's order.
+- A list takes the finger from a responder unless its `onResponderGrant` returns true.
+- A scroll view that is mounted anew starts at the top.
 - `PixelRatio`, `Dimensions` and `StyleSheet.hairlineWidth` know the display's scale on Linux, also before the first view.
 - A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
 - `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.

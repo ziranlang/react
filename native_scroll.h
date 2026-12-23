@@ -1,0 +1,92 @@
+/* How a scroll view moves and what it tells about it, by React Native's rules for
+ * Android. The host does the motion. */
+
+static zx_value scroll_event(zx_value node) {
+  zx_value x = u_get(node, "scrollLeft"), y = u_get(node, "scrollTop"),
+           width = u_get(node, "scrollWidth"), height = u_get(node, "scrollHeight"),
+           across = u_get(node, "clientWidth"), down = u_get(node, "clientHeight");
+  return zxv_record("contentOffset", zxv_record("x", x, "y", y), "contentSize",
+                    zxv_record("width", width, "height", height), "layoutMeasurement",
+                    zxv_record("width", across, "height", down));
+}
+
+/* The velocity at the end of a drag is the finger's, against the offset's. */
+static zx_value scroll_phase(zx_value props, zx_value args) {
+  zx_value event = u_at(args, 0), phase = u_get(event, "phase"),
+           report = scroll_event(u_get(event, "currentTarget"));
+  int released = u_is(phase, "release");
+  const char *name = u_is(phase, "drag")    ? "onScrollBeginDrag"
+                     : released             ? "onScrollEndDrag"
+                     : u_is(phase, "glide") ? "onMomentumScrollBegin"
+                                            : "onMomentumScrollEnd";
+  int dismissed =
+      u_is(phase, "drag") && u_is(u_read(props, "keyboardDismissMode"), "on-drag");
+  if (dismissed) {
+    zxv_focus(zxv_string(""));
+  }
+  zx_value handler = u_get(props, name);
+  if (!u_is_function(handler)) {
+    return zxv_boolean(dismissed);
+  }
+  double x = u_num(event, "velocityX"), y = u_num(event, "velocityY");
+  u_set(report, "velocity",
+        zxv_record("x", zxv_number(released ? -x : x), "y",
+                   zxv_number(released ? -y : y)));
+  zxv_call1(handler, zxv_record("nativeEvent", report));
+  return zxv_boolean(1);
+}
+
+static void scroll_motion(zx_value out, zx_value props) {
+  const char *const phases[] = {"onScrollBeginDrag", "onScrollEndDrag",
+                                "onMomentumScrollBegin", "onMomentumScrollEnd"};
+  zx_value rate = u_read(props, "decelerationRate"),
+           interval = u_read(props, "snapToInterval"),
+           offsets = u_read(props, "snapToOffsets"),
+           align = u_read(props, "snapToAlignment");
+  int told = u_is(u_read(props, "keyboardDismissMode"), "on-drag");
+  for (size_t i = 0; i < u_count(phases); i++) {
+    told |= u_is_function(u_get(props, phases[i]));
+  }
+  if (told) {
+    u_set(out, "onScrollPhase", zxv_bind(scroll_phase, props));
+  }
+  zx_value rules = zxv_object();
+  if (u_is(rate, "fast")) {
+    rate = zxv_number(0.9);
+  }
+  if (zxv_is_number(rate)) {
+    u_number(rules, "glideFriction", 1 - u_value_number(rate));
+  }
+  /* Snapping is a kind of paging on Android. */
+  if (zxv_truth(u_read(props, "pagingEnabled")) || zxv_is_number(interval) ||
+      zxv_is_array(offsets)) {
+    u_set(rules, "scrollPaging", zxv_boolean(1));
+  }
+  if (zxv_is_number(interval)) {
+    u_set(rules, "snapInterval", interval);
+  }
+  if (zxv_is_array(offsets)) {
+    u_set(rules, "snapOffsets", offsets);
+  }
+  if (zxv_is_string(align)) {
+    u_set(rules, "snapAlign", align);
+  }
+  if (zxv_equal(u_read(props, "snapToStart"), zxv_boolean(0))) {
+    u_set(rules, "snapStart", zxv_boolean(0));
+  }
+  if (zxv_equal(u_read(props, "snapToEnd"), zxv_boolean(0))) {
+    u_set(rules, "snapEnd", zxv_boolean(0));
+  }
+  if (zxv_truth(u_read(props, "disableIntervalMomentum"))) {
+    u_set(rules, "snapOne", zxv_boolean(1));
+  }
+  if (zxv_equal(u_read(props, "scrollEnabled"), zxv_boolean(0))) {
+    u_set(rules, "scrollLocked", zxv_boolean(1));
+  }
+  /* The outermost of two lists that move the same way gets the finger, unless the inner
+   * one asks for it. */
+  if (!zxv_truth(u_read(props, "nestedScrollEnabled"))) {
+    u_set(rules, "scrollYields", zxv_boolean(1));
+  }
+  u_set(out, "scrollRules", rules);
+}

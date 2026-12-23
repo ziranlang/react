@@ -159,6 +159,29 @@ static zx_value lazy_child(zx_value child) {
   return child;
 }
 
+/* Tells one mounted component from the next in its place. */
+static double serial_of(zx_value frame) {
+  double serial = u_num(frame, "serial");
+  if (!serial) {
+    serial = ++next_serial;
+    u_number(frame, "serial", serial);
+  }
+  return serial;
+}
+
+/* The outer elements of a component carry its number, so the host starts them afresh
+ * when another component takes the place. A component inside has marked its own. */
+static void mark_mounted(zx_value frame, zx_value view) {
+  if (zxv_is_array(view)) {
+    for (size_t i = 0; i < u_length(view); i++) {
+      mark_mounted(frame, u_at(view, i));
+    }
+  } else if (u_is_object(view) && zxv_is_array(u_get(view, "children")) &&
+             u_is_undefined(u_get(view, "mount"))) {
+    u_number(view, "mount", serial_of(frame));
+  }
+}
+
 /* The host keeps the focus, the text and the choice of a control by its name. One
  * without an id is named by its component and its place there. */
 static void name_control(zx_value result, zx_value tag, zx_value props, zx_value key) {
@@ -171,12 +194,7 @@ static void name_control(zx_value result, zx_value tag, zx_value props, zx_value
   if (i == count && no_key(u_get(props, "tabIndex"))) {
     return;
   }
-  double serial = u_num(active, "serial");
-  if (!serial) {
-    serial = ++next_serial;
-    u_number(active, "serial", serial);
-  }
-  zx_value name = u_number_suffix(zxv_string("ziran-react-"), serial, "-");
+  zx_value name = u_number_suffix(zxv_string("ziran-react-"), serial_of(active), "-");
   u_set(result, "place", zxv_concat(name, named_place(key)));
 }
 
@@ -292,6 +310,9 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
     }
   } else if (!u_is_object(view) || !zxv_equal(view, u_get(frame, "memoView"))) {
     view = snapshot_children(view);
+  }
+  if (!root) {
+    mark_mounted(frame, view);
   }
   u_set(frame, "memoView", zxv_undefined());
   active = parent;

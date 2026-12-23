@@ -525,22 +525,10 @@ static zx_value image_background(zx_value props) {
   return u_element(zxv_string("div"), attributes(wrapper, BOX_VIEW), layers);
 }
 
-/* React Native scrolls report the viewport and content sizes inside
- * nativeEvent; the host hands over the raw currentTarget measurements. */
+#include "native_scroll.h"
+
 static zx_value scroll_reported(zx_value handler, zx_value node) {
-  double x = u_value_number(zxv_get(node, zxv_string("scrollLeft")));
-  double y = u_value_number(zxv_get(node, zxv_string("scrollTop")));
-  double width = u_value_number(zxv_get(node, zxv_string("scrollWidth")));
-  double height = u_value_number(zxv_get(node, zxv_string("scrollHeight")));
-  double inner_width = u_value_number(zxv_get(node, zxv_string("clientWidth")));
-  double inner_height = u_value_number(zxv_get(node, zxv_string("clientHeight")));
-  zx_value native = zxv_record(
-      "contentOffset", zxv_record("x", zxv_number(x), "y", zxv_number(y)),
-      "contentSize",
-      zxv_record("width", zxv_number(width), "height", zxv_number(height)),
-      "layoutMeasurement",
-      zxv_record("width", zxv_number(inner_width), "height", zxv_number(inner_height)));
-  return zxv_call1(handler, zxv_record("nativeEvent", native));
+  return zxv_call1(handler, zxv_record("nativeEvent", scroll_event(node)));
 }
 
 static zx_value view_scrolled(zx_value handler, zx_value args) {
@@ -557,6 +545,7 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
                 zxv_boolean(0))) {
     add_style(out, zxv_record("scrollbarWidth", zxv_string("none")));
   }
+  scroll_motion(out, props);
   if (u_is_object(extra)) {
     zx_value names = zxv_keys(extra);
     for (size_t i = 0; i < u_length(names); i++) {

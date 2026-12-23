@@ -4142,8 +4142,6 @@ export type IgnoredView =
 
 export type IgnoredScroll =
   | "StickyHeaderComponent"
-  | "decelerationRate"
-  | "disableIntervalMomentum"
   | "endFillColor"
   | "experimental_endDraggingSensitivityMultiplier"
   | "fadingEdgeLength"
@@ -4152,23 +4150,12 @@ export type IgnoredScroll =
   | "maintainVisibleContentPosition"
   | "onKeyboardDidHide"
   | "onKeyboardDidShow"
-  | "onMomentumScrollBegin"
-  | "onMomentumScrollEnd"
   | "onMouseEnter"
   | "onMouseLeave"
-  | "onScrollBeginDrag"
-  | "onScrollEndDrag"
   | "overScrollMode"
-  | "pagingEnabled"
   | "persistentScrollbar"
-  | "scrollEnabled"
   | "scrollViewRef"
   | "scrollsChildToFocus"
-  | "snapToAlignment"
-  | "snapToEnd"
-  | "snapToInterval"
-  | "snapToOffsets"
-  | "snapToStart"
   | "stickyHeaderHiddenOnScroll";
 
 export type IgnoredTouch =

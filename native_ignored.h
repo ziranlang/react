@@ -17,18 +17,13 @@
   "\"onTouchCancel\" | \"onTouchCancelCapture\" | \"onTouchEnd\" | "                   \
   "\"onTouchEndCapture\" | \"onTouchMove\" | \"onTouchMoveCapture\" | "                \
   "\"onTouchStart\" | \"onTouchStartCapture\" | \"screenReaderFocusable\";\n"          \
-  "type IgnoredScroll = \"StickyHeaderComponent\" | \"decelerationRate\" | "           \
-  "\"disableIntervalMomentum\" | \"endFillColor\" | "                                  \
+  "type IgnoredScroll = \"StickyHeaderComponent\" | \"endFillColor\" | "               \
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
   "\"innerViewRef\" | \"keyboardShouldPersistTaps\" | "                                \
   "\"maintainVisibleContentPosition\" | \"onKeyboardDidHide\" | "                      \
-  "\"onKeyboardDidShow\" | \"onMomentumScrollBegin\" | \"onMomentumScrollEnd\" | "     \
-  "\"onMouseEnter\" | \"onMouseLeave\" | \"onScrollBeginDrag\" | "                     \
-  "\"onScrollEndDrag\" | \"overScrollMode\" | \"pagingEnabled\" | "                    \
-  "\"persistentScrollbar\" | \"scrollEnabled\" | \"scrollViewRef\" | "                 \
-  "\"scrollsChildToFocus\" | \"snapToAlignment\" | \"snapToEnd\" | "                   \
-  "\"snapToInterval\" | \"snapToOffsets\" | \"snapToStart\" | "                        \
-  "\"stickyHeaderHiddenOnScroll\";\n"                                                  \
+  "\"onKeyboardDidShow\" | \"onMouseEnter\" | \"onMouseLeave\" | "                     \
+  "\"overScrollMode\" | \"persistentScrollbar\" | \"scrollViewRef\" | "                \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\";\n"                        \
   "type IgnoredTouch = \"accessibilityActions\" | "                                    \
   "\"hitSlop\" | \"onAccessibilityAction\" | "                                         \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\";\n"                            \

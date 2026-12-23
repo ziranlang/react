@@ -43,6 +43,7 @@ static zx_value gesture_packet(zx_value binding, zx_value args) {
   if (start) {
     u_set(lock, "down", zxv_boolean(1));
     u_set(lock, "granted", zxv_boolean(0));
+    u_set(lock, "blocks", zxv_boolean(0));
   }
   if (!zxv_truth(u_get(lock, "down"))) {
     return zxv_undefined();
@@ -59,7 +60,9 @@ static zx_value gesture_packet(zx_value binding, zx_value args) {
     }
     if (zxv_truth(wants)) {
       u_set(lock, "granted", zxv_boolean(1));
-      call_responder(props, "onResponderGrant", event);
+      u_set(lock, "blocks",
+            zxv_boolean(zxv_equal(call_responder(props, "onResponderGrant", event),
+                                  zxv_boolean(1))));
     }
   }
   if (!start && !move) {
@@ -83,6 +86,13 @@ static zx_value gesture_packet(zx_value binding, zx_value args) {
                         event);
 }
 
+/* A list may take the finger from a responder unless its onResponderGrant returned
+ * true, as PanResponder's does. */
+static zx_value responder_yields(zx_value lock, zx_value args) {
+  (void)args;
+  return zxv_boolean(!zxv_truth(u_get(lock, "blocks")));
+}
+
 static zx_value responder_view(zx_value props) {
   zx_value lock = zxv_call1(gesture_ref, zxv_null()), out = attributes(props, BOX_VIEW);
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
@@ -93,6 +103,7 @@ static zx_value responder_view(zx_value props) {
           zxv_bind(gesture_packet, zxv_record("phase", zxv_string(phases[i]), "lock",
                                               lock, "props", props)));
   }
+  u_set(out, "pointerYields", zxv_bind(responder_yields, lock));
   return u_element(zxv_string("div"), out, content(props));
 }
 
