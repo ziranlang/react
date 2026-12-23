@@ -50,6 +50,13 @@
   box-sizing: border-box;
 }
 
+/* A field has no face of its own; React Native draws only what its style asks for. */
+:where(.rn-field) {
+  appearance: none;
+  background-color: transparent;
+  border: 0 solid #000000;
+}
+
 /* Placeholder color is independent of the text entered in the field. */
 .rn-input::placeholder {
   color: var(--rn-placeholder-color);
