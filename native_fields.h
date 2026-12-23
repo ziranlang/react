@@ -74,8 +74,8 @@ static void field_props(zx_value out, zx_value props) {
   if (!zxv_is_number(lines)) {
     lines = u_read(props, "numberOfLines");
   }
-  if (zxv_is_number(lines) && is_multiline(props)) {
-    u_set(out, "rows", lines);
+  if (is_multiline(props)) {
+    u_set(out, "rows", zxv_is_number(lines) ? lines : zxv_number(1));
   }
   /* The cursor has the color of a selection unless it has its own. */
   zx_value caret = color_css(u_read(props, "cursorColor"));
