@@ -99,6 +99,13 @@ static zx_value resource_size(zx_value resource) {
  * picture's number to the window, which draws it as soon as it is there. Only what must
  * change with the picture, such as a default source, takes a second render. */
 
+/* Whether the window lets a late picture appear by itself. Otherwise CSS does. */
+#ifdef _WIN32
+enum { WINDOW_FADES = 0 };
+#else
+enum { WINDOW_FADES = 1 };
+#endif
+
 static zx_value image_layout, image_ref, image_expected;
 static double image_swept;
 
@@ -198,6 +205,7 @@ static zx_value image_begins(zx_value loader, zx_value ignored) {
     image_ask_for(loader);
     u_set(loader, "shown", zxv_boolean(0));
     news = u_get(loader, "news");
+    u_set(loader, "quick", zxv_boolean(picture_ended(news)));
   } else if (!picture_ended(news)) {
     news = picture_host("pictureNow", zxv_list(u_get(loader, "id")));
   }
@@ -230,9 +238,8 @@ static zx_value loading_image(zx_value props) {
   }
   zxv_call2(image_layout, zxv_bind(image_begins, loader), zxv_list(key));
   if (!own) {
-    zx_value fade = u_read(props, "fadeDuration"), news = u_get(loader, "news");
-    double fades =
-        zxv_is_number(fade) && u_value_number(fade) >= 0 ? u_value_number(fade) : 300;
+    zx_value news = u_get(loader, "news");
+    double fades = image_fade(props, zxv_undefined());
     int told = u_is_object(state) && zxv_equal(u_get(state, "key"), key),
         loaded = told && u_is_undefined(u_get(state, "error"));
     zx_value until =
@@ -245,8 +252,8 @@ static zx_value loading_image(zx_value props) {
       int there = picture_ended(news) && u_is_undefined(u_get(news, "error"));
       u_set(loader, "quick", zxv_boolean(there));
       u_set(loader, "shown",
-            zxv_boolean(there ||
-                        (!picture_ended(news) && !u_is_object(until) && !fades)));
+            zxv_boolean(there || (!picture_ended(news) && !u_is_object(until) &&
+                                  (WINDOW_FADES || !fades))));
     }
     shown = loaded ? zxv_record("__ziranImage", u_get(state, "id"))
             : zxv_truth(u_get(loader, "shown"))

@@ -573,6 +573,18 @@ static zx_value image_resource(zx_value source) {
              : react_resource(u_get(source, "uri"));
 }
 
+/* The milliseconds in which a picture appears that wasn't there with its place. As on
+ * Android, files of the app don't fade by themselves. */
+static double image_fade(zx_value props, zx_value picture) {
+  enum { REMOTE_FADE = 300 };
+
+  zx_value fade = u_read(props, "fadeDuration");
+  return zxv_is_number(fade) && u_value_number(fade) >= 0 ? u_value_number(fade)
+         : u_is_object(picture) && zxv_is_number(u_get(picture, "__ziranResource"))
+             ? 0
+             : REMOTE_FADE;
+}
+
 static int waits_for_image(zx_value props) {
   static const char *const names[] = {"onLoadStart", "onLoad", "onLoadEnd"};
   for (size_t i = 0; i < u_count(names); i++) {
@@ -637,6 +649,9 @@ static zx_value image(zx_value props) {
     return u_element(zxv_string("div"), out, zxv_array());
   }
   u_set(out, "src", picture);
+  if (!zxv_is_number(fades)) {
+    u_number(out, "fadeDuration", image_fade(props, picture));
+  }
   return u_element(zxv_string("img"), out, zxv_array());
 }
 
