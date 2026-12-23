@@ -198,5 +198,5 @@ static zx_value drawer_view(zx_value props) {
     zx_value children = right ? zxv_list(outside, inside) : zxv_list(inside, outside);
     u_push(body, u_element(zxv_string("dialog"), overlay, children));
   }
-  return u_element(zxv_string("div"), attrs, body);
+  return native_box("div", attrs, body);
 }

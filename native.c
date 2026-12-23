@@ -210,8 +210,21 @@ static void add_style(zx_value attrs, zx_value style) {
   u_set(attrs, "style", u_is_undefined(previous) ? text : zxv_concat(previous, text));
 }
 
+/* The box of a view. Its look comes from native.css unless it has a class of its own;
+ * then Yoga's rules for positioned children apply, too, and lists count from their
+ * start. That stands beside the attributes, where neither those nor CSS of an app
+ * reach. */
+static zx_value native_box(const char *tag, zx_value attrs, zx_value children) {
+  zx_value box = u_element(zxv_string(tag), attrs, children);
+  zx_value names = u_get(attrs, "className");
+  if (zxv_is_string(names) && zxv_starts_with(names, zxv_string("rn-view"))) {
+    u_set(box, "yoga", zxv_boolean(1));
+  }
+  return box;
+}
+
 static zx_value view(zx_value props) {
-  return u_element(zxv_string("div"), attributes(props, BOX_VIEW), content(props));
+  return native_box("div", attributes(props, BOX_VIEW), content(props));
 }
 
 static zx_value press(zx_value fn, zx_value args) {
@@ -337,7 +350,7 @@ static zx_value press_surface(zx_value attrs, zx_value props, zx_value children)
     u_number(attrs, "tabIndex", 0);
     u_set(attrs, "onKeyDown", zxv_bind(press_key, attrs));
   }
-  return u_element(zxv_string("div"), attrs, children);
+  return native_box("div", attrs, children);
 }
 
 static zx_value button(zx_value props) {
@@ -676,7 +689,7 @@ static zx_value image_background(zx_value props) {
   zx_value wrapper = zxv_record("style", outer, "key", u_get(props, "key"),
                                 "importantForAccessibility",
                                 u_get(props, "importantForAccessibility"));
-  return u_element(zxv_string("div"), attributes(wrapper, BOX_VIEW), layers);
+  return native_box("div", attributes(wrapper, BOX_VIEW), layers);
 }
 
 #include "native_scroll.h"
@@ -726,7 +739,7 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
     container =
         view(zxv_record("style", inner, "children", children, "placeHandler", placed));
   }
-  return u_element(zxv_string("div"), out, u_children(container));
+  return native_box("div", out, u_children(container));
 }
 
 static zx_value scroll(zx_value props, zx_value children) {

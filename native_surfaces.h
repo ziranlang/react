@@ -86,7 +86,7 @@ static zx_value modal_box(zx_value props) {
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));
   u_set(attrs, "onCancel", u_get(props, "onRequestClose"));
-  return u_element(zxv_string("dialog"), attrs, content(props));
+  return native_box("dialog", attrs, content(props));
 }
 
 static zx_value modal_moved(zx_value state, zx_value args) {
@@ -350,5 +350,5 @@ static zx_value progress_indicator(zx_value props) {
            u_element(zxv_string("svg"), svg,
                      u_children(u_element(zxv_string("path"), ring, zxv_array()))));
   }
-  return u_element(zxv_string("div"), attrs, children);
+  return native_box("div", attrs, children);
 }
