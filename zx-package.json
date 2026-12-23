@@ -89,9 +89,9 @@
     "ziran/audio": "0bbbd60fd7b2e02a2de81fa330f1153f6b9ea998",
     "ziran/json": "2b4991f1739751fbf2d93a4a13b1cd9eb5a3169f",
     "ziran/bytes": "98f46ccbcb1fbd08132949eddcc9a8921ad0d50e",
-    "ziran/websocket": "a848fe6078e47ba651c329381aebac73038a64a3",
-    "ziran/scroll": "d6cb650aa01029a3123683e2a760c1218372bb87",
-    "ziran/ui": "512c155a224f43df981eaf0a682a976c20cb54fb"
+    "ziran/websocket": "58d59358931dec104ccfae9b96d3de4bdc628bb7",
+    "ziran/scroll": "8b49ead2433c117ab8cc8711774067e6e1f75daa",
+    "ziran/ui": "f0f3aed51681f87162c3a028fcff92cfe4e9da28"
   },
   "assets": [
     "LICENSE",
