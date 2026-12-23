@@ -1,6 +1,16 @@
 /* How a scroll view moves and what it tells about it, by React Native's rules for
  * Android. The host does the motion. */
 
+static zx_value react_updates;
+
+/* Returns whether the handler changed a component. Otherwise the page stays, however
+ * often the program hears of a scroll. */
+static zx_value tell_program(zx_value handler, zx_value event) {
+  zx_value updates = zxv_call0(react_updates);
+  zxv_call1(handler, zxv_record("nativeEvent", event));
+  return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
+}
+
 static zx_value scroll_event(zx_value node) {
   zx_value x = u_get(node, "scrollLeft"), y = u_get(node, "scrollTop"),
            width = u_get(node, "scrollWidth"), height = u_get(node, "scrollHeight"),
@@ -32,8 +42,7 @@ static zx_value scroll_phase(zx_value props, zx_value args) {
   u_set(report, "velocity",
         zxv_record("x", zxv_number(released ? -x : x), "y",
                    zxv_number(released ? -y : y)));
-  zxv_call1(handler, zxv_record("nativeEvent", report));
-  return zxv_boolean(1);
+  return zxv_boolean(zxv_truth(tell_program(handler, report)) || dismissed);
 }
 
 static void scroll_motion(zx_value out, zx_value props) {
