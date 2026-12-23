@@ -430,8 +430,12 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
   zx_value state = u_get(binding, "state"), event = u_at(args, 0),
            phase = u_get(binding, "phase"), handlers = u_get(state, "handlers");
   int start = u_is(phase, "down"), move = u_is(phase, "move");
+  zx_value own = u_get(state, "own");
   if (start) {
-    u_set(state, "start", event);
+    zx_value wants = !u_is_object(own) ? own : u_get(own, "onStartShouldSetResponder");
+    int refused =
+        u_is_function(wants) && !zxv_truth(zxv_call1(wants, responder_event(event, 0)));
+    u_set(state, "start", refused ? zxv_undefined() : event);
   }
   zx_value origin = u_get(state, "start");
   if (!u_is_object(origin)) {
@@ -443,20 +447,24 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
   if (cancel || (!start && !move)) {
     u_set(state, "start", zxv_undefined());
   }
-  return call_responder(handlers,
-                        cancel  ? "onResponderTerminate"
-                        : start ? "onResponderGrant"
-                        : move  ? "onResponderMove"
-                                : "onResponderRelease",
-                        responder_event(event, cancel || (!start && !move)));
+  const char *name = cancel  ? "onResponderTerminate"
+                     : start ? "onResponderGrant"
+                     : move  ? "onResponderMove"
+                             : "onResponderRelease";
+  zx_value packet = responder_event(event, cancel || (!start && !move)),
+           answer = call_responder(handlers, name, packet);
+  if (u_is_object(own)) {
+    call_responder(own, name, packet);
+  }
+  return answer;
 }
 
-static void capture_press(zx_value attrs, zx_value config) {
+static zx_value capture_press(zx_value attrs, zx_value config) {
   zx_value state = zxv_call1(gesture_ref, zxv_null());
   int disabled = zxv_truth(u_get(config, "disabled"));
   u_set(state, "handlers", use_pressability(disabled ? zxv_null() : config));
   if (disabled) {
-    return;
+    return state;
   }
   /* A list takes the finger over as soon as it moves far enough. */
   u_set(attrs, "pointerYields",
@@ -469,4 +477,5 @@ static void capture_press(zx_value attrs, zx_value config) {
           zxv_bind(captured_packet,
                    zxv_record("state", state, "phase", zxv_string(phases[i]))));
   }
+  return state;
 }

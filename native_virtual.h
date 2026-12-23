@@ -126,7 +126,7 @@ static zx_value shared_scroll(zx_value props) {
                    zxv_concat(zxv_string("rn-scroll-"), zxv_to_string(last_handle)));
     u_set(slot, "current", scroll);
   }
-  zx_value input = zxv_object(), id = u_read(props, "nativeID");
+  zx_value input = zxv_object(), id = view_id(props);
   merge(input, props);
   if (!zxv_is_string(id)) {
     id = u_read(props, "testID");
@@ -239,7 +239,7 @@ static zx_value render_virtual(zx_value props, zx_value initial) {
   int hidden = !u_is_null(state);
   zx_value style = u_read(props, "style");
   zx_value input = zxv_record(
-      "ref", u_get(entry, "ref"), "nativeID", u_read(props, "nativeID"), "testID",
+      "ref", u_get(entry, "ref"), "nativeID", view_id(props), "testID",
       u_read(props, "testID"), "style", hidden ? compose(style, state) : style,
       "children", hidden ? zxv_array() : content(props));
   return zxv_call1(plain_view, input);

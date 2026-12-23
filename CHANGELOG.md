@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `selectable` texts can be selected on Linux and Android.
+- `Text` follows `onLongPress`, `disabled` and the responder properties, and screen readers call a text with `onPress` a link, as in React Native.
+- Views follow `id`, `tabIndex` and `focusable`, `Image` follows `src`, the picture of an `ImageBackground` gets its properties, and `ActivityIndicator` and `ProgressBarAndroid` take all properties of a view.
 - `scrollTo`, `scrollToEnd` and the commands of lists move in a quarter of a second unless `animated` is false, and tell of it with `onMomentumScrollBegin` and `onMomentumScrollEnd`.
 - Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled`, `overScrollMode`, `keyboardDismissMode` and `keyboardShouldPersistTaps`, and tell of a drag and a glide in Android's order.
 - A tap outside a scroll view leaves the keyboard open; in one it only closes the keyboard, as in React Native.

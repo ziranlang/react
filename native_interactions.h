@@ -65,7 +65,7 @@ static zx_value refresh_view(zx_value props) {
   zx_value config = u_get(u_get(control, "props"), "refreshOptions");
   u_set(state, "config", config);
   u_set(state, "handler", u_get(props, "onScroll"));
-  zx_value id = u_read(props, "nativeID");
+  zx_value id = view_id(props);
   if (!zxv_is_string(id)) {
     id = u_read(props, "testID");
   }

@@ -320,7 +320,7 @@ static zx_value list_mounted(zx_value state, zx_value args) {
 static zx_value list_state(zx_value props, zx_value items, zx_value getter,
                            double count) {
   zx_value ref = zxv_call1(list_ref_hook, zxv_null()), state = u_get(ref, "current"),
-           tick = zxv_call1(state_hook, zxv_number(0)), id = u_read(props, "nativeID");
+           tick = zxv_call1(state_hook, zxv_number(0)), id = view_id(props);
   int fresh = u_is_null(state);
   if (fresh) {
     state = zxv_record(

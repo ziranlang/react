@@ -147,6 +147,17 @@ static zx_value pressable_capture(zx_value props) {
   return node;
 }
 
+/* A text also tells its own responder handlers, after it dealt with the press. */
+static zx_value text_capture(zx_value props) {
+  zx_value node = text_box(props), attrs = u_get(node, "props"),
+           click = u_get(props, "onPress");
+  if (u_is_function(click)) {
+    u_set(attrs, "onClick", zxv_bind(press, click));
+  }
+  u_set(capture_press(attrs, props), "own", props);
+  return node;
+}
+
 static zx_value child_capture(zx_value props) {
   zx_value node = touch_without_feedback(props);
   capture_press(u_get(node, "props"), props);

@@ -3466,7 +3466,6 @@ export interface JSXIgnored {
     | "onTextLayout"
     | "pressRetentionOffset"
     | "screenReaderFocusable"
-    | "selectable"
     | "textBreakStrategy";
   TextInput:
     | IgnoredView

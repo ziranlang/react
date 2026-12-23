@@ -129,12 +129,18 @@ static void touch_through(zx_value out, zx_value style, zx_value events) {
   }
 }
 
+/* The name of a view: `id` counts more than its older spelling. */
+static zx_value view_id(zx_value props) {
+  zx_value id = u_read(props, "id");
+  return u_is_undefined(id) ? u_read(props, "nativeID") : id;
+}
+
 static zx_value attributes(zx_value props, int box) {
   zx_value out = zxv_object();
   if (u_is_function(back_callback)) {
     u_set(out, "onKeyDown", back_callback);
   }
-  zx_value id = u_read(props, "nativeID");
+  zx_value id = view_id(props);
   if (u_is_undefined(id)) {
     id = u_read(props, "testID");
   }
@@ -165,6 +171,12 @@ static zx_value attributes(zx_value props, int box) {
     u_set(out, "className", zxv_string(box_names[box]));
   }
   access_props(out, props);
+  zx_value tab = u_read(props, "tabIndex");
+  if (box == BOX_VIEW &&
+      (zxv_is_number(tab) ? u_value_number(tab) == 0
+                          : zxv_equal(u_read(props, "focusable"), zxv_boolean(1)))) {
+    u_number(out, "tabIndex", 0);
+  }
   zx_value style = zxv_object(), text = zxv_undefined();
   merge(style, u_read(props, "style"));
   touch_through(out, style, u_read(props, "pointerEvents"));
@@ -226,7 +238,24 @@ static void press_handlers(zx_value out, zx_value props) {
   }
 }
 
-static zx_value text(zx_value props) {
+/* A text answers to presses once it has one of these. */
+static int text_presses(zx_value props) {
+  return !zxv_truth(u_read(props, "disabled")) &&
+         (u_is_function(u_get(props, "onPress")) ||
+          u_is_function(u_get(props, "onLongPress")) ||
+          u_is_function(u_get(props, "onStartShouldSetResponder")));
+}
+
+/* Whether a text can be selected: its style decides before the property. */
+static int text_selects(zx_value props) {
+  zx_value style = zxv_object();
+  merge(style, u_read(props, "style"));
+  zx_value chosen = u_get(style, "userSelect");
+  return zxv_is_string(chosen) ? !u_is(chosen, "none")
+                               : zxv_truth(u_read(props, "selectable"));
+}
+
+static zx_value text_box(zx_value props) {
   zx_value out = attributes(props, BOX_TEXT);
   double lines = u_num(props, "numberOfLines");
   if (lines == 1) {
@@ -238,8 +267,35 @@ static zx_value text(zx_value props) {
     add_style(out, zxv_record("overflow", zxv_string("hidden"), "lineClamp",
                               zxv_number(lines)));
   }
-  press_handlers(out, props);
+  if (text_selects(props)) {
+    /* A selection stays in its own text, as in an Android text view. */
+    add_style(out, zxv_record("userSelect", zxv_string("contain")));
+  }
+  if (text_presses(props) && u_is_undefined(u_get(out, "role"))) {
+    u_set(out, "role", zxv_string("link"));
+  }
   return u_element(zxv_string("span"), out, text_content(props));
+}
+
+static zx_value captured_text;
+
+static zx_value text(zx_value props) {
+  const char *more[] = {"onLongPress",        "onPressIn",
+                        "onPressOut",         "onStartShouldSetResponder",
+                        "onResponderGrant",   "onResponderMove",
+                        "onResponderRelease", "onResponderTerminate"};
+  if (text_presses(props)) {
+    for (size_t i = 0; i < u_count(more); i++) {
+      if (u_is_function(u_get(props, more[i]))) {
+        return zxv_call1(captured_text, props);
+      }
+    }
+  }
+  zx_value node = text_box(props);
+  if (text_presses(props) || zxv_truth(u_read(props, "disabled"))) {
+    press_handlers(u_get(node, "props"), props);
+  }
+  return node;
 }
 
 /* Return and Space press the focused view, as they do for a platform button. */
@@ -470,7 +526,10 @@ static zx_value image(zx_value props) {
           : u_is(mode, "stretch") ? zxv_string("fill")
                                   : zxv_string("cover"));
   }
-  zx_value source = numbered_resource(u_read(props, "source"));
+  /* An address in `src` counts more than `source`. */
+  zx_value address = u_read(props, "src"),
+           source = zxv_is_string(address) ? zxv_record("uri", address)
+                                           : numbered_resource(u_read(props, "source"));
   if (zxv_is_number(source)) {
     source = get_asset(source);
     if (!u_is_object(source)) {
@@ -511,17 +570,22 @@ static zx_value image_background(zx_value props) {
                               "left", zxv_number(0), "width", zxv_string("100%"),
                               "height", zxv_string("100%"));
   merge(style, u_read(props, "imageStyle"));
-  zx_value backdrop =
-      image(zxv_record("source", u_get(props, "source"), "style", style));
+  /* The picture gets every property. The box around it only has the style, and
+   * whether the screen reader looks inside. */
+  zx_value picture = zxv_object();
+  merge(picture, props);
+  u_set(picture, "style", style);
+  u_set(picture, "key", zxv_undefined());
+  zx_value backdrop = image(picture);
   zx_value children = content(props), layers = zxv_list(backdrop);
   for (size_t i = 0; i < u_length(children); i++) {
     u_push(layers, u_at(children, i));
   }
   zx_value outer = zxv_record("position", zxv_string("relative"));
   merge(outer, u_read(props, "style"));
-  zx_value wrapper = zxv_object();
-  merge(wrapper, props);
-  u_set(wrapper, "style", outer);
+  zx_value wrapper = zxv_record("style", outer, "key", u_get(props, "key"),
+                                "importantForAccessibility",
+                                u_get(props, "importantForAccessibility"));
   return u_element(zxv_string("div"), attributes(wrapper, BOX_VIEW), layers);
 }
 
@@ -1743,6 +1807,7 @@ static void zx_module_init(void) {
   zxv_export("TouchableHighlight",
              touch_view(zxv_call1(wrap_component, zxv_callback(touch_highlight))));
   captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
+  captured_text = zxv_call1(wrap_component, zxv_callback(text_capture));
   captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
   zxv_export("TouchableWithoutFeedback", with_layout(zxv_callback(touch_child)));
   feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));

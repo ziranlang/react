@@ -269,7 +269,7 @@ static zx_value render_handle(zx_value entry, zx_value args) {
   }
   watch_layout(input, handle);
   u_set(input, "ref", zxv_undefined());
-  zx_value id = u_read(props, "nativeID");
+  zx_value id = view_id(props);
   if (!zxv_is_string(id)) {
     id = u_read(props, "testID");
   }

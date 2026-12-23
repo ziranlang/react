@@ -64,7 +64,7 @@
   "\"android_hyphenationFrequency\" | \"dataDetectorType\" | "                         \
   "\"maxFontSizeMultiplier\" | \"minimumFontScale\" | \"onAccessibilityAction\" | "    \
   "\"onTextLayout\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "         \
-  "\"selectable\" | \"textBreakStrategy\"; TextInput: IgnoredView | "                  \
+  "\"textBreakStrategy\"; TextInput: IgnoredView | "                                   \
   "\"allowFontScaling\" | "                                                            \
   "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
   "\"experimental_acceptDragAndDropTypes\" | \"importantForAutofill\" | "              \

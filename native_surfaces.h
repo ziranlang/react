@@ -303,12 +303,16 @@ static zx_value progress_indicator(zx_value props) {
                               line ? zxv_string("100%") : zxv_number(d), "overflow",
                               zxv_string("hidden"));
   merge(style, u_read(props, "style"));
-  zx_value attrs =
-      attributes(zxv_record("style", style, "testID", u_get(props, "testID"),
-                            "accessibilityLabel", u_get(props, "accessibilityLabel")),
-                 1);
-  u_set(attrs, "role", zxv_string("progressbar"));
-  if (!spinning) {
+  /* Everything else is that of a view. */
+  zx_value own = zxv_object();
+  merge(own, props);
+  u_set(own, "style", style);
+  u_set(own, "color", zxv_undefined());
+  zx_value attrs = attributes(own, BOX_VIEW);
+  if (u_is_undefined(u_get(attrs, "role"))) {
+    u_set(attrs, "role", zxv_string("progressbar"));
+  }
+  if (!spinning && u_is_undefined(u_get(attrs, "aria-valuenow"))) {
     u_number(attrs, "aria-valuenow", value * 100);
     u_number(attrs, "aria-valuemin", 0);
     u_number(attrs, "aria-valuemax", 100);
