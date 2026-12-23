@@ -34,18 +34,24 @@ static void access_props(zx_value out, zx_value props) {
   if (!u_is_undefined(role)) {
     u_set(out, "role", role);
   }
+  access_field(out, props, "aria-description", u_read(props, "accessibilityHint"));
+  if (zxv_truth(u_read(props, "accessible"))) {
+    u_set(out, "accessible", zxv_boolean(1));
+  }
   zx_value state = u_read(props, "accessibilityState"),
            value = u_read(props, "accessibilityValue"),
            live = u_read(props, "accessibilityLiveRegion");
-  const char *states[] = {"disabled", "selected", "checked", "expanded"};
+  const char *states[] = {"disabled", "selected", "checked", "expanded", "busy"};
   const char *state_names[] = {"aria-disabled", "aria-selected", "aria-checked",
-                               "aria-expanded"};
+                               "aria-expanded", "aria-busy"};
   const char *values[] = {"min", "max", "now", "text"};
   const char *value_names[] = {"aria-valuemin", "aria-valuemax", "aria-valuenow",
                                "aria-valuetext"};
-  for (size_t i = 0; i < 4; i++) {
+  for (size_t i = 0; i < u_count(states); i++) {
     access_field(out, props, state_names[i],
                  u_is_object(state) ? u_get(state, states[i]) : zxv_undefined());
+  }
+  for (size_t i = 0; i < u_count(values); i++) {
     access_field(out, props, value_names[i],
                  u_is_object(value) ? u_get(value, values[i]) : zxv_undefined());
   }

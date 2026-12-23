@@ -2,8 +2,8 @@
  * them where a program sets one. Those for iOS alone and hints about speed aren't
  * listed. Take a name out when its property starts to work. */
 #define IGNORED_TYPES                                                                  \
-  "type IgnoredView = \"accessibilityActions\" | \"accessibilityHint\" | "             \
-  "\"accessible\" | \"aria-busy\" | \"hitSlop\" | \"nativeBackgroundAndroid\" | "      \
+  "type IgnoredView = \"accessibilityActions\" | "                                     \
+  "\"hitSlop\" | \"nativeBackgroundAndroid\" | "                                       \
   "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
   "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
   "\"onAccessibilityAction\" | \"onBlurCapture\" | \"onClickCapture\" | "              \
@@ -29,13 +29,13 @@
   "\"scrollsChildToFocus\" | \"snapToAlignment\" | \"snapToEnd\" | "                   \
   "\"snapToInterval\" | \"snapToOffsets\" | \"snapToStart\" | "                        \
   "\"stickyHeaderHiddenOnScroll\";\n"                                                  \
-  "type IgnoredTouch = \"accessibilityActions\" | \"accessibilityHint\" | "            \
-  "\"accessible\" | \"aria-busy\" | \"hitSlop\" | \"onAccessibilityAction\" | "        \
+  "type IgnoredTouch = \"accessibilityActions\" | "                                    \
+  "\"hitSlop\" | \"onAccessibilityAction\" | "                                         \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\";\n"                            \
   "export interface JSXIgnored { ActivityIndicator: IgnoredView | "                    \
   "\"experimental_accessibilityOrder\" | \"hidesWhenStopped\" | \"onMouseEnter\" "     \
-  "| \"onMouseLeave\"; Button: \"accessibilityActions\" | \"accessibilityHint\" | "    \
-  "\"accessible\" | \"aria-busy\" | \"nextFocusDown\" | \"nextFocusForward\" | "       \
+  "| \"onMouseLeave\"; Button: \"accessibilityActions\" | "                            \
+  "\"nextFocusDown\" | \"nextFocusForward\" | "                                        \
   "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
   "\"onAccessibilityAction\"; DrawerLayoutAndroid: IgnoredView | "                     \
   "\"experimental_accessibilityOrder\" | \"onMouseEnter\" | \"onMouseLeave\" | "       \
@@ -64,9 +64,9 @@
   "SectionList: IgnoredView | IgnoredScroll | \"SectionSeparatorComponent\" | "        \
   "\"progressViewOffset\" | \"renderScrollComponent\"; Switch: IgnoredView | "         \
   "\"experimental_accessibilityOrder\" | \"onMouseEnter\" | \"onMouseLeave\"; "        \
-  "Text: \"accessibilityActions\" | \"accessibilityHint\" | \"accessible\" | "         \
+  "Text: \"accessibilityActions\" | "                                                  \
   "\"adjustsFontSizeToFit\" | \"allowFontScaling\" | "                                 \
-  "\"android_hyphenationFrequency\" | \"aria-busy\" | \"dataDetectorType\" | "         \
+  "\"android_hyphenationFrequency\" | \"dataDetectorType\" | "                         \
   "\"maxFontSizeMultiplier\" | \"minimumFontScale\" | \"onAccessibilityAction\" | "    \
   "\"onTextLayout\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "         \
   "\"selectable\" | \"textBreakStrategy\"; TextInput: IgnoredView | "                  \

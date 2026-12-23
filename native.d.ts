@@ -4102,9 +4102,6 @@ export declare const RootTagContext: {
 
 export type IgnoredView =
   | "accessibilityActions"
-  | "accessibilityHint"
-  | "accessible"
-  | "aria-busy"
   | "hitSlop"
   | "nativeBackgroundAndroid"
   | "nativeForegroundAndroid"
@@ -4176,9 +4173,6 @@ export type IgnoredScroll =
 
 export type IgnoredTouch =
   | "accessibilityActions"
-  | "accessibilityHint"
-  | "accessible"
-  | "aria-busy"
   | "hitSlop"
   | "onAccessibilityAction"
   | "pressRetentionOffset"
@@ -4193,9 +4187,6 @@ export interface JSXIgnored {
     | "onMouseLeave";
   Button:
     | "accessibilityActions"
-    | "accessibilityHint"
-    | "accessible"
-    | "aria-busy"
     | "nextFocusDown"
     | "nextFocusForward"
     | "nextFocusLeft"
@@ -4283,12 +4274,9 @@ export interface JSXIgnored {
     IgnoredView | "experimental_accessibilityOrder" | "onMouseEnter" | "onMouseLeave";
   Text:
     | "accessibilityActions"
-    | "accessibilityHint"
-    | "accessible"
     | "adjustsFontSizeToFit"
     | "allowFontScaling"
     | "android_hyphenationFrequency"
-    | "aria-busy"
     | "dataDetectorType"
     | "maxFontSizeMultiplier"
     | "minimumFontScale"
