@@ -105,7 +105,7 @@ static void dispose(zx_value frame) {
 static void finish_children(zx_value frame) {
   zx_value children = u_get(frame, "children"), next = u_get(frame, "next");
   zx_value keys = zxv_keys(children);
-  for (size_t i = 0; i < u_length(keys); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
     zx_value key = u_at(keys, i), child = zxv_get(children, key);
     if (!zxv_equal(child, zxv_get(next, key))) {
       dispose(child);

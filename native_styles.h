@@ -166,7 +166,7 @@ static const struct {
 
 /* The entry for KEY, or -1 for a property that no other one overlaps. */
 static int style_entry(zx_value key) {
-  size_t length = u_length(key);
+  size_t length = (size_t)zxv_length(key);
   unsigned first = length ? (unsigned)zxv_char_code(key, 0) : 0;
   for (size_t i = 0; i < u_count(style_ranks); i++) {
     if (style_ranks[i].length == length &&
@@ -178,9 +178,7 @@ static int style_entry(zx_value key) {
   return -1;
 }
 
-static unsigned style_rank(int entry) {
-  return entry < 0 ? STYLE_PLAIN : style_ranks[entry].rank;
-}
+#define style_rank(entry) ((entry) < 0 ? STYLE_PLAIN : style_ranks[entry].rank)
 
 /* Whether a property of STYLE gives way to a more specific one. */
 static int weak_style(zx_value style) {

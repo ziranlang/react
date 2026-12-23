@@ -130,7 +130,7 @@ static zx_value snapshot_list(zx_value children) {
   zx_value base = place_base;
   int first = place_first;
   place_depth = slot + 1;
-  for (size_t i = 0; i < u_length(children); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(children); i++) {
     place_path[slot] = (int)i;
     list_filled = result;
     list_place = i;
@@ -239,7 +239,7 @@ static zx_value snapshot_children(zx_value child) {
       enter_place(zxv_concat(named_place(own), name));
     }
     zx_value keys = zxv_keys(child);
-    for (size_t i = 0; i < u_length(keys); i++) {
+    for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
       zxv_set(result, key,
               u_is(key, "children") ? snapshot_children(value)

@@ -28,7 +28,7 @@ static void access_field(zx_value out, zx_value props, const char *aria,
  * than asking for each of the thirty. */
 static int access_named(zx_value props) {
   zx_value names = zxv_keys(props);
-  for (size_t i = 0; i < u_length(names); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(names); i++) {
     double first = zxv_char_code(u_at(names, i), 0);
     if (first == 'a' || first == 'r' || first == 'i') {
       return 1;

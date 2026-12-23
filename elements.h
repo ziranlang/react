@@ -3,7 +3,7 @@
 static zx_value copy_props(zx_value props, zx_value source, zx_value key) {
   if (u_is_object(source)) {
     zx_value keys = zxv_keys(source);
-    for (size_t i = 0; i < u_length(keys); i++) {
+    for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
       zx_value name = u_at(keys, i), value = zxv_get(source, name);
       if (u_is(name, "key")) {
         /* A computed key in TSX is a binding, like every other computed property. */

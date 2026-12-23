@@ -77,7 +77,7 @@ static int responder_name(zx_value name, unsigned third) {
 static void listeners(zx_value out, zx_value props, int box) {
   zx_value names = zxv_keys(props);
   int responds = 0;
-  for (size_t i = 0; i < u_length(names); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(names); i++) {
     zx_value name = u_at(names, i);
     size_t length = u_length(name);
     unsigned first = length > 5 ? (unsigned)zxv_char_code(name, 0) : 0,

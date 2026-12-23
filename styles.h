@@ -119,7 +119,7 @@ static zx_value style_part(zx_value key) {
 
 static zx_value style_text(zx_value style) {
   zx_value keys = zxv_keys(style), text = zxv_string("");
-  for (size_t i = 0; i < u_length(keys); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
     zx_value key = u_at(keys, i), value = zxv_get(style, key);
     if (u_is_undefined(value) || u_is_null(value) ||
         u_is(zxv_typeof(value), "boolean")) {

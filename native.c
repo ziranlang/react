@@ -6,12 +6,12 @@
  * device-independent lengths, unlike unitless line heights in DOM styles. */
 static void merge(zx_value target, zx_value style) {
   if (zxv_is_array(style)) {
-    for (size_t i = 0; i < u_length(style); i++) {
+    for (size_t i = 0; i < (size_t)zxv_length(style); i++) {
       merge(target, u_at(style, i));
     }
   } else if (u_is_object(style)) {
     zx_value keys = zxv_keys(style);
-    for (size_t i = 0; i < u_length(keys); i++) {
+    for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
       zx_value key = u_at(keys, i);
       zxv_set(target, key, zxv_get(style, key));
     }
