@@ -4,6 +4,7 @@
 #include "pictures.h"
 #include "../image-folders/photo.h"
 #include "../json/host.h"
+#include "zx/picture_file.h"
 #include "zx/json.h"
 
 #include <ctype.h>
@@ -42,6 +43,10 @@ typedef struct Picture {
   double loaded, total, told_loaded;
   PictureJob job;
   ZxFolderPhoto info;
+  size_t known;        /* bytes after which its start told the size */
+  int whole;           /* its start isn't enough */
+  ZxPictureFile *file; /* where it lies, instead of its bytes */
+  size_t file_size;
   unsigned long used;
   struct Picture *next, *waiting;
 } Picture;
@@ -96,6 +101,56 @@ int picture_wanted(const PictureJob *job) {
   return wanted;
 }
 
+static int hex_digit(int c) {
+  return c >= '0' && c <= '9'   ? c - '0'
+         : c >= 'a' && c <= 'f' ? c - 'a' + 10
+         : c >= 'A' && c <= 'F' ? c - 'A' + 10
+                                : -1;
+}
+
+char *picture_file_path(const char *address) {
+  const char *from = address + 5;
+  if (!strncmp(from, "//localhost/", 12)) {
+    from += 11;
+  } else if (!strncmp(from, "//", 2)) {
+    from += 2;
+  }
+  char *path = malloc(strlen(from) + 1), *to = path;
+  while (path && *from) {
+    int high = *from == '%' ? hex_digit(from[1]) : -1,
+        low = high >= 0 ? hex_digit(from[2]) : -1;
+    *to++ = low >= 0 ? (char)(high * 16 + low) : *from;
+    from += low >= 0 ? 3 : 1;
+  }
+  if (path) {
+    *to = 0;
+  }
+  return path;
+}
+
+/* Whether the window can read P by itself. */
+static int local(const Picture *p) {
+#ifdef _WIN32
+  (void)p;
+  return 0;
+#else
+  return starts(p->address, "file:") || starts(p->address, "content:");
+#endif
+}
+
+/* Whether enough is there of a local picture: its size, and what follows it. */
+static int start_read(Picture *p) {
+  enum { BEYOND = 1 << 16 };
+
+  if (p->whole || !local(p)) {
+    return 0;
+  }
+  if (!p->known && !zx_photo_inspect(p->job.bytes, p->job.length, &p->info)) {
+    p->known = p->job.length;
+  }
+  return p->known && p->job.length >= p->known + BEYOND;
+}
+
 int picture_receive(PictureJob *job, const void *bytes, size_t length) {
   Pictures *all = working;
   Picture *p = job->picture;
@@ -122,7 +177,7 @@ int picture_receive(PictureJob *job, const void *bytes, size_t length) {
   pthread_mutex_lock(&all->lock);
   p->loaded = (double)needed;
   pthread_mutex_unlock(&all->lock);
-  return picture_wanted(job);
+  return !start_read(p) && picture_wanted(job);
 }
 
 static int digit64(int c) {
@@ -331,6 +386,30 @@ static int inspected(Picture *p) {
   return !problem;
 }
 
+/* The window reads P itself. Its bytes were needed for its size only. */
+static void name_file(Picture *p) {
+  char *path =
+      starts(p->address, "file:") ? picture_file_path(p->address) : copied(p->address);
+  size_t size = path ? offsetof(ZxPictureFile, path) + strlen(path) + 1 : 0;
+  size = size > sizeof *p->file ? size : sizeof *p->file;
+  p->file = path ? calloc(1, size) : NULL;
+  if (p->file) {
+    p->file->length = p->total > 0 ? (size_t)p->total : 0;
+    p->file->width = (int)p->info.width;
+    p->file->height = (int)p->info.height;
+    p->file->rounds = p->info.rounds;
+    snprintf(p->file->mime, sizeof p->file->mime, "%s", p->info.mime);
+    memcpy(p->file->path, path, strlen(path) + 1);
+    p->file_size = size;
+    free(p->job.bytes);
+    p->job.bytes = NULL;
+    p->job.capacity = 0;
+  } else {
+    snprintf(p->job.problem, sizeof p->job.problem, "Out of memory");
+  }
+  free(path);
+}
+
 static void read_picture(Pictures *all, Picture *p) {
   int far = remote(p), read = 0;
   if (far && p->mode != CACHE_RELOAD && read_cached(all, p) && inspected(p)) {
@@ -344,6 +423,12 @@ static void read_picture(Pictures *all, Picture *p) {
   }
   read = starts(p->address, "data:") ? read_data(&p->job)
                                      : picture_fetch(all->host, &p->job);
+  if (start_read(p)) {
+    if (inspected(p)) {
+      name_file(p);
+    }
+    return;
+  }
   if (!read && !p->job.problem[0]) {
     snprintf(p->job.problem, sizeof p->job.problem, "The image could not be loaded");
   }
@@ -356,6 +441,7 @@ static void release(Picture *p) {
   free(p->address);
   free(p->headers);
   free(p->job.bytes);
+  free(p->file);
   free(p);
 }
 
@@ -399,17 +485,38 @@ static int usable(const Picture *p) {
   return p->done && !p->job.problem[0];
 }
 
+/* Reads all of a local picture for a reader that wants its bytes. The program waits. */
+static int read_whole(Pictures *all, Picture *p) {
+  if (!p->file || p->job.bytes) {
+    return p->job.bytes != NULL;
+  }
+  p->whole = 1;
+  p->job.length = 0;
+  working = all;
+  pthread_mutex_unlock(&all->lock); /* only the program's thread takes pictures away */
+  int well = picture_fetch(all->host, &p->job);
+  pthread_mutex_lock(&all->lock);
+  if (!well) {
+    free(p->job.bytes);
+    p->job.bytes = NULL;
+    p->job.length = p->job.capacity = 0;
+    p->job.problem[0] = 0; /* the window still has it */
+  }
+  return well;
+}
+
 static int source(void *host, int id, const unsigned char **bytes, size_t *length,
                   const char **mime, int *edge) {
   Pictures *all = host;
   pthread_mutex_lock(&all->lock);
   Picture *p = find(all, id);
-  int ready = p && usable(p);
+  int ready = p && usable(p), named = ready && p->file && *edge == ZX_PICTURE_FILES;
+  ready = named || (ready && read_whole(all, p));
   if (ready) {
     p->used = ++all->clock;
-    *bytes = p->job.bytes;
-    *length = p->job.length;
-    *mime = p->info.mime;
+    *bytes = named ? (const unsigned char *)p->file : p->job.bytes;
+    *length = named ? p->file_size : p->job.length;
+    *mime = named ? ZX_PICTURE_FILE : p->info.mime;
     *edge = 0;
   }
   pthread_mutex_unlock(&all->lock);
@@ -446,7 +553,7 @@ static void trim_memory(Pictures *all, double keep) {
         continue;
       }
       if (!p->users && p->done) {
-        sum += (double)p->job.length;
+        sum += p->job.bytes ? (double)p->job.length : 0;
         if (!oldest || p->used < (*oldest)->used) {
           oldest = at;
         }
@@ -546,7 +653,8 @@ static ZxValue news(Pictures *all, Picture *p) {
     } else {
       set(r, out, "width", zx_number(p->info.width));
       set(r, out, "height", zx_number(p->info.height));
-      set(r, out, "size", zx_number((double)p->job.length));
+      set(r, out, "size",
+          zx_number(p->file && p->total > 0 ? p->total : (double)p->job.length));
     }
   }
   r->roots = roots.parent;
@@ -644,12 +752,13 @@ static ZxValue base64(Pictures *all, ZxValue id) {
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   pthread_mutex_lock(&all->lock);
   Picture *p = id.type == ZX_NUMBER ? find(all, (int)id.number) : NULL;
-  char *text = p && usable(p) ? malloc((p->job.length + 2) / 3 * 4 + 1) : NULL;
+  const PictureJob *job = p && usable(p) && read_whole(all, p) ? &p->job : NULL;
+  char *text = job ? malloc((job->length + 2) / 3 * 4 + 1) : NULL;
   if (text) {
     char *out = text;
-    const unsigned char *b = p->job.bytes;
-    for (size_t i = 0; i < p->job.length; i += 3) {
-      size_t left = p->job.length - i;
+    const unsigned char *b = job->bytes;
+    for (size_t i = 0; i < job->length; i += 3) {
+      size_t left = job->length - i;
       unsigned bits = (unsigned)b[i] << 16 | (left > 1 ? (unsigned)b[i + 1] << 8 : 0) |
                       (left > 2 ? b[i + 2] : 0);
       *out++ = digits[bits >> 18];

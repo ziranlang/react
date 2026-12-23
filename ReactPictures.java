@@ -1,6 +1,7 @@
 package com.ziran.modules;
 
 import android.content.ContentResolver;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
 import java.io.IOException;
 import java.io.InputStream;
@@ -32,6 +33,8 @@ public final class ReactPictures {
         try {
             if (address.startsWith("https://") || address.startsWith("http://"))
                 connect(source, address, headers);
+            else if (address.startsWith("file:") || address.startsWith("content:"))
+                open(source, Uri.parse(address));
             else
                 source.input = resolver.openInputStream(Uri.parse(address));
             if (source.input == null || stopped)
@@ -41,6 +44,14 @@ public final class ReactPictures {
             throw error;
         }
         return id;
+    }
+    /* Unlike openInputStream, this also tells how long it is. */
+    private void open(Source source, Uri address) throws IOException {
+        AssetFileDescriptor file = resolver.openAssetFileDescriptor(address, "r");
+        if (file != null) {
+            source.total = file.getLength();
+            source.input = file.createInputStream();
+        }
     }
     private static void connect(Source source, String address, String headers)
         throws IOException {
@@ -87,8 +98,9 @@ public final class ReactPictures {
             throw new IOException("Image not found");
         byte[] part = new byte[32768];
         int length = source.input.read(part);
-        return length < 0 ? null : length == part.length ? part
-                                                         : Arrays.copyOf(part, length);
+        return length < 0           ? null
+            : length == part.length ? part
+                                    : Arrays.copyOf(part, length);
     }
     public void close(int id) {
         Source source = sources.remove(id);

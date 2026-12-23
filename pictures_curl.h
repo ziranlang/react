@@ -2,6 +2,7 @@
 #include "pictures.h"
 #include <curl/curl.h>
 #include <pthread.h>
+#include <sys/stat.h>
 
 /* Pictures that came over the network are kept here, below the user's cache folder. */
 static char *picture_folder(void) {
@@ -113,31 +114,11 @@ static int fetch_http(PictureJob *job) {
   return result == CURLE_OK;
 }
 
-static int hex_digit(int c) {
-  return c >= '0' && c <= '9'   ? c - '0'
-         : c >= 'a' && c <= 'f' ? c - 'a' + 10
-         : c >= 'A' && c <= 'F' ? c - 'A' + 10
-                                : -1;
-}
-
 static int fetch_file(PictureJob *job) {
-  const char *from = job->address + 5;
-  if (!strncmp(from, "//localhost/", 12)) {
-    from += 11;
-  } else if (!strncmp(from, "//", 2)) {
-    from += 2;
-  }
-  char *path = malloc(strlen(from) + 1), *to = path;
+  char *path = picture_file_path(job->address);
   if (!path) {
     return 0;
   }
-  while (*from) {
-    int high = *from == '%' ? hex_digit(from[1]) : -1,
-        low = high >= 0 ? hex_digit(from[2]) : -1;
-    *to++ = low >= 0 ? (char)(high * 16 + low) : *from;
-    from += low >= 0 ? 3 : 1;
-  }
-  *to = 0;
 #ifdef _WIN32
   const char *name = path[0] == '/' && path[1] && path[2] == ':' ? path + 1 : path;
 #else
@@ -148,6 +129,10 @@ static int fetch_file(PictureJob *job) {
   if (!file) {
     snprintf(job->problem, sizeof job->problem, "No such file");
     return 0;
+  }
+  struct stat info;
+  if (!fstat(fileno(file), &info) && info.st_size > 0) {
+    picture_expects(job, (double)info.st_size);
   }
   char part[16384];
   size_t length;

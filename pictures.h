@@ -21,6 +21,9 @@ void pictures_close(Pictures *);
 /* Answers a request about pictures; returns 0 for any other. */
 int pictures_request(Pictures *, ZxValue request, ZxValue *result);
 
+/* The path that a file: address names, from malloc, or NULL. */
+char *picture_file_path(const char *address);
+
 /* For the platform, on a worker. Reads an address that isn't data: and returns 0 with a
  * problem written when it can't. */
 int picture_fetch(void *host, PictureJob *);
