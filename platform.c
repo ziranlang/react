@@ -97,7 +97,37 @@ typedef struct {
   ZxJavaService *java;
   PictureReader *reader;
   Pictures *pictures;
+  const char *window; /* "active" or "background" */
+  ZxValue listener;   /* a function that takes each window state */
+  ZxRoots root;
 } ReactHost;
+
+static void react_window(ZxRuntime *r, void *state, const char *name) {
+  ReactHost *host = state;
+  if (!strcmp(name, "active")) {
+    host->window = "active";
+  } else if (!strcmp(name, "background")) {
+    host->window = "background";
+  }
+  if (host->listener.type == ZX_FUNCTION) {
+    ZxValue argument = zx_utf8(r, name);
+    zx_call(r, host->listener, &argument, 1);
+  }
+}
+
+/* {windowState: listener} answers with the present state. */
+static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
+  ReactHost *host = state;
+  if (request.type != ZX_OBJECT) {
+    return zx_void();
+  }
+  ZxValue listener = zx_get(r, request, zx_utf8(r, "windowState"));
+  if (listener.type != ZX_FUNCTION) {
+    return zx_void();
+  }
+  host->listener = listener;
+  return zx_utf8(r, host->window);
+}
 
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   ReactHost *host = state;
@@ -133,7 +163,13 @@ void zx_react_prepare(ZxRuntime *r, void *platform) {
   char *folder = cache_folder(env, ((ZxAndroidContext *)platform)->application);
   host->pictures = pictures_open(r, host->reader, folder);
   free(folder);
+  host->window = "active";
+  host->listener = zx_void();
+  host->root = (ZxRoots){r->roots, &host->listener, 1};
+  r->roots = &host->root;
   zx_register_service(r, "react", react_service, host, react_dispose);
+  zx_register_service_window(r, "react", react_window);
+  zx_register_value_service(r, "react", react_values, host, NULL);
 }
 #else
 #ifdef _WIN32

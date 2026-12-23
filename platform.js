@@ -1,9 +1,28 @@
 // Browser host interface. The renderer supplies the window's own viewport.
 export function prepare() {
+  // The last moment to save. A page that closes ends the program at pagehide, before
+  // it is hidden. This listener is older than that one and so comes first.
+  let windowState;
+  const lifetime = new AbortController();
+  const tell = (event) =>
+    windowState?.(
+      event.type === "pagehide" || document.hidden ? "background" : "active"
+    );
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", tell, { signal: lifetime.signal });
+    addEventListener("pagehide", tell, { signal: lifetime.signal });
+  }
   return {
+    dispose() {
+      lifetime.abort();
+    },
     callValue(request) {
       if (request === "document") {
         return document;
+      }
+      if (request?.windowState) {
+        windowState = request.windowState;
+        return document.hidden ? "background" : "active";
       }
       if (request?.resetForm) {
         // Named controls can shadow the form's reset method.

@@ -12,16 +12,12 @@ static zx_value constants(zx_value values) {
 }
 
 static zx_value state_constants(void) {
-  return zxv_record("initialAppState",
-                    host_sync(zxv_string("currentState"), zxv_array()));
+  return zxv_record("initialAppState", current_state());
 }
 
 static zx_value state_read(zx_value success, zx_value failure) {
-  zx_value result = host_reply(zxv_string("currentState"), zxv_array());
-  if (zxv_truth(u_get(result, "error"))) {
-    return zxv_call1(failure, u_get(result, "error"));
-  }
-  return zxv_call1(success, zxv_record("app_state", u_get(result, "value")));
+  (void)failure;
+  return zxv_call1(success, zxv_record("app_state", current_state()));
 }
 
 static zx_value forward_android_event(zx_value event, zx_value args) {
@@ -35,7 +31,7 @@ static zx_value subscribe_android(zx_value owner, zx_value args) {
   if (!u_length(subscriptions)) {
     if (u_is(u_get(owner, "name"), "AppState")) {
       /* AppState already sends its events to this emitter. */
-      lifecycle_hold();
+      current_state();
     } else if (u_is(u_get(owner, "name"), "Appearance")) {
       u_push(entry,
              observe_system(zxv_string("getColorScheme"),
@@ -56,9 +52,6 @@ static zx_value unsubscribe_android(zx_value owner, zx_value args) {
   }
   zx_value active = u_get(owner, "active");
   if (!u_length(subscriptions) && zxv_is_array(active)) {
-    if (u_is(u_get(owner, "name"), "AppState")) {
-      lifecycle_release();
-    }
     for (size_t i = 0; i < u_length(active); i++) {
       zxv_method0(u_at(active, i), "remove");
     }

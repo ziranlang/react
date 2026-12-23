@@ -2,7 +2,6 @@ package com.ziran.modules;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.Application;
 import android.app.Fragment;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -19,7 +18,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Trace;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -27,7 +25,6 @@ import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.InputMethodManager;
@@ -56,74 +53,11 @@ public final class ReactPlatform {
     private final ConcurrentHashMap<Integer, JSONObject> replies =
         new ConcurrentHashMap<>();
     private volatile boolean closed;
-    private volatile String appState = "active";
-    private final Application application;
     private final SharedPreferences direction;
-    private final JSONArray events = new JSONArray();
-    private boolean listening;
-    private synchronized void emit(String name, Object value) {
-        if (!listening)
-            return;
-        if (events.length() == 64)
-            events.remove(0);
-        events.put(reply(name, value));
-    }
-    private synchronized JSONArray drainEvents() {
-        JSONArray changes = new JSONArray();
-        while (events.length() > 0)
-            changes.put(events.remove(0));
-        return changes;
-    }
-    private final ViewTreeObserver.OnWindowFocusChangeListener focus =
-        focused -> emit(focused ? "focus" : "blur", null);
-    private final Application.ActivityLifecycleCallbacks lifecycle =
-        new Application.ActivityLifecycleCallbacks() {
-            private void change(Activity a, String state) {
-                if (window.get() == a && !state.equals(appState)) {
-                    appState = state;
-                    emit("change", state);
-                }
-            }
-            public void onActivityResumed(Activity a) {
-                change(a, "active");
-            }
-            public void onActivityPaused(Activity a) {
-                change(a, "background");
-            }
-            public void onActivityCreated(Activity a, Bundle data) {
-            }
-            public void onActivityStarted(Activity a) {
-            }
-            public void onActivityStopped(Activity a) {
-            }
-            public void onActivityDestroyed(Activity a) {
-            }
-            public void onActivitySaveInstanceState(Activity a, Bundle data) {
-            }
-        };
-    private synchronized void listen(boolean enabled) {
-        if (listening == enabled)
-            return;
-        listening = enabled;
-        if (!enabled)
-            drainEvents();
-        Activity a = window.get();
-        if (a != null)
-            a.runOnUiThread(() -> {
-                ViewTreeObserver tree =
-                    a.getWindow().getDecorView().getViewTreeObserver();
-                if (enabled && !closed)
-                    tree.addOnWindowFocusChangeListener(focus);
-                else
-                    tree.removeOnWindowFocusChangeListener(focus);
-            });
-    }
     public ReactPlatform(Context context, AtomicReference<Activity> window) {
         this.context = context;
         this.window = window;
         pictures = new ReactPictures(context.getContentResolver());
-        application = (Application) context.getApplicationContext();
-        application.registerActivityLifecycleCallbacks(lifecycle);
         direction =
             context.getSharedPreferences("react-direction", Context.MODE_PRIVATE);
     }
@@ -824,13 +758,6 @@ public final class ReactPlatform {
                                 - root.getWidth())
                             / density);
             }
-            case "currentState":
-                return appState;
-            case "stateEvents":
-                return drainEvents();
-            case "listenState":
-                listen(args.getBoolean(0));
-                return null;
             case "forceRTL":
             case "allowRTL":
             case "swapLeftAndRightInRTL":
@@ -1033,8 +960,6 @@ public final class ReactPlatform {
             android.os.Debug.stopMethodTracing();
         if (networking != null)
             networking.close();
-        listen(false);
-        application.unregisterActivityLifecycleCallbacks(lifecycle);
         Activity current = window.get();
         if (current != null)
             current.runOnUiThread(() -> {

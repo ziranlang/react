@@ -10,19 +10,12 @@ static zx_value system_events;
 static zx_value chosen_scheme;
 
 static zx_value desktop_reply(zx_value op, zx_value args) {
-  if (u_is(op, "vibrate") || u_is(op, "cancel") || u_is(op, "dismiss") ||
-      u_is(op, "listenState")) {
+  if (u_is(op, "vibrate") || u_is(op, "cancel") || u_is(op, "dismiss")) {
     return zxv_object();
   }
   /* No link opened a desktop program. */
   if (u_is(op, "keyboard") || u_is(op, "getInitialURL")) {
     return zxv_record("value", zxv_null());
-  }
-  if (u_is(op, "currentState")) {
-    return zxv_record("value", zxv_string("active"));
-  }
-  if (u_is(op, "stateEvents")) {
-    return zxv_record("value", zxv_array());
   }
   if (u_is(op, "getRecommendedTimeoutMillis")) {
     return zxv_record("value", u_at(args, 0));
@@ -489,42 +482,30 @@ static zx_value permission_names(void) {
   return names;
 }
 
-/* Queue pause/resume on the Android side. A suspended renderer must deliver
- * both transitions even when it resumes in its original state. */
-static zx_value lifecycle_watch;
-static int lifecycle_holds;
+/* "active" or "background". The host tells of a change while it happens: Android while
+ * the activity pauses and a browser while it hides the page, so a listener can save. */
+static zx_value window_state;
 
-static zx_value lifecycle_tick(zx_value state) {
-  (void)state;
-  zx_value changes = host_sync(zxv_string("stateEvents"), zxv_array());
-  for (size_t i = 0; i < u_length(changes); i++) {
-    zx_value change = u_at(changes, i), event = u_at(zxv_keys(change), 0);
-    if (u_is(event, "change")) {
-      zxv_method2(system_events, "emit", zxv_string("appStateDidChange"),
-                  zxv_record("app_state", zxv_get(change, event)));
-    } else {
-      zxv_method2(system_events, "emit", zxv_string("appStateFocusChange"),
-                  zxv_boolean(u_is(event, "focus")));
-    }
+static zx_value window_changed(zx_value state) {
+  if (u_is(state, "focus") || u_is(state, "blur")) {
+    return zxv_method2(system_events, "emit", zxv_string("appStateFocusChange"),
+                       zxv_boolean(u_is(state, "focus")));
+  }
+  if (!zxv_equal(state, window_state)) {
+    window_state = state;
+    zxv_method2(system_events, "emit", zxv_string("appStateDidChange"),
+                zxv_record("app_state", state));
   }
   return zxv_undefined();
 }
 
-/* The host reports state changes while anything holds the watch. */
-static void lifecycle_hold(void) {
-  if (!lifecycle_holds++) {
-    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(1)));
-    lifecycle_watch = observe(zxv_record("listener", zxv_callback(lifecycle_tick)),
-                              zxv_callback(lifecycle_tick), 150);
+static zx_value current_state(void) {
+  if (!zxv_truth(window_state)) {
+    zx_value state = zxv_call1(zxv_value_service("react"),
+                               zxv_record("windowState", zxv_callback(window_changed)));
+    window_state = zxv_is_string(state) ? state : zxv_string("active");
   }
-}
-
-static void lifecycle_release(void) {
-  if (!--lifecycle_holds) {
-    zxv_method0(lifecycle_watch, "remove");
-    lifecycle_watch = zxv_undefined();
-    host_sync(zxv_string("listenState"), zxv_list(zxv_boolean(0)));
-  }
+  return window_state;
 }
 
 static zx_value lifecycle_remove(zx_value binding, zx_value ignored) {
@@ -533,7 +514,6 @@ static zx_value lifecycle_remove(zx_value binding, zx_value ignored) {
   if (u_is_object(subscription)) {
     u_set(binding, "subscription", zxv_undefined());
     zxv_method0(subscription, "remove");
-    lifecycle_release();
   }
   return zxv_undefined();
 }
@@ -566,7 +546,7 @@ static zx_value lifecycle_add(zx_value name, zx_value handler) {
   }
   zx_value subscription =
       zxv_method2(system_events, "addListener", zxv_string(event), handler);
-  lifecycle_hold();
+  current_state();
   return zxv_record(
       "remove", zxv_bind(lifecycle_remove, zxv_record("subscription", subscription)));
 }
@@ -575,7 +555,7 @@ static zx_value app_state(void) {
   zx_value api = zxv_record("addEventListener", zxv_callback(lifecycle_add),
                             "isAvailable", zxv_boolean(1));
   zxv_define_property(api, zxv_string("currentState"),
-                      zxv_record("get", host_method("currentState")));
+                      zxv_record("get", zxv_callback(current_state)));
   return api;
 }
 
