@@ -983,6 +983,7 @@ static zx_value constants(zx_value values);
 #include "native_apple.h"
 #include "native_android.h"
 #include "native_types.h"
+#include "native_ignored.h"
 
 zx_value react_android_sync(zx_value op, zx_value args) {
   return host_sync(op, args);
@@ -990,7 +991,7 @@ zx_value react_android_sync(zx_value op, zx_value args) {
 
 static void zx_module_init(void) {
   zxv_type_source(
-      NATIVE_TYPES
+      NATIVE_TYPES IGNORED_TYPES
       "export type PushNotificationEventName = \"notification\" | "
       "\"localNotification\" | \"register\" | \"registrationError\";\n"
       "export interface PushNotificationPermissions { alert: boolean; badge: "
