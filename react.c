@@ -263,6 +263,19 @@ static int output_stands(zx_value frame, zx_value source) {
          zxv_truth(u_get(frame, "drawn")) && zxv_equal(u_get(frame, "source"), source);
 }
 
+/* Every drawing of a component gets a new mark. The host keeps what it made of an
+ * element for as long as it finds the same mark. */
+static void mark_drawn(zx_value view) {
+  if (!u_is_object(view)) {
+    return;
+  }
+  zx_value children = u_get(view, "children");
+  if (u_length(children) > 1 || (zxv_is_array(children) && u_length(children) &&
+                                 !zxv_is_string(u_at(children, 0)))) {
+    u_set(view, "drawn", zxv_array());
+  }
+}
+
 /* Off while a layout transition compares the views of two commits. */
 static int in_place;
 
@@ -317,6 +330,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
     u_set(frame, "dirty", zxv_boolean(0));
     u_set(frame, "drawn", zxv_boolean(0));
     draw_stirred(frame, frame);
+    mark_drawn(u_get(frame, "view"));
     u_set(frame, "drawn", zxv_boolean(1));
     active = parent;
     return u_get(frame, "view");
@@ -369,6 +383,9 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   }
   if (!root) {
     mark_mounted(frame, view);
+  }
+  if (!u_is_object(dom)) {
+    mark_drawn(view);
   }
   u_set(frame, "memoView", zxv_undefined());
   active = parent;

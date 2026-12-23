@@ -165,6 +165,7 @@ static zx_value layout_tree(zx_value run, zx_value old, zx_value node) {
   merge(copy, node);
   merge(props, u_get(node, "props"));
   u_set(copy, "props", props);
+  u_set(copy, "drawn", zxv_undefined());
   if (!zxv_truth(u_get(run, "attached")) && !u_is(u_get(node, "tag"), "window")) {
     u_set(props, "onFrame", zxv_bind(layout_frame, u_get(props, "onFrame")));
     u_set(run, "attached", zxv_boolean(1));
