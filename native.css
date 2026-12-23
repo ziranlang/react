@@ -26,7 +26,10 @@
   font-weight: 400;
   line-height: normal;
   letter-spacing: normal;
-  text-align: start;
+  /* Every paragraph runs like its first letter, and stands on the side where the view
+     begins. */
+  text-align: match-parent;
+  unicode-bidi: plaintext;
   text-decoration: none;
   text-transform: none;
   white-space: pre-wrap;
@@ -65,6 +68,8 @@
   padding: 10px 4px 11px;
   font-size: 14px;
   field-sizing: content;
+  /* Text in a field stands on the side where it begins itself. */
+  unicode-bidi: plaintext;
 }
 
 :where(textarea.rn-field) {
