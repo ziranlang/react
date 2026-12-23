@@ -1,4 +1,4 @@
-import { useState } from "../index.c";
+import { useEffect, useState } from "../index.c";
 import {
   AppRegistry,
   FlatList,
@@ -17,13 +17,18 @@ const sections = Array.from({ length: 12 }, (_, i) => ({
   data: rows.slice(0, 20)
 }));
 const colors = ["#ff0000", "#00ff00", "#0000ff"];
-let drawn: number[] = [];
+const mounted = new Set<number>();
 let list: any = null;
 let places: any = null;
 let show: (what: string) => void = () => {};
 
 function Row({ index }: { index: number }) {
-  drawn.push(index);
+  useEffect(() => {
+    mounted.add(index);
+    return () => {
+      mounted.delete(index);
+    };
+  }, []);
   return (
     <View style={{ height: 50 }}>
       {index === 3 ? (
@@ -136,10 +141,9 @@ function next() {
     return;
   }
   const [name, step] = steps[at++];
-  drawn = [];
   step();
   setTimeout(() => {
-    console.log(name, [...new Set(drawn)].sort((a, b) => a - b).join(","));
+    console.log(name, [...mounted].sort((a, b) => a - b).join(","));
     setTimeout(next, 700);
   }, 700);
 }

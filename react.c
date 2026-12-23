@@ -70,6 +70,10 @@ static zx_value named_place(zx_value key) {
   return zxv_concat(u_number_suffix(mark, zxv_length(key), ":"), key);
 }
 
+/* The list, and the place in it, that the view renderer is filling. */
+static zx_value list_filled;
+static size_t list_place;
+
 static zx_value mount_child(zx_value type, zx_value render, zx_value key);
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root);
 static int valid_element(zx_value node);
@@ -128,6 +132,8 @@ static zx_value snapshot_list(zx_value children) {
   place_depth = slot + 1;
   for (size_t i = 0; i < u_length(children); i++) {
     place_path[slot] = (int)i;
+    list_filled = result;
+    list_place = i;
     u_push(result, snapshot_children(u_at(children, i)));
     place_base = base;
     place_first = first;
@@ -257,19 +263,69 @@ static int output_stands(zx_value frame, zx_value source) {
          zxv_truth(u_get(frame, "drawn")) && zxv_equal(u_get(frame, "source"), source);
 }
 
+/* Off while a layout transition compares the views of two commits. */
+static int in_place;
+
+static void draw_stirred(zx_value owner, zx_value frame);
+
+static void draw_again(zx_value owner, zx_value child) {
+  if (!zxv_truth(u_get(child, "dirty"))) {
+    return;
+  }
+  if (u_is(u_get(child, "type"), "#fragment")) {
+    u_set(child, "dirty", zxv_boolean(0));
+    draw_stirred(owner, child);
+    return;
+  }
+  active = u_get(child, "parent");
+  zx_value view = draw(child, u_get(child, "args"), u_get(child, "source"), 0);
+  zx_value list = u_get(child, "list");
+  if (zxv_is_array(list)) {
+    zxv_set(list, u_get(child, "at"), view);
+  } else {
+    u_set(owner, "view", view);
+  }
+}
+
+/* The output of OWNER stands, so only the changed components below FRAME, which is
+ * itself or a keyed group in it, are drawn. Each puts its view where the last was. */
+static void draw_stirred(zx_value owner, zx_value frame) {
+  zx_value stirred = u_get(frame, "stirred");
+  u_set(frame, "stirred", zxv_undefined());
+  if (u_is_object(stirred)) {
+    draw_again(owner, stirred);
+  } else if (zxv_truth(stirred)) {
+    zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
+    for (size_t i = 0; i < u_length(keys); i++) {
+      draw_again(owner, zxv_get(children, u_at(keys, i)));
+    }
+  }
+}
+
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) {
   int kept = output_stands(frame, source);
-  if (kept && !root && !zxv_truth(u_get(frame, "dirty"))) {
-    return u_get(frame, "view");
-  }
-  if (root && !zxv_truth(u_get(frame, "dirty"))) {
-    /* The host asks for a new picture for a reason of its own. */
+  if (kept && !zxv_truth(u_get(frame, "dirty"))) {
+    if (!root || zxv_truth(u_get(frame, "resolvedRoot"))) {
+      return u_get(frame, "view");
+    }
+    /* The program around a plain root may read variables that are not state. In a
+     * React Native program only state, a context or new properties draw again. */
     kept = 0;
   }
   zx_value parent = root ? zxv_undefined() : active;
+  if (kept && in_place) {
+    u_set(frame, "dirty", zxv_boolean(0));
+    u_set(frame, "drawn", zxv_boolean(0));
+    draw_stirred(frame, frame);
+    u_set(frame, "drawn", zxv_boolean(1));
+    active = parent;
+    return u_get(frame, "view");
+  }
   zx_value base = place_base;
   int first = place_first, depth = place_depth;
   active = frame;
+  list_filled = zxv_undefined();
+  u_set(frame, "stirred", zxv_undefined());
   enter_place(zxv_string(""));
   u_set(frame, "dirty", zxv_boolean(0));
   u_number(frame, "ordinal", 0);
@@ -324,6 +380,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   }
   u_set(frame, "mounted", zxv_boolean(1));
   u_set(frame, "drawn", zxv_boolean(1));
+  u_set(frame, "args", props);
   u_set(frame, "source", source);
   u_set(frame, "view", view);
   finish_children(frame);
@@ -371,6 +428,8 @@ static zx_value committed_layout(zx_value frame, zx_value view) {
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
   wake_settled(frame);
+  in_place = !u_is_object(layout_queue) || (!u_is_object(u_get(layout_queue, "next")) &&
+                                            !u_is_object(u_get(frame, "layoutRun")));
   for (unsigned pass = 0; pass < 25; pass++) {
     zx_value view = draw(frame, zxv_undefined(), zxv_undefined(), 1);
     commit(frame, "insertion");
@@ -465,6 +524,8 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
     u_set(frame, "parent", active);
   }
   zxv_set(next, identity, frame);
+  u_set(frame, "list", list_filled);
+  u_number(frame, "at", list_place);
   if (u_is_object(dom)) {
     u_set(frame, "dom", dom);
     u_set(frame, "slot", identity);

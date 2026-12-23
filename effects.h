@@ -11,13 +11,25 @@ zx_value react_update_count(void) {
 
 /* The component itself has to be called again. The frames above it are only on the
  * way to it. */
+/* The parent remembers which child to draw again, or that there are several. */
+static void stir(zx_value parent, zx_value child) {
+  zx_value stirred = u_get(parent, "stirred");
+  if (u_is_undefined(stirred)) {
+    u_set(parent, "stirred", child);
+  } else if (!zxv_equal(stirred, child)) {
+    u_set(parent, "stirred", zxv_boolean(1));
+  }
+}
+
 static void dirty(zx_value frame) {
   updates++;
   u_set(frame, "changed", zxv_boolean(1));
   while (u_is_object(frame)) {
     u_set(frame, "dirty", zxv_boolean(1));
     zx_value parent = u_get(frame, "parent");
-    if (!u_is_object(parent) && zxv_equal(u_get(frame, "dom"), frame)) {
+    if (u_is_object(parent)) {
+      stir(parent, frame);
+    } else if (zxv_equal(u_get(frame, "dom"), frame)) {
       zxv_call0(u_get(frame, "schedule"));
     }
     frame = parent;
