@@ -173,10 +173,6 @@
   animation: rn-shrink 150ms forwards;
 }
 
-.rn-spins {
-  animation: rn-spin 1332ms linear infinite;
-}
-
 @keyframes rn-grow {
   from {
     transform: scale(0);
@@ -186,11 +182,5 @@
 @keyframes rn-shrink {
   to {
     transform: scale(0);
-  }
-}
-
-@keyframes rn-spin {
-  to {
-    transform: rotate(360deg);
   }
 }

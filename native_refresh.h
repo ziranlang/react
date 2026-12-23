@@ -195,18 +195,85 @@ static zx_value refresh_arc(double size, double from, double length, double arro
                    children);
 }
 
+/* The arc grows from its end, then shrinks from its start, while it turns: the way of
+ * Android's CircularProgressDrawable. */
+enum { REFRESH_ROUND = 1332 };
+
+static zx_value refresh_color(zx_value colors, double index) {
+  size_t count = u_length(colors);
+  zx_value color = count ? color_rgba(u_at(colors, (size_t)fmod(index, (double)count)))
+                         : zxv_undefined();
+  return zxv_is_number(color) ? color : zxv_number(255);
+}
+
+static zx_value refresh_spins(zx_value state, double size, zx_value colors) {
+  double rounds = (zxv_now() - u_num(state, "began")) / REFRESH_ROUND,
+         round = floor(rounds), part = rounds - round, from = 0, length = 0;
+  if (part < 0.5) {
+    length = 0.79 * easing_curve(2 * part, 0.4, 0, 0.2, 1) + 0.01;
+  } else {
+    length = 0.79 * (1 - easing_curve(2 * part - 1, 0.4, 0, 0.2, 1)) + 0.01;
+    from = 0.79 - length;
+  }
+  from += round * 0.78 + rounds * (0.21 + 0.6);
+  zx_value color = refresh_color(colors, round),
+           next = refresh_color(colors, round + 1);
+  double value = u_value_number(color), other = u_value_number(next),
+         mixed = u_max(0, part - 0.75) * 4, bytes[4], unit = 16777216;
+  for (int i = 0; i < 4; i++, unit /= 256) {
+    bytes[i] = color_byte(value, unit) +
+               (color_byte(other, unit) - color_byte(value, unit)) * mixed;
+  }
+  return refresh_arc(size, from - floor(from), length, 0,
+                     rgba_text(bytes[0], bytes[1], bytes[2], bytes[3] / 255));
+}
+
+static int refresh_turning(zx_value state) {
+  return refresh_is(state, "asks") || refresh_is(state, "runs") ||
+         refresh_is(state, "grows") || refresh_is(state, "shrinks");
+}
+
+static zx_value refresh_turns(zx_value state, zx_value args) {
+  (void)args;
+  zx_value set = u_get(state, "set");
+  if (!refresh_turning(state) || !u_is_function(set) ||
+      zxv_truth(u_get(state, "gone"))) {
+    u_set(state, "began", zxv_undefined());
+    return zxv_undefined();
+  }
+  double turn = u_num(state, "turn") + 1;
+  u_number(state, "turn", turn);
+  zxv_call1(set, zxv_number(turn));
+  after_delay(16, refresh_turns, state);
+  return zxv_undefined();
+}
+
+static zx_value refresh_gone(zx_value state, zx_value args) {
+  (void)args;
+  u_set(state, "gone", zxv_boolean(1));
+  return zxv_undefined();
+}
+
+static zx_value refresh_there(zx_value state, zx_value args) {
+  (void)args;
+  u_set(state, "gone", zxv_boolean(0));
+  if (refresh_turning(state) && !zxv_is_number(u_get(state, "began"))) {
+    u_number(state, "began", zxv_now());
+    after_delay(16, refresh_turns, state);
+  }
+  return zxv_bind(refresh_gone, state);
+}
+
 static zx_value refresh_disc(zx_value props) {
   zx_value state = u_get(props, "state"), config = u_get(state, "config");
   u_set(state, "set", u_at(zxv_call1(state_hook, zxv_number(0)), 1));
+  zxv_call2(system_effect, zxv_bind(refresh_there, state),
+            zxv_list(zxv_boolean(refresh_turning(state))));
   if (refresh_is(state, "") || u_is_undefined(u_get(state, "mode"))) {
     return zxv_null();
   }
   zx_value colors = u_read(config, "colors"),
-           color = color_css(u_length(colors) ? u_at(colors, 0) : zxv_undefined()),
            ground = color_css(u_read(config, "progressBackgroundColor"));
-  if (!zxv_is_string(color)) {
-    color = zxv_string("#000000");
-  }
   if (!zxv_is_string(ground)) {
     ground = zxv_string("#fafafa");
   }
@@ -225,25 +292,24 @@ static zx_value refresh_disc(zx_value props) {
   } else if (spins) {
     top += REFRESH_REACH;
   }
-  zx_value arc = spins ? refresh_arc(large, 0, 0.68, 0, color)
-                       : refresh_arc(large, (-0.25 + 0.4 * shown + tension * 2) / 2,
-                                     0.8 * shown, shown, color);
+  zx_value arc =
+      spins ? refresh_spins(state, large, colors)
+            : refresh_arc(large, (-0.25 + 0.4 * shown + tension * 2) / 2, 0.8 * shown,
+                          shown, color_css(refresh_color(colors, 0)));
   zx_value look =
       zxv_record("width", zxv_number(large), "height", zxv_number(large),
                  "borderRadius", zxv_number(large / 2), "backgroundColor", ground);
   u_set(look, "boxShadow", zxv_string("0px 2px 4px rgba(0, 0, 0, 0.3)"));
-  zx_value disc = view(zxv_record(
-      "style", look, "children",
-      view(zxv_record("style",
-                      zxv_record("flex", zxv_number(1), "opacity",
-                                 zxv_number(!spins && part < 1 ? 0.3 : 1)),
-                      "className",
-                      spins ? zxv_string("rn-view rn-spins") : zxv_undefined(),
-                      "children", arc)),
-      "className",
-      refresh_is(state, "shrinks") ? zxv_string("rn-view rn-shrinks")
-      : refresh_is(state, "grows") ? zxv_string("rn-view rn-grows")
-                                   : zxv_undefined()));
+  zx_value disc = view(
+      zxv_record("style", look, "children",
+                 view(zxv_record("style",
+                                 zxv_record("flex", zxv_number(1), "opacity",
+                                            zxv_number(!spins && part < 1 ? 0.3 : 1)),
+                                 "children", arc)),
+                 "className",
+                 refresh_is(state, "shrinks") ? zxv_string("rn-view rn-shrinks")
+                 : refresh_is(state, "grows") ? zxv_string("rn-view rn-grows")
+                                              : zxv_undefined()));
   zx_value place =
       zxv_record("position", zxv_string("absolute"), "top", zxv_number(0), "left",
                  zxv_string("50%"), "marginLeft", zxv_number(-large / 2));
