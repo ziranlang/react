@@ -59,12 +59,17 @@ static zx_value modal_show(zx_value props, zx_value ignored) {
   return zxv_undefined();
 }
 
-static zx_value modal(zx_value props) {
-  int open = !zxv_equal(u_get(props, "visible"), zxv_boolean(0));
-  zxv_call2(system_effect, zxv_bind(modal_show, props), zxv_list(zxv_boolean(open)));
-  if (!open) {
-    return zxv_null();
-  }
+/* React Native's Android dialogs move for config_shortAnimTime: a fade follows the
+ * accelerating curve, a slide accelerates and slows down over the whole height. */
+#define MODAL_TIME 200
+
+static zx_value animated_dialog;
+
+static double slide_curve(double t) {
+  return .5 - cos(t * 3.141592653589793) / 2;
+}
+
+static zx_value modal_box(zx_value props) {
   zx_value attrs = attributes(props, BOX_MODAL), screen = window_size(),
            color = u_read(props, "backdropColor");
   if (zxv_truth(u_get(props, "transparent"))) {
@@ -82,6 +87,85 @@ static zx_value modal(zx_value props) {
   u_set(attrs, "aria-modal", zxv_boolean(1));
   u_set(attrs, "onCancel", u_get(props, "onRequestClose"));
   return u_element(zxv_string("dialog"), attrs, content(props));
+}
+
+static zx_value modal_moved(zx_value state, zx_value args) {
+  if (zxv_truth(u_get(u_at(args, 0), "finished"))) {
+    u_set(state, "moving", zxv_boolean(0));
+    zxv_call1(u_get(state, "set"), zxv_object());
+  }
+  return zxv_undefined();
+}
+
+static zx_value modal_move(zx_value state, zx_value args) {
+  (void)args;
+  if (zxv_truth(u_get(state, "moving"))) {
+    int fades = u_is(u_get(state, "type"), "fade");
+    zx_value config = zxv_record(
+        "toValue", u_get(state, "open"), "duration", zxv_number(MODAL_TIME), "easing",
+        fades ? zxv_callback(easing_quad) : zxv_callback(slide_curve));
+    zx_value run =
+        anim_driver(zxv_string("timing"), zxv_list(u_get(state, "value"), config));
+    zxv_method1(run, "start", zxv_bind(modal_moved, state));
+  }
+  return zxv_undefined();
+}
+
+/* While a dialog leaves, it keeps its last contents and answers nothing. */
+static zx_value modal_leaving(zx_value state) {
+  zx_value last = zxv_object();
+  merge(last, u_get(state, "props"));
+  u_set(last, "onRequestClose", zxv_undefined());
+  u_set(last, "pointerEvents", zxv_string("none"));
+  return last;
+}
+
+static zx_value modal(zx_value props) {
+  int open = !zxv_equal(u_get(props, "visible"), zxv_boolean(0));
+  zx_value state = u_get(zxv_call1(gesture_ref, zxv_object()), "current"),
+           type = u_get(props, "animationType");
+  u_set(state, "set", u_at(zxv_call1(state_hook, zxv_null()), 1));
+  if (!u_is_object(u_get(state, "value"))) {
+    u_set(state, "value", anim_value(zxv_number(0)));
+    u_number(state, "open", 0);
+  }
+  if (open != (u_num(state, "open") > 0)) {
+    int moves = (u_is(type, "slide") || u_is(type, "fade")) &&
+                !zxv_truth(host_sync(zxv_string("isReduceMotionEnabled"), zxv_array()));
+    u_number(state, "open", open);
+    u_set(state, "type", type);
+    u_set(state, "moving", zxv_boolean(moves));
+  }
+  zxv_call2(manager_layout, zxv_bind(modal_move, state), zxv_list(zxv_boolean(open)));
+  zxv_call2(system_effect, zxv_bind(modal_show, props), zxv_list(zxv_boolean(open)));
+  int moving = zxv_truth(u_get(state, "moving"));
+  if (!open && !moving) {
+    u_set(state, "props", zxv_undefined());
+    return zxv_null();
+  }
+  if (open) {
+    u_set(state, "props", props);
+  } else {
+    props = modal_leaving(state);
+  }
+  zx_value input = zxv_object();
+  merge(input, props);
+  if (moving) {
+    zx_value value = u_get(state, "value"), style = zxv_object();
+    merge(style, u_read(props, "style"));
+    if (u_is(u_get(state, "type"), "fade")) {
+      u_set(style, "opacity", value);
+    } else {
+      zx_value away = zxv_method1(
+          value, "interpolate",
+          zxv_record("inputRange", zxv_list(zxv_number(0), zxv_number(1)),
+                     "outputRange",
+                     zxv_list(u_get(window_size(), "height"), zxv_number(0))));
+      u_set(style, "transform", zxv_list(zxv_record("translateY", away)));
+    }
+    u_set(input, "style", style);
+  }
+  return u_element(animated_dialog, input, zxv_array());
 }
 
 static zx_value safe_area(zx_value props) {
