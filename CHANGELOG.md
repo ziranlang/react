@@ -13,7 +13,8 @@
 - `PixelRatio`, `Dimensions` and `StyleSheet.hairlineWidth` know the display's scale on Linux, also before the first view.
 - A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
 - `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.
-- The compiler warns where a program sets a property that has no effect yet.
+- The compiler warns where a program sets a property that has no effect yet, for each component by trying every property React Native declares.
+- `TouchableWithoutFeedback` and `TouchableNativeFeedback` take a component as their child.
 - `TextInput` follows `autoCapitalize`, `autoCorrect`, `enterKeyHint` and `returnKeyType`, with sentences and Done as defaults.
 - Screen readers get `accessible` views as one element, `accessibilityHint` and the busy state.
 - `inverted` lists start at the other end, with upright rows. A list in a list of the same direction builds only the rows near the viewport of the outer one.

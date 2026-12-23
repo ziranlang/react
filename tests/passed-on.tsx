@@ -75,8 +75,25 @@ show("ProgressBarAndroid", {
 show("Text", { onPress: tell("press") });
 show("Text", { onPress: tell("press"), role: "button" });
 
-const wait = (time: number) => new Promise<void>((done) => setTimeout(done, time));
 const finger = { clientX: 5, clientY: 5, offsetX: 5, offsetY: 5 };
+
+/* The child of a touchable without a view of its own: an element or a component. */
+const { TouchableNativeFeedback, TouchableWithoutFeedback, View } = native;
+for (const [name, touchable] of [
+  ["without feedback", TouchableWithoutFeedback],
+  ["native feedback", TouchableNativeFeedback]
+] as [string, any][]) {
+  native.Around = () =>
+    React.createElement(
+      touchable,
+      { onPress: tell("press"), testID: "outer" },
+      React.createElement(View, { testID: "own" })
+    );
+  const { props } = elements("Around", {})[0]!;
+  console.log(name + ": " + props.id + " " + typeof props.onPointerUp);
+}
+
+const wait = (time: number) => new Promise<void>((done) => setTimeout(done, time));
 
 async function touch(name: string, props: any, time: number) {
   told.length = 0;

@@ -158,7 +158,49 @@ static zx_value text_capture(zx_value props) {
   return node;
 }
 
+/* A component as the child gets the press as properties of a view, like the rest. */
+static zx_value component_child(zx_value props, zx_value child) {
+  zx_value node = zxv_object(), out = zxv_object();
+  merge(node, child);
+  merge(out, u_get(child, "props"));
+  const char *own[] = {"children",      "style",         "disabled",    "onPress",
+                       "onPressIn",     "onPressOut",    "onLongPress", "delayPressIn",
+                       "delayPressOut", "delayLongPress"};
+  zx_value names = zxv_keys(props);
+  for (size_t i = 0; i < u_length(names); i++) {
+    zx_value name = u_at(names, i), value = zxv_get(props, name);
+    int passed = !u_is_undefined(value);
+    for (size_t j = 0; j < u_count(own); j++) {
+      passed &= !u_is(name, own[j]);
+    }
+    if (passed) {
+      zxv_set(out, name, value);
+    }
+  }
+  int disabled = zxv_truth(u_read(props, "disabled"));
+  zx_value handlers = use_pressability(disabled ? zxv_null() : props);
+  if (u_is_object(handlers)) {
+    merge(out, handlers);
+  }
+  u_set(node, "props", out);
+  return node;
+}
+
+/* The only child of a touchable without a view of its own, if it is a component. */
+static zx_value only_component(zx_value props) {
+  zx_value children = content(props), child = u_eval(u_at(children, 0));
+  return u_length(children) == 1 && u_is_object(child) &&
+                 u_is_object(u_get(child, "props")) &&
+                 !zxv_is_string(u_get(child, "tag"))
+             ? child
+             : zxv_undefined();
+}
+
 static zx_value child_capture(zx_value props) {
+  zx_value child = only_component(props);
+  if (u_is_object(child)) {
+    return component_child(props, child);
+  }
   zx_value node = touch_without_feedback(props);
   capture_press(u_get(node, "props"), props);
   return node;
@@ -179,6 +221,7 @@ static zx_value touch_pressable(zx_value props) {
 }
 
 static zx_value touch_child(zx_value props) {
-  return needs_capture(props) ? zxv_call1(captured_child, props)
-                              : touch_without_feedback(props);
+  return needs_capture(props) || u_is_object(only_component(props))
+             ? zxv_call1(captured_child, props)
+             : touch_without_feedback(props);
 }

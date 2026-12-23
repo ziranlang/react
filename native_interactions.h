@@ -149,21 +149,34 @@ static zx_value ripple_down(zx_value binding, zx_value args) {
 }
 
 static zx_value ripple_view(zx_value props) {
-  zx_value node = touch_without_feedback(props), attrs = u_get(node, "props"),
-           slot = zxv_call1(gesture_ref, zxv_null());
+  zx_value slot = zxv_call1(gesture_ref, zxv_null()), child = only_component(props);
   if (u_is_null(u_get(slot, "current"))) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
     u_set(slot, "current",
           zxv_concat(zxv_string("rn-feedback-"), zxv_to_string(last_handle)));
   }
-  if (!zxv_is_string(u_get(attrs, "id"))) {
-    u_set(attrs, "id", u_get(slot, "current"));
+  int component = u_is_object(child);
+  zx_value node = component ? child : touch_without_feedback(props),
+           attrs = u_get(node, "props"),
+           id = component ? view_id(props) : u_get(attrs, "id"), config = zxv_object();
+  if (component && !zxv_is_string(id)) {
+    id = u_read(props, "testID");
   }
-  zx_value binding = zxv_record("id", u_get(attrs, "id"), "props", props),
-           config = zxv_object();
+  if (component && !zxv_is_string(id)) {
+    id = view_id(attrs);
+  }
+  if (!zxv_is_string(id)) {
+    id = u_get(slot, "current");
+  }
+  zx_value binding = zxv_record("id", id, "props", props);
   merge(config, props);
   u_set(config, "onPressIn", zxv_bind(ripple_down, binding));
   u_set(config, "onPressOut", zxv_bind(ripple_release, binding));
+  if (component) {
+    u_set(config, "id", id);
+    return component_child(config, child);
+  }
+  u_set(attrs, "id", id);
   capture_press(attrs, config);
   return node;
 }
