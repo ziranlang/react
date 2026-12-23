@@ -204,3 +204,6 @@ const turn = () => {
 };
 check();
 turn();
+
+/* No window: this program only prints. */
+export {};

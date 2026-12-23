@@ -36,7 +36,7 @@ const Told = ({
     }}
     onLoad={(event: any) => {
       const { uri, width, height } = event.nativeEvent.source;
-      console.log(name, "load", uri === source.uri, width, height);
+      console.log(name, "load", uri === (rest.src ?? source.uri), width, height);
     }}
     onLoadEnd={() => console.log(name, "end")}
     onError={(event: any) => console.log(name, "error", event.nativeEvent.error)}
@@ -82,7 +82,14 @@ const pages: Record<string, () => any> = {
       />
     </View>
   ),
-  again: () => <Told name="again" source={{ uri: SERVER + "/red.png" }} />,
+  /* An address in `src` wins over the source. */
+  again: () => (
+    <Told
+      name="again"
+      src={SERVER + "/red.png"}
+      source={{ uri: SERVER + "/none.png" }}
+    />
+  ),
   slow: () => <Told name="slow" source={{ uri: SERVER + "/slow.png" }} />,
   asked: () => {
     asked();

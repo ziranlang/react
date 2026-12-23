@@ -4546,6 +4546,8 @@ export declare function useAnimatedValue(arg0: number): Animated.Value;
 
 export declare const LayoutAnimation: LayoutAnimationStatic;
 
+export declare function zx_view_AppRegistry(): import("ziran").Element;
+
 export declare function renderApplication(arg0: any): any;
 
 export declare const AppRegistry: AppRegistryStatic;

@@ -613,7 +613,11 @@ static zx_value image(zx_value props) {
     u_set(out, "aria-label", alt);
   }
   if (!u_is_object(picture)) {
-    /* Until there is a picture, the box shows its background and border. */
+    /* Until there is a picture, the box shows its background and border. It is a
+     * picture for a screen reader all the same. */
+    if (u_is_undefined(u_get(out, "role"))) {
+      u_set(out, "role", zxv_string("img"));
+    }
     return u_element(zxv_string("div"), out, zxv_array());
   }
   u_set(out, "src", picture);
@@ -1102,6 +1106,26 @@ static zx_value constants(zx_value values);
 #include "native_android.h"
 #include "native_types.h"
 #include "native_ignored.h"
+
+/* The window of a program that only registers its app, as React Native's index.js does.
+ * There, too, it is the native side that runs the app. */
+static zx_value app_window(void) {
+  zx_value running = zxv_keys(mounted_apps), names = registered_keys();
+  if (!u_length(running)) {
+    if (u_length(names) != 1) {
+      zxv_throw(zxv_error(
+          u_length(names)
+              ? zxv_concat(zxv_string("AppRegistry has several apps and none runs: "),
+                           zxv_json_stringify(names))
+              : zxv_string("AppRegistry has no app: call registerComponent")));
+    }
+    zx_value first = zxv_record("rootTag", zxv_number(1), "initialProps", zxv_object());
+    run_application(u_at(names, 0), first, zxv_number(1));
+    running = zxv_keys(mounted_apps);
+  }
+  return u_element(zxv_string("window"), zxv_record("title", u_at(names, 0)),
+                   zxv_list(app_view(u_at(running, 0))));
+}
 
 zx_value react_android_sync(zx_value op, zx_value args) {
   return host_sync(op, args);
@@ -1635,6 +1659,7 @@ static void zx_module_init(void) {
       "VirtualizedSectionListProps) => any;\n"
       "export declare const AppRegistry: AppRegistryStatic;\n"
       "export declare const renderApplication: (rootTag: any) => any;\n"
+      "export declare const zx_view_AppRegistry: () => Element;\n"
       "export declare const LayoutAnimation: LayoutAnimationStatic;\n"
       "export interface PanResponderInstance { getInteractionHandle(): number | "
       "undefined; panHandlers: GestureResponderHandlers; }\n"
@@ -1830,6 +1855,7 @@ static void zx_module_init(void) {
   zxv_export("VirtualizedSectionList", pure_list(virtual_sections));
   zxv_export("AppRegistry", app_registry());
   zxv_export("renderApplication", zxv_callback(app_view));
+  zxv_export("zx_view_AppRegistry", zxv_callback(app_window));
   gesture_ref = zxv_import("./react.c", "react_ref");
   anim_ref = gesture_ref;
   ahead_host = zxv_undefined();

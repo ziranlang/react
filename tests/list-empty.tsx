@@ -39,3 +39,6 @@ for (const mode of ["element", "component", "created"]) {
   AppRegistry.unmountApplicationComponentAtRootTag(81);
 }
 console.log("FlatList empty element and component pass");
+
+/* No window: this program only prints. */
+export {};

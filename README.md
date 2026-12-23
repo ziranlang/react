@@ -97,9 +97,12 @@ module objects on NativeModules and look them up with TurboModuleRegistry.
 The registry only exposes modules registered in the running app.
 
 Use `AppRegistry.registerComponent("Example", () => App)` to register a
-component. The host calls `AppRegistry.runApplication` with a numeric `rootTag`
-and optional `initialProps`, then calls `renderApplication(rootTag)` when the
-ZX surface refreshes. `unmountApplicationComponentAtRootTag` releases that
+component. A program that does only that, as React Native's own `index.js`, needs
+no more: Ziran opens the window and runs the app. With several apps registered,
+the program names the one to start with `AppRegistry.runApplication` and a
+numeric `rootTag`. A program that exports something opens no window by itself;
+`export {}` is enough. An app that wants its own `<window>` puts
+`renderApplication(rootTag)` into it. `unmountApplicationComponentAtRootTag` releases that
 root and runs effect cleanups. `setSurfaceProps` preserves the mounted tree
 when the tag and root component match. `getRunnable` and `getSections` return
 callable entries. `getRegistry` returns a snapshot.
@@ -214,7 +217,7 @@ import { createPortal } from "react-dom";
 
 function App() {
   const [count, setCount] = useState(0);
-  return <button onClick={() => setCount(n => n + 1)}>{count}</button>;
+  return <button onClick={() => setCount((n) => n + 1)}>{count}</button>;
 }
 
 const root = createRoot(document.getElementById("root")!);
