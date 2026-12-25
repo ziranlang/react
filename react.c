@@ -448,6 +448,18 @@ static zx_value committed_layout(zx_value frame, zx_value view) {
 
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
+  /* AppRegistry caches the resolved component tree. A resized surface is a
+   * new render input even when no hook or property changed. */
+  if (zxv_truth(u_get(frame, "resolvedRoot")) &&
+      zxv_truth(u_get(zxv_ui_capabilities(), "viewport"))) {
+    zx_value size = zxv_viewport(), previous = u_get(frame, "surfaceSize");
+    if (!u_is_object(previous) ||
+        !zxv_equal(u_get(size, "width"), u_get(previous, "width")) ||
+        !zxv_equal(u_get(size, "height"), u_get(previous, "height"))) {
+      u_set(frame, "surfaceSize", size);
+      u_set(frame, "changed", zxv_boolean(1));
+    }
+  }
   wake_settled(frame);
   in_place = !u_is_object(layout_queue) || (!u_is_object(u_get(layout_queue, "next")) &&
                                             !u_is_object(u_get(frame, "layoutRun")));
