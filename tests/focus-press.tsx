@@ -7,6 +7,7 @@ const App = () => (
       <Pressable
         key={name}
         style={{ height: 60, backgroundColor: "#ffff00" }}
+        onLongPress={() => console.log("held", name)}
         onPress={() => console.log("pressed", name)}
       >
         <Text>{name}</Text>

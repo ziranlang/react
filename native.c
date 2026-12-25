@@ -253,8 +253,9 @@ static void press_handlers(zx_value out, zx_value props) {
     /* The finger of a view that answers to contacts; here a click has to arrive. */
     zxv_delete_property(out, zxv_string("onPointerDown"));
   }
-  const char *from[] = {"onPress", "onPressIn", "onPressOut", "onPressOut"};
-  const char *to[] = {"onClick", "onPointerDown", "onPointerUp", "onPointerCancel"};
+  /* A secondary click requests the same actions as a touch hold. */
+  const char *from[] = {"onLongPress", "onPress", "onPressIn", "onPressOut", "onPressOut"};
+  const char *to[] = {"onContextMenu", "onClick", "onPointerDown", "onPointerUp", "onPointerCancel"};
   for (size_t i = 0; i < u_count(from); i++) {
     zx_value fn = u_get(props, from[i]);
     if (u_is_function(fn)) {
