@@ -207,7 +207,10 @@ static zx_value refresh_color(zx_value colors, double index) {
 }
 
 static zx_value refresh_spins(zx_value state, double size, zx_value colors) {
-  double rounds = (zxv_now() - u_num(state, "began")) / REFRESH_ROUND,
+  /* The first frame precedes the effect that starts the animation clock. */
+  zx_value began = u_get(state, "began");
+  double elapsed = zxv_is_number(began) ? zxv_now() - u_value_number(began) : 0;
+  double rounds = elapsed / REFRESH_ROUND,
          round = floor(rounds), part = rounds - round, from = 0, length = 0;
   if (part < 0.5) {
     length = 0.79 * easing_curve(2 * part, 0.4, 0, 0.2, 1) + 0.01;

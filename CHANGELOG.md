@@ -12,7 +12,7 @@
 - A React Native text runs in the direction of its first letter, and a `TextInput` stands on the side where its text begins, as on Android.
 - Text starts on the right in a view with `direction: "rtl"`, and horizontal lists begin there. In that direction `contentOffset.x` counts from the right end.
 - A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
-- `RefreshControl` looks and moves as on Android: a disc with an arc comes over the list, which stays in its place. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
+- `RefreshControl` starts at the same angle and color each time. Its disc moves over the list without shifting the rows. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
 - `ActivityIndicator` takes every way to write a color.
 - `TextInput` has `selectTextOnFocus` and `selection`, and its ref `setSelection`, `clear`, `isFocused` and `getNativeRef`.
 - `Pressable` has `android_ripple`, with its color, `alpha`, `radius` and `borderless`.
