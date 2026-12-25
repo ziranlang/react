@@ -375,11 +375,18 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
 
 /* Another view took the contact from the pressed one. */
 static void press_cancelled(zx_value event) {
+  if (!u_is_object(pressing)) {
+    return;
+  }
   zx_value start = u_get(pressing, "start");
   if (u_is_object(start)) {
     u_set(pressing, "start", zxv_undefined());
     call_responder(u_get(pressing, "handlers"), "onResponderTerminate", event);
-    call_responder(u_get(pressing, "own"), "onResponderTerminate", event);
+    /* Only Text supplies a second set of responder handlers. */
+    zx_value own = u_get(pressing, "own");
+    if (u_is_object(own)) {
+      call_responder(own, "onResponderTerminate", event);
+    }
   }
 }
 
