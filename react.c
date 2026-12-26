@@ -30,7 +30,8 @@ static zx_value instance(zx_value render) {
   if (!u_is_object(empty_children)) {
     empty_children = zxv_object();
   }
-  return zxv_record("render", render, "hooks", zxv_array(), "children", empty_children);
+  return zxv_record("render", render, "hooks", zxv_array(), "children", empty_children,
+                    "cursor", zxv_number(0));
 }
 
 /* Where the view renderer stands inside the active component: a path of child
@@ -327,6 +328,29 @@ static void draw_stirred(zx_value owner, zx_value frame) {
   }
 }
 
+/* A new child has no previous pass to clear. Roots can be invalidated before
+ * their first draw. A failed draw also leaves a mark, so retries reset it. */
+static void begin_draw(zx_value frame, int kept, int root) {
+  if (root || !u_is_undefined(u_get(frame, "drawn"))) {
+    u_set(frame, "stirred", zxv_undefined());
+    u_set(frame, "dirty", zxv_boolean(0));
+    u_set(frame, "kept", zxv_boolean(kept));
+    if (kept) {
+      u_number(frame, "lazyAt", 0);
+    } else {
+      u_number(frame, "cursor", 0);
+      u_set(frame, "changed", zxv_boolean(0));
+      u_set(frame, "contexts", zxv_undefined());
+    }
+  }
+  u_set(frame, "drawn", zxv_boolean(0));
+  u_set(frame, "next", empty_children);
+  if (u_is_object(u_get(frame, "dom"))) {
+    u_number(frame, "ordinal", 0);
+    u_set(frame, "order", zxv_array());
+  }
+}
+
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) {
   int kept = output_stands(frame, source);
   if (kept && !zxv_truth(u_get(frame, "dirty"))) {
@@ -351,25 +375,12 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   int first = place_first, depth = place_depth;
   active = frame;
   list_filled = zxv_undefined();
-  u_set(frame, "stirred", zxv_undefined());
   enter_place(zxv_string(""));
-  u_set(frame, "dirty", zxv_boolean(0));
-  /* Only replay needs a read cursor. Fresh bindings append to the array. */
+  begin_draw(frame, kept, root);
+  zx_value view;
   if (kept) {
-    u_number(frame, "lazyAt", 0);
-  }
-  u_set(frame, "kept", zxv_boolean(kept));
-  u_set(frame, "drawn", zxv_boolean(0));
-  u_set(frame, "next", empty_children);
-  if (u_is_object(u_get(frame, "dom"))) {
-    u_number(frame, "ordinal", 0);
-    u_set(frame, "order", zxv_array());
-  }
-  zx_value view = u_get(frame, "output");
-  if (!kept) {
-    u_number(frame, "cursor", 0);
-    u_set(frame, "changed", zxv_boolean(0));
-    u_set(frame, "contexts", zxv_undefined());
+    view = u_get(frame, "output");
+  } else {
     u_set(frame, "lazy",
           u_is_object(u_get(frame, "dom")) ? zxv_undefined() : zxv_null());
     zx_value render = u_get(frame, "render");
