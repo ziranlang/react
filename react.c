@@ -238,17 +238,25 @@ static zx_value snapshot_children(zx_value child) {
     zx_value own = element_key(child), base = place_base, result = zxv_object();
     int first = place_first;
     name_control(result, tag, u_get(child, "props"), own);
-    if (!no_key(own) || !u_is(tag, "div")) {
-      zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
-      enter_place(zxv_concat(named_place(own), name));
-    }
     zx_value keys = zxv_keys(child);
     for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
       zx_value key = u_at(keys, i), value = zxv_get(child, key);
-      zxv_set(result, key,
-              u_is(key, "children") ? snapshot_children(value)
-              : u_is(key, "props")  ? view_props(u_get(child, "tag"), value)
-                                    : value);
+      if (u_is(key, "children")) {
+        /* A leaf needs its own control name but has no descendant paths to
+         * build. Keep the snapshot independent of the source child array. */
+        if (zxv_value_type(value) == ZXV_ARRAY && !zxv_length(value)) {
+          value = zxv_array();
+        } else {
+          if (!no_key(own) || !u_is(tag, "div")) {
+            zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
+            enter_place(zxv_concat(named_place(own), name));
+          }
+          value = snapshot_children(value);
+        }
+      } else if (u_is(key, "props")) {
+        value = view_props(tag, value);
+      }
+      zxv_set(result, key, value);
     }
     place_base = base;
     place_first = first;

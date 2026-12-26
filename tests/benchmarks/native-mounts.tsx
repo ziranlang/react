@@ -1,9 +1,13 @@
 // Keyed tile turnover without image decoding or presentation.
 import { component, useState } from "../../index.c";
-import { AppRegistry, renderApplication, View } from "../../native.c";
+import { AppRegistry, Image, renderApplication, View } from "../../native.c";
 
 let advance = (_: number) => {};
 let mounts = 0;
+let pictures = false;
+let images = 0;
+const source = { __ziranImage: 17, mime: "image/png" };
+const style = { width: 138, height: 82, borderRadius: 2 };
 const Tile = component((props: any) => {
   const [id] = useState(() => {
     mounts++;
@@ -11,6 +15,9 @@ const Tile = component((props: any) => {
   });
   if (id !== props.id) {
     throw new Error("tile identity changed");
+  }
+  if (pictures) {
+    return <Image source={source} style={style} accessibilityLabel={String(id)} />;
   }
   return <View accessibilityLabel={String(id)} />;
 });
@@ -34,15 +41,23 @@ function visit(node: any) {
   } else if (Array.isArray(node)) {
     node.forEach(visit);
   } else if (node?.children) {
+    if (node.tag === "img") {
+      images++;
+    }
     visit(node.children);
   }
 }
 
 function render() {
+  const before = images;
   visit(renderApplication(1));
+  if (pictures && images - before !== 32) {
+    throw new Error(`image count ${images - before}`);
+  }
 }
 
-export function probe() {
+export function probe(withImages = false) {
+  pictures = withImages;
   AppRegistry.registerComponent("Tiles", () => Screen);
   AppRegistry.runApplication("Tiles", { rootTag: 1 });
   render();
