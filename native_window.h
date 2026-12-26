@@ -2,10 +2,6 @@
  * VirtualizeUtils.js and ListMetricsAggregator.js: the rows around the viewport, a
  * batch at a time. Rows without getItemLayout are measured where they are drawn. */
 
-typedef struct Frame {
-  double offset, length;
-} Frame;
-
 typedef struct Cells {
   double first, last;
 } Cells;
@@ -48,8 +44,7 @@ static zx_value list_key(zx_value state, zx_value item, double index) {
 /* A row that was measured, or that the app describes. */
 static int cell_frame(zx_value state, double index, Frame *frame) {
   if (zxv_truth(u_get(state, "layout"))) {
-    zx_value known = list_frame(u_get(state, "props"), u_get(state, "items"), index);
-    *frame = (Frame){u_num(known, "offset"), u_num(known, "length")};
+    *frame = list_frame(u_get(state, "props"), u_get(state, "items"), index);
     return 1;
   }
   zx_value cell =
