@@ -169,3 +169,79 @@ export function galleryProbe() {
   }
   console.log("gallery layouts", queries);
 }
+
+// Keep a full window in motion, including a pinned group at the start. Count
+// actual item reads so a skipped update cannot look like faster scrolling.
+export function retainedProbe() {
+  let reads = 0;
+  let renders = 0;
+  const list = {
+    ...props,
+    windowSize: 11,
+    onEndReachedThreshold: 12,
+    onStartReachedThreshold: 12,
+    keyExtractor: (item: (typeof data)[number]) => {
+      reads++;
+      return item.id;
+    },
+    renderItem: ({ item }: any) => {
+      renders++;
+      return createElement(Text, { style: { height: item.length } }, item.id);
+    }
+  };
+  AppRegistry.registerComponent("Retained", () => () => createElement(FlatList, list));
+  AppRegistry.runApplication("Retained", { rootTag: 3 });
+  const render = () => scrollport((renderApplication(3) as any).children[0]());
+  const target = {
+    scrollTop: 0,
+    scrollLeft: 0,
+    clientHeight: 600,
+    clientWidth: 360,
+    scrollHeight: 500000,
+    scrollWidth: 360
+  };
+  const event = { currentTarget: target };
+  let node = render();
+  node.props.onScrollLayout(event);
+  node = render();
+  const move = (delta: number) => {
+    target.scrollTop += delta;
+    node.props.onScroll(event);
+    node = render();
+  };
+  for (let i = 0; i < 100; i++) {
+    move(100);
+  }
+  for (let sample = 0; sample < 9; sample++) {
+    reads = 0;
+    renders = 0;
+    const start = performance.now();
+    for (let i = 0; i < 40; i++) {
+      move(sample % 2 ? -100 : 100);
+    }
+    const elapsed = performance.now() - start;
+    const mounted = new Set<number>();
+    collectRows(node.children, mounted);
+    const top = target.scrollTop / 100;
+    for (let i = 0; i < 6; i++) {
+      if (!mounted.has(i) || !mounted.has(top + i)) {
+        throw new Error(`Missing pinned or visible cell ${i} at ${top}`);
+      }
+    }
+    // Six pinned rows plus 11 six-row viewports and the leading boundary.
+    // Only the incoming row and the changed leading separator should render.
+    if (mounted.size !== 73 || reads !== 40 * 73 || renders !== 40 * 2) {
+      throw new Error(
+        `Unexpected turnover: ${mounted.size} rows, ${reads} reads, ${renders} renders`
+      );
+    }
+    console.log(
+      "retained",
+      Math.round(elapsed * 100) / 100,
+      mounted.size,
+      reads,
+      renders
+    );
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(3);
+}

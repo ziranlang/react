@@ -1,4 +1,5 @@
-import { galleryProbe, probe } from "./list-window";
+import { galleryProbe, probe, retainedProbe } from "./list-window";
 
 probe();
 galleryProbe();
+retainedProbe();

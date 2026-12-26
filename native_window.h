@@ -31,10 +31,13 @@ static zx_value item_id(zx_value props, zx_value item, double index) {
   return is_nothing(key) ? zxv_to_string(zxv_number(index)) : key;
 }
 
-static zx_value list_item(zx_value state, double index) {
-  zx_value items = u_get(state, "items"), getter = u_get(state, "getter");
+static zx_value data_item(zx_value items, zx_value getter, double index) {
   return u_is_function(getter) ? zxv_call2(getter, items, zxv_number(index))
                                : u_at(items, (size_t)index);
+}
+
+static zx_value list_item(zx_value state, double index) {
+  return data_item(u_get(state, "items"), u_get(state, "getter"), index);
 }
 
 static zx_value list_key(zx_value state, zx_value item, double index) {

@@ -337,7 +337,7 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
   /* React Native's FlatList draws its rows again whenever its owner draws it. */
   if (!zxv_equal(u_get(state, "props"), props)) {
     u_number(state, "pass", u_num(state, "pass") + 1);
-    u_set(state, "rowElements", zxv_object());
+    u_set(state, "rowRegions", zxv_undefined());
   }
   int across = zxv_truth(u_read(props, "horizontal"));
   if (!fresh && across != zxv_truth(u_get(state, "horizontal"))) {
@@ -544,25 +544,39 @@ static void list_spacer(zx_value rows, zx_value state, double first, double last
   u_push(rows, spacer);
 }
 
-static void list_cells(zx_value rows, zx_value state, zx_value next_rows, double first,
-                       double last) {
-  zx_value old_rows = u_get(state, "rowElements");
-  zx_value props = u_get(state, "props"), previous = zxv_undefined(),
+/* Store one dense array per mounted region. Even far down a long list the
+ * storage is proportional to the window, with no string keys for indices.
+ * Both passes visit regions in order. A new region can span several old ones. */
+static void list_cells(zx_value rows, zx_value state, zx_value next_regions,
+                       Cells region) {
+  zx_value regions = u_get(state, "rowRegions"), cells = zxv_array();
+  size_t cursor = 0, count = u_length(regions);
+  zx_value cached = zxv_undefined();
+  double first = 0, last = -1;
+  zx_value items = u_get(state, "items"), getter = u_get(state, "getter"),
+           focus = u_get(state, "focusKey"), previous = zxv_undefined(),
+           props = u_get(state, "props"),
            separator = u_get(props, "ItemSeparatorComponent");
   /* Most lists have no sticky rows. Avoid searching for a header and resolving
    * its placement for every retained cell in that case. */
   int sticky = zxv_truth(u_get(props, "stickySections")) ||
                !u_is_undefined(u_get(props, "stickyHeaderIndices"));
   double end = u_num(state, "count") - 1;
-  for (double i = first; i <= last; i++) {
-    zx_value item = list_item(state, i), key = list_key(state, item, i);
-    if (zxv_equal(key, u_get(state, "focusKey"))) {
+  for (double i = region.first; i <= region.last; i++) {
+    while (i > last && cursor < count) {
+      zx_value old_region = u_at(regions, cursor++);
+      cached = u_get(old_region, "cells");
+      first = u_num(old_region, "first");
+      last = first + u_length(cached) - 1;
+    }
+    zx_value item = data_item(items, getter, i),
+             key = zxv_to_string(item_id(props, item, i));
+    if (zxv_equal(key, focus)) {
       u_number(state, "focusIndex", i);
     }
-    /* A window update can keep most of its cells. The owner pass invalidates
-     * the whole table. Still read the item and key on every visit: an opaque
-     * getter may return a new object, and the edge separator may have moved. */
-    zx_value slot = zxv_to_string(zxv_number(i)), cell = zxv_get(old_rows, slot),
+    /* Check each item and key even in the overlap. Opaque getters can return
+     * fresh objects and the first row can have a different separator. */
+    zx_value cell = i >= first && i <= last ? u_at(cached, i - first) : zxv_undefined(),
              between = i < end ? separator : zxv_undefined(),
              stuck = sticky ? stuck_mode(state, sticky_before(state, i + 1) == i)
                             : zxv_undefined();
@@ -584,14 +598,15 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_rows, double
                      "pass", u_get(state, "pass"), "stuck", stuck));
       u_set(cell, "key", key);
     }
-    zxv_set(next_rows, slot, cell);
+    u_push(cells, cell);
     u_push(rows, cell);
     previous = key;
   }
+  u_push(next_regions, zxv_record("first", zxv_number(region.first), "cells", cells));
 }
 
 static void list_rows(zx_value rows, zx_value state) {
-  zx_value next_rows = zxv_object();
+  zx_value next_regions = zxv_array();
   Cells regions[MAX_REGIONS];
   double count = u_num(state, "count"), next = 0;
   int amount = list_regions(state, regions),
@@ -600,10 +615,10 @@ static void list_rows(zx_value rows, zx_value state) {
     if (regions[i].first > next && spacers) {
       list_spacer(rows, state, next, regions[i].first - 1, 0);
     }
-    list_cells(rows, state, next_rows, regions[i].first, regions[i].last);
+    list_cells(rows, state, next_regions, regions[i]);
     next = regions[i].last + 1;
   }
-  u_set(state, "rowElements", next_rows);
+  u_set(state, "rowRegions", next_regions);
   if (next < count && spacers) {
     list_spacer(rows, state, next, count - 1, 1);
   }
