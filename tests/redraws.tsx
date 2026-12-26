@@ -177,6 +177,42 @@ function clonedTiles() {
   expect(text(replacement), "three", "explicit child wins");
 }
 
+// A component gets one child directly and a group as a list. The intrinsic
+// host node below it keeps its original children across repeated renders.
+function snapshotChildren() {
+  let advance = (_: number) => {};
+  const label = createElement("span", null, "label");
+  const original = (label as any).children;
+  function Grouped({ children }: any) {
+    return <Text>{Array.isArray(children) ? children.join("+") : children}</Text>;
+  }
+  function Screen() {
+    const [step, set] = useState(0);
+    advance = set;
+    return (
+      <View>
+        {label}
+        {step === 0 ? (
+          <Grouped>one</Grouped>
+        ) : (
+          <Grouped>
+            {"two"}
+            {"three"}
+          </Grouped>
+        )}
+      </View>
+    );
+  }
+  AppRegistry.registerComponent("snapshots", () => Screen);
+  AppRegistry.runApplication("snapshots", { rootTag: 74 });
+  expect(text(renderApplication(74)), "labelone", "single child");
+  advance(1);
+  expect(text(renderApplication(74)), "labeltwo+three", "sibling children");
+  expect((label as any).children, original, "source child list");
+  expect(original[0], "label", "source child");
+  AppRegistry.unmountApplicationComponentAtRootTag(74);
+}
+
 // A parent can schedule its own effects before a child schedules the same
 // phases. A pass with only parent work must not hide later child updates.
 function effectOrder() {
@@ -233,6 +269,7 @@ function effectOrder() {
 /* React calls a component for its own state, a context it reads or new props, and
  * not because something below it changed. */
 export function probe() {
+  snapshotChildren();
   effectOrder();
   clonedTiles();
   optionalProps();

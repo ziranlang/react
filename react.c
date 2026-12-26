@@ -68,12 +68,13 @@ static zx_value snapshot_group(zx_value node) {
 }
 
 /* An element created with a component type renders as that component. */
-static zx_value snapshot_component(zx_value node) {
-  zx_value type = u_get(node, "tag"), key = element_key(node);
-  zx_value props = zxv_object(), children = u_get(node, "children");
-  copy_props(props, u_get(node, "props"), key);
-  if (u_length(children) && u_is_undefined(u_get(props, "children"))) {
-    u_set(props, "children", u_length(children) == 1 ? u_at(children, 0) : children);
+static zx_value snapshot_component(zx_value node, zx_value type, zx_value source,
+                                   zx_value children) {
+  zx_value key = element_key(node), props = zxv_object();
+  copy_props(props, source, key);
+  size_t count = (size_t)zxv_length(children);
+  if (count && u_is_undefined(u_get(props, "children"))) {
+    u_set(props, "children", count == 1 ? u_at(children, 0) : children);
   }
   return draw(mount_child(type, type, key), props, node, 0);
 }
@@ -144,6 +145,37 @@ static void name_control(zx_value result, zx_value tag, zx_value props, zx_value
   u_set(result, "place", zxv_concat(name, named_place(key)));
 }
 
+/* A host element gets its own snapshot. Leave the source and its children
+ * untouched so a later render can use them again. */
+static zx_value snapshot_host(zx_value child, zx_value tag) {
+  zx_value own = element_key(child), base = place_base, result = zxv_object();
+  int first = place_first;
+  name_control(result, tag, u_get(child, "props"), own);
+  zx_value keys = zxv_keys(child);
+  for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
+    zx_value key = u_at(keys, i), value = zxv_get(child, key);
+    if (u_is(key, "children")) {
+      /* A leaf needs its own control name but has no descendant paths to
+       * build. Keep the snapshot independent of the source child array. */
+      if (zxv_value_type(value) == ZXV_ARRAY && !zxv_length(value)) {
+        value = zxv_array();
+      } else {
+        if (!no_key(own) || !u_is(tag, "div")) {
+          zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
+          enter_place(zxv_concat(named_place(own), name));
+        }
+        value = snapshot_children(value);
+      }
+    } else if (u_is(key, "props")) {
+      value = view_props(tag, value);
+    }
+    zxv_set(result, key, value);
+  }
+  place_base = base;
+  place_first = first;
+  return result;
+}
+
 /* An intrinsic TSX child is a lazy binding. Resolve children in the owning
  * render before memoizing its result, leaving event callbacks in props intact. */
 static zx_value snapshot_children(zx_value child) {
@@ -159,46 +191,27 @@ static zx_value snapshot_children(zx_value child) {
   if (zxv_is_array(child)) {
     return snapshot_list(child);
   }
-  if (u_is_object(child) && zxv_is_array(u_get(child, "children"))) {
-    if (u_is_object(u_get(child, "component"))) {
-      return draw_component(u_get(child, "component"), u_get(child, "props"),
-                            u_get(child, "key"));
-    }
-    zx_value tag = u_get(child, "tag");
-    if (u_is(tag, "#fragment") && valid_element(child)) {
-      return snapshot_group(child);
-    }
-    if (u_is_function(tag) && valid_element(child)) {
-      return snapshot_component(child);
-    }
-    zx_value own = element_key(child), base = place_base, result = zxv_object();
-    int first = place_first;
-    name_control(result, tag, u_get(child, "props"), own);
-    zx_value keys = zxv_keys(child);
-    for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
-      zx_value key = u_at(keys, i), value = zxv_get(child, key);
-      if (u_is(key, "children")) {
-        /* A leaf needs its own control name but has no descendant paths to
-         * build. Keep the snapshot independent of the source child array. */
-        if (zxv_value_type(value) == ZXV_ARRAY && !zxv_length(value)) {
-          value = zxv_array();
-        } else {
-          if (!no_key(own) || !u_is(tag, "div")) {
-            zx_value name = zxv_is_string(tag) ? tag : zxv_string("#");
-            enter_place(zxv_concat(named_place(own), name));
-          }
-          value = snapshot_children(value);
-        }
-      } else if (u_is(key, "props")) {
-        value = view_props(tag, value);
-      }
-      zxv_set(result, key, value);
-    }
-    place_base = base;
-    place_first = first;
-    return result;
+  if (!u_is_object(child)) {
+    return child;
   }
-  return child;
+  zx_value children = u_get(child, "children");
+  if (!zxv_is_array(children)) {
+    return child;
+  }
+  zx_value descriptor = u_get(child, "component");
+  if (!u_is_undefined(descriptor) && u_is_object(descriptor)) {
+    return draw_component(descriptor, u_get(child, "props"), u_get(child, "key"));
+  }
+  zx_value tag = u_get(child, "tag");
+  int component = u_is_function(tag);
+  if (component || u_is(tag, "#fragment")) {
+    zx_value props = u_get(child, "props");
+    if (u_is_object(props)) {
+      return component ? snapshot_component(child, tag, props, children)
+                       : snapshot_group(child);
+    }
+  }
+  return snapshot_host(child, tag);
 }
 
 /* As in React, a component is called again only for its own state, a context it
@@ -288,7 +301,7 @@ static void begin_draw(zx_value frame, int kept, int root, int in_dom) {
 
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) {
   zx_value dom = u_get(frame, "dom");
-  int in_dom = u_is_object(dom);
+  int in_dom = zxv_value_type(dom) == ZXV_OBJECT;
   int kept = !in_dom && output_stands(frame, source);
   if (kept && !zxv_truth(u_get(frame, "dirty"))) {
     if (!root || zxv_truth(u_get(frame, "resolvedRoot"))) {
@@ -540,7 +553,7 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
 static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zx_value next = u_get(active, "next"), previous = u_get(active, "children");
   zx_value dom = u_get(active, "dom"), identity;
-  int in_dom = u_is_object(dom);
+  int in_dom = zxv_value_type(dom) == ZXV_OBJECT;
   if (!in_dom) {
     /* Native child positions already come from the snapshot path. */
     identity = named_place(u_eval(key));
@@ -599,17 +612,18 @@ static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key
   if (!zxv_truth(u_get(descriptor, "memo"))) {
     return draw(frame, props, props, 0);
   }
-  zx_value source = props, before = u_get(frame, "props");
+  zx_value before = u_get(frame, "props");
   if (zxv_truth(u_get(frame, "mounted")) &&
       same_props(before, props, u_get(descriptor, "compare"))) {
-    source = props = before;
+    props = before;
     if (!zxv_truth(u_get(frame, "dirty"))) {
-      u_set(active, "memoView", u_get(frame, "view"));
-      return u_get(frame, "view");
+      zx_value view = u_get(frame, "view");
+      u_set(active, "memoView", view);
+      return view;
     }
   }
-  zx_value view = draw(frame, props, source, 0);
-  u_set(frame, "props", source);
+  zx_value view = draw(frame, props, props, 0);
+  u_set(frame, "props", props);
   u_set(active, "memoView", view);
   return view;
 }
