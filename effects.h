@@ -151,49 +151,62 @@ static void disconnect_effects(zx_value frame) {
   }
 }
 
-/* Effects are sparse in a table or long list. Mark only the paths from
- * scheduling components to their root, preserving child-first commit order.
- * Removing a subtree still runs detach_effect independently of these bits. */
+/* The low bits mark phases pending anywhere in this subtree. The next
+ * three flag work below this frame. An effect on the list itself need not visit
+ * every row. Keep the tree as the source of child order and membership. */
+enum { INSERTION = 1, LAYOUT = 2, PASSIVE = 4, CHILD_SHIFT = 3 };
+
 static int phase_bit(const char *phase) {
-  return !strcmp(phase, "insertion") ? 1 : !strcmp(phase, "layout") ? 2 : 4;
+  return !strcmp(phase, "insertion") ? INSERTION
+         : !strcmp(phase, "layout")  ? LAYOUT
+                                     : PASSIVE;
+}
+
+static int effect_mask(zx_value frame) {
+  zx_value value = u_get(frame, "effectMask");
+  return zxv_is_number(value) ? (int)zxv_as_number(value) : 0;
 }
 
 static void mark_effects(zx_value frame, const char *phase) {
-  int bit = phase_bit(phase);
+  int bit = phase_bit(phase), mark = bit;
   while (u_is_object(frame)) {
-    int mask = (int)u_num(frame, "effectMask");
-    if (mask & bit) {
+    int mask = effect_mask(frame);
+    if ((mask & mark) == mark) {
       break;
     }
-    u_number(frame, "effectMask", mask | bit);
+    u_number(frame, "effectMask", mask | mark);
+    mark = bit | (bit << CHILD_SHIFT);
     frame = u_get(frame, "parent");
   }
 }
 
-static void commit_effects(zx_value frame, const char *phase, int bit) {
-  int mask = (int)u_num(frame, "effectMask");
-  if (!(mask & bit)) {
-    return;
-  }
-  u_number(frame, "effectMask", mask & ~bit);
+static void commit_effects(zx_value frame, const char *phase, int bit, int mask) {
+  int below = bit << CHILD_SHIFT;
+  u_number(frame, "effectMask", mask & ~(bit | below));
   if (zxv_truth(u_get(frame, "hidden"))) {
-    if (!strcmp(phase, "insertion")) {
+    if (bit == INSERTION) {
       disconnect_effects(frame);
     }
     return;
   }
-  zx_value children = u_get(frame, "children"), keys = child_keys(children);
-  for (size_t i = 0, count = u_length(keys); i < count; i++) {
-    commit_effects(zxv_get(children, u_at(keys, i)), phase, bit);
+  if (mask & below) {
+    zx_value children = u_get(frame, "children"), keys = child_keys(children);
+    for (size_t i = 0, count = u_length(keys); i < count; i++) {
+      zx_value child = zxv_get(children, u_at(keys, i));
+      int child_mask = effect_mask(child);
+      if (child_mask & bit) {
+        commit_effects(child, phase, bit, child_mask);
+      }
+    }
   }
   zx_value pending = u_get(frame, phase);
   if (u_is_undefined(pending)) {
     return;
   }
-  for (size_t i = 0; i < u_length(pending); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(pending); i++) {
     cleanup(u_at(pending, i));
   }
-  for (size_t i = 0; i < u_length(pending); i++) {
+  for (size_t i = 0; i < (size_t)zxv_length(pending); i++) {
     zx_value slot = u_at(pending, i);
     zx_value stop = zxv_call0(u_get(slot, "setup"));
     if (u_is_function(stop)) {
@@ -204,7 +217,10 @@ static void commit_effects(zx_value frame, const char *phase, int bit) {
 }
 
 static void commit(zx_value frame, const char *phase) {
-  commit_effects(frame, phase, phase_bit(phase));
+  int bit = phase_bit(phase), mask = effect_mask(frame);
+  if (mask & bit) {
+    commit_effects(frame, phase, bit, mask);
+  }
 }
 
 static void enqueue(zx_value slot, const char *phase, zx_value setup) {

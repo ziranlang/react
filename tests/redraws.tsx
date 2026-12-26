@@ -7,6 +7,8 @@ import {
   memo,
   useContext,
   useEffect,
+  useInsertionEffect,
+  useLayoutEffect,
   useState
 } from "../index.c";
 import { AppRegistry, renderApplication, Text, View } from "../native.c";
@@ -175,9 +177,63 @@ function clonedTiles() {
   expect(text(replacement), "three", "explicit child wins");
 }
 
+// A parent can schedule its own effects before a child schedules the same
+// phases. A pass with only parent work must not hide later child updates.
+function effectOrder() {
+  const events: string[] = [];
+  let changeParent = (_: number) => {};
+  let changeChild = (_: number) => {};
+  function usePhases(name: string, value: number) {
+    const record = (phase: string) => () => {
+      events.push(phase + name + value);
+      return () => {
+        events.push("-" + phase + name + value);
+      };
+    };
+    useInsertionEffect(record("i"), [value]);
+    useLayoutEffect(record("l"), [value]);
+    useEffect(record("p"), [value]);
+  }
+  const Child = memo(() => {
+    const [value, change] = useState(0);
+    changeChild = change;
+    usePhases("c", value);
+    return <Text>{value}</Text>;
+  });
+  function Parent() {
+    const [value, change] = useState(0);
+    changeParent = change;
+    usePhases("a", value);
+    return <Child />;
+  }
+  AppRegistry.registerComponent("phases", () => Parent);
+  AppRegistry.runApplication("phases", { rootTag: 73 });
+  const check = (label: string, expected: string) => {
+    text(renderApplication(73));
+    expect(events.join(" "), expected, label);
+    events.length = 0;
+  };
+  check("child first", "ic0 ia0 lc0 la0 pc0 pa0");
+  changeParent(1);
+  check("parent only", "-ia0 ia1 -la0 la1 -pa0 pa1");
+  changeChild(1);
+  check("child only", "-ic0 ic1 -lc0 lc1 -pc0 pc1");
+  changeParent(2);
+  changeChild(2);
+  check("both", "-ic1 ic2 -ia1 ia2 -lc1 lc2 -la1 la2 -pc1 pc2 -pa1 pa2");
+  check("no changes", "");
+  AppRegistry.unmountApplicationComponentAtRootTag(73);
+  expect(
+    events.slice().sort().join(" "),
+    "-ia2 -ic2 -la2 -lc2 -pa2 -pc2",
+    "final cleanup"
+  );
+}
+
 /* React calls a component for its own state, a context it reads or new props, and
  * not because something below it changed. */
 export function probe() {
+  effectOrder();
   clonedTiles();
   optionalProps();
   AppRegistry.registerComponent("redraws", () => App);

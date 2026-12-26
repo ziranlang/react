@@ -119,7 +119,7 @@ static double serial_of(zx_value frame) {
  * when another component takes the place. A component inside has marked its own. */
 static void mark_mounted(zx_value frame, zx_value view) {
   if (zxv_is_array(view)) {
-    for (size_t i = 0; i < u_length(view); i++) {
+    for (size_t i = 0; i < (size_t)zxv_length(view); i++) {
       mark_mounted(frame, u_at(view, i));
     }
   } else if (u_is_object(view) && zxv_is_array(u_get(view, "children")) &&
@@ -206,7 +206,6 @@ static zx_value snapshot_children(zx_value child) {
  * components below it are drawn. Boundaries draw their children themselves. */
 static int output_stands(zx_value frame, zx_value source) {
   return zxv_truth(u_get(frame, "mounted")) && !zxv_truth(u_get(frame, "changed")) &&
-         !u_is_object(u_get(frame, "dom")) &&
          !zxv_truth(u_get(frame, "boundaryDraws")) &&
          zxv_truth(u_get(frame, "drawn")) && zxv_equal(u_get(frame, "source"), source);
 }
@@ -218,8 +217,9 @@ static void mark_drawn(zx_value view) {
     return;
   }
   zx_value children = u_get(view, "children");
-  if (u_length(children) > 1 || (zxv_is_array(children) && u_length(children) &&
-                                 !zxv_is_string(u_at(children, 0)))) {
+  size_t count = u_length(children);
+  if (count > 1 ||
+      (count && zxv_is_array(children) && !zxv_is_string(u_at(children, 0)))) {
     u_set(view, "drawn", zxv_array());
   }
 }
@@ -265,7 +265,7 @@ static void draw_stirred(zx_value owner, zx_value frame) {
 
 /* A new child has no previous pass to clear. Roots can be invalidated before
  * their first draw. A failed draw also leaves a mark, so retries reset it. */
-static void begin_draw(zx_value frame, int kept, int root) {
+static void begin_draw(zx_value frame, int kept, int root, int in_dom) {
   if (root || !u_is_undefined(u_get(frame, "drawn"))) {
     u_set(frame, "stirred", zxv_undefined());
     u_set(frame, "dirty", zxv_boolean(0));
@@ -280,14 +280,16 @@ static void begin_draw(zx_value frame, int kept, int root) {
   }
   u_set(frame, "drawn", zxv_boolean(0));
   u_set(frame, "next", empty_children);
-  if (u_is_object(u_get(frame, "dom"))) {
+  if (in_dom) {
     u_number(frame, "ordinal", 0);
     u_set(frame, "order", zxv_array());
   }
 }
 
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) {
-  int kept = output_stands(frame, source);
+  zx_value dom = u_get(frame, "dom");
+  int in_dom = u_is_object(dom);
+  int kept = !in_dom && output_stands(frame, source);
   if (kept && !zxv_truth(u_get(frame, "dirty"))) {
     if (!root || zxv_truth(u_get(frame, "resolvedRoot"))) {
       return u_get(frame, "view");
@@ -311,19 +313,21 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   active = frame;
   list_filled = zxv_undefined();
   enter_place(zxv_string(""));
-  begin_draw(frame, kept, root);
+  begin_draw(frame, kept, root, in_dom);
   zx_value view;
   if (kept) {
     view = u_get(frame, "output");
   } else {
-    u_set(frame, "lazy",
-          u_is_object(u_get(frame, "dom")) ? zxv_undefined() : zxv_null());
+    u_set(frame, "lazy", in_dom ? zxv_undefined() : zxv_null());
     zx_value render = u_get(frame, "render");
     view = root ? zxv_call0(render) : zxv_call1(render, props);
     u_set(frame, "output", view);
+    /* An unmount during render can detach the frame from its DOM root. */
+    if (in_dom) {
+      in_dom = zxv_equal(dom, u_get(frame, "dom"));
+    }
   }
-  zx_value dom = u_get(frame, "dom");
-  if (u_is_object(dom)) {
+  if (in_dom) {
     unsigned path = tree_path;
     zx_value overflow = tree_overflow;
     if (u_num(frame, "ids")) {
@@ -345,7 +349,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   if (!root) {
     mark_mounted(frame, view);
   }
-  if (!u_is_object(dom)) {
+  if (!in_dom) {
     mark_drawn(view);
   }
   u_set(frame, "memoView", zxv_undefined());
