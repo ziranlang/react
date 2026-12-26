@@ -80,21 +80,55 @@ static Frame cell_guess(zx_value state, double index) {
   return (Frame){average * index, average};
 }
 
-/* The first row that contains OFFSET, or -1. */
-static double cell_at(zx_value state, double offset) {
-  double left = 0, right = u_num(state, "count") - 1;
-  while (left <= right) {
-    double middle = left + floor((right - left) / 2);
-    Frame frame = cell_guess(state, middle);
-    if (middle == 0 ? offset < frame.offset : offset <= frame.offset) {
-      right = middle - 1;
-    } else if (offset > frame.offset + frame.length) {
-      left = middle + 1;
-    } else {
-      return middle;
-    }
+/* The viewport and overscan edges usually follow the same binary search
+ * for several levels. Probe each shared row once, keeping no measurements
+ * across calls: the next scroll may have different data or layout. */
+static void locate_cells(zx_value state, double *edges, int count) {
+  double last = u_num(state, "count") - 1;
+  Cells ranges[4];
+  for (int i = 0; i < count; i++) {
+    ranges[i] = (Cells){0, last};
   }
-  return -1;
+  int searching;
+  do {
+    searching = 0;
+    double previous = -1;
+    Frame frame = {0};
+    for (int i = 0; i < count; i++) {
+      Cells *range = &ranges[i];
+      if (range->first > range->last) {
+        continue;
+      }
+      double middle = range->first + floor((range->last - range->first) / 2);
+      if (middle != previous) {
+        frame = cell_guess(state, middle);
+        previous = middle;
+      }
+      double offset = edges[i];
+      if (middle == 0 ? offset < frame.offset : offset <= frame.offset) {
+        range->last = middle - 1;
+      } else if (offset > frame.offset + frame.length) {
+        range->first = middle + 1;
+      } else {
+        edges[i] = middle;
+        range->last = -1;
+        continue;
+      }
+      if (range->first > range->last) {
+        edges[i] = -1;
+      } else {
+        searching = 1;
+      }
+    }
+  } while (searching);
+}
+
+static double cell_at(zx_value state, double offset) {
+  if (u_num(state, "count") <= 0) {
+    return -1;
+  }
+  locate_cells(state, &offset, 1);
+  return offset;
 }
 
 static Cells initial_cells(zx_value state) {
@@ -128,8 +162,9 @@ static Cells window_cells(zx_value state, Cells previous) {
   if (cell_guess(state, count - 1).offset < fmax(0, begin - ahead)) {
     return (Cells){fmax(0, count - 1 - batch), count - 1};
   }
-  double low = cell_at(state, fmax(0, begin - ahead)), first = cell_at(state, begin),
-         last = cell_at(state, end), high = cell_at(state, fmax(0, end + ahead));
+  double edges[] = {fmax(0, begin - ahead), begin, end, fmax(0, end + ahead)};
+  locate_cells(state, edges, 4);
+  double low = edges[0], first = edges[1], last = edges[2], high = edges[3];
   low = low < 0 ? 0 : low;
   first = first < 0 ? low : first;
   high = high < 0 ? count - 1 : high;

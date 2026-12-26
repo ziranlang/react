@@ -14,7 +14,9 @@ function expect(actual: unknown, wanted: unknown, label: string) {
 }
 
 function scrollport(node: any): any {
-  if (typeof node === "function") return scrollport(node());
+  if (typeof node === "function") {
+    return scrollport(node());
+  }
   if (!node || typeof node !== "object") {
     return null;
   }
@@ -117,8 +119,10 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   expect(drawn.join(","), first + "997,998,999,1000,1001,1002,1003", "variable window");
   expect(visible, "1000,1001", "visible variable rows");
   expect(ends, 0, "middle is not end");
-  if (frames >= 500) {
-    throw new Error("getItemLayout scanned the entire collection");
+  // Independent searches used 70 layout callbacks. The four window edges
+  // share their first probes even when rows differ in length.
+  if (frames >= 50) {
+    throw new Error("getItemLayout repeated shared window probes");
   }
   if (opaque) {
     if (reads >= 50) {
