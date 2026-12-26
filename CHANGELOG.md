@@ -3,7 +3,7 @@
 ## Unreleased
 
 - React Native builds labeled views and image tiles faster. Android views expose named accessibility actions. Text inputs honor `underlineColorAndroid` unless an app background image takes precedence.
-- Lists with regularly spaced rows need fewer layout queries. New rows reuse style names and allocate child tables only when needed. Fast vertical flings stop at rows the list has yet to draw. Buttons reuse pointer handlers and cancel pending presses when disabled or scrolled away. Right-clicking a desktop button opens its long-press actions.
+- Lists need fewer layout queries when scrolling through regular rows or grids with varying heights. New rows reuse style names and allocate child tables only when needed. Fast vertical flings stop at rows the list has yet to draw. Buttons reuse pointer handlers and cancel pending presses when disabled or scrolled away. Right-clicking a desktop button opens its long-press actions.
 - React Native apps update when the window size or surface props change and clean up effects on unmount. A timer or promise that changes no component no longer draws a React Native app again. Lists reuse unchanged cells and share layout measurements across visible and nearby rows. New tiles resolve style priorities faster.
 - The safe area on Android no longer depends on whether the window has already moved its contents below the status bar: some starts left an empty strip there.
 - `AppState` tells of `background` while Android pauses the app and while a browser hides or closes the page, so a listener can still save. An app that listens no longer wakes seven times a second. On Android it also tells of `active` once after the start, as React Native does.

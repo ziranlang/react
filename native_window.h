@@ -75,19 +75,68 @@ static Frame cell_guess(zx_value state, double index) {
   return (Frame){average * index, average};
 }
 
-/* The viewport and overscan edges usually follow the same binary search
- * for several levels. Probe each shared row once, keeping no measurements
- * across calls: the next scroll may have different data or layout. */
-static void locate_cells(zx_value state, double *edges, int count, double extent) {
+/* A shared boundary belongs to the preceding row. Only row zero includes
+ * its starting point. */
+static int edge_direction(double offset, double index, Frame frame) {
+  if (index == 0 ? offset < frame.offset : offset <= frame.offset) {
+    return -1;
+  }
+  return offset > frame.offset + frame.length;
+}
+
+/* Try the average stride, then correct for the displacement at the actual
+ * row. A header or a slightly taller row often shifts the estimate by one.
+ * Never accept a prediction until the app's layout confirms it. */
+static void predict_edges(zx_value state, double *edges, int count, Cells *ranges,
+                          double last, Frame tail) {
+  double extent = tail.offset + tail.length;
+  double stride = extent / (last + 1);
+  if (stride <= 0) {
+    return;
+  }
+  double previous = -1;
+  Frame frame = {0};
+  for (int i = 0; i < count; i++) {
+    double offset = edges[i];
+    if (offset > extent) {
+      edges[i] = -1;
+      ranges[i].last = -1;
+      continue;
+    }
+    double index = fmin(last, fmax(0, ceil(offset / stride) - 1));
+    if (index != previous) {
+      frame = index == last ? tail : cell_guess(state, index);
+      previous = index;
+    }
+    int direction = edge_direction(offset, index, frame);
+    if (direction) {
+      double shift = ceil((offset - frame.offset) / stride) - 1;
+      index += direction > 0 ? fmax(1, shift) : fmin(-1, shift);
+      if (index < 0 || index > last) {
+        continue;
+      }
+      Frame corrected = index == last ? tail : cell_guess(state, index);
+      if (edge_direction(offset, index, corrected)) {
+        continue;
+      }
+    }
+    edges[i] = index;
+    ranges[i].last = -1;
+  }
+}
+
+/* Search unresolved viewport and overscan edges together. Their binary
+ * searches share the first few probes, even for very uneven rows. Keep
+ * measurements local since the next scroll may use a different layout. */
+static void locate_cells(zx_value state, double *edges, int count, const Frame *tail) {
   double last = u_num(state, "count") - 1;
   Cells ranges[4];
   for (int i = 0; i < count; i++) {
     ranges[i] = (Cells){0, last};
   }
-  /* For regular rows the last frame predicts each edge directly. Check the
-   * actual frame, including the preceding row at an exact boundary. If the
-   * prediction misses, keep the shared binary search intact for uneven rows. */
-  double stride = extent / (last + 1);
+  if (tail) {
+    predict_edges(state, edges, count, ranges, last, *tail);
+  }
   int searching;
   do {
     searching = 0;
@@ -98,25 +147,20 @@ static void locate_cells(zx_value state, double *edges, int count, double extent
       if (range->first > range->last) {
         continue;
       }
-      double offset = edges[i];
-      double middle = stride > 0
-                          ? fmin(last, fmax(0, ceil(offset / stride) - 1))
-                          : range->first + floor((range->last - range->first) / 2);
+      double middle = range->first + floor((range->last - range->first) / 2);
       if (middle != previous) {
         frame = cell_guess(state, middle);
         previous = middle;
       }
-      if (middle == 0 ? offset < frame.offset : offset <= frame.offset) {
+      int direction = edge_direction(edges[i], middle, frame);
+      if (direction < 0) {
         range->last = middle - 1;
-      } else if (offset > frame.offset + frame.length) {
+      } else if (direction > 0) {
         range->first = middle + 1;
       } else {
         edges[i] = middle;
         range->last = -1;
         continue;
-      }
-      if (stride > 0) {
-        *range = (Cells){0, last};
       }
       if (range->first > range->last) {
         edges[i] = -1;
@@ -124,7 +168,6 @@ static void locate_cells(zx_value state, double *edges, int count, double extent
         searching = 1;
       }
     }
-    stride = 0;
   } while (searching);
 }
 
@@ -132,7 +175,7 @@ static double cell_at(zx_value state, double offset) {
   if (u_num(state, "count") <= 0) {
     return -1;
   }
-  locate_cells(state, &offset, 1, 0);
+  locate_cells(state, &offset, 1, NULL);
   return offset;
 }
 
@@ -169,8 +212,7 @@ static Cells window_cells(zx_value state, Cells previous) {
     return (Cells){fmax(0, count - 1 - batch), count - 1};
   }
   double edges[] = {fmax(0, begin - ahead), begin, end, fmax(0, end + ahead)};
-  locate_cells(state, edges, 4,
-               zxv_truth(u_get(state, "layout")) ? tail.offset + tail.length : 0);
+  locate_cells(state, edges, 4, zxv_truth(u_get(state, "layout")) ? &tail : NULL);
   double low = edges[0], first = edges[1], last = edges[2], high = edges[3];
   low = low < 0 ? 0 : low;
   first = first < 0 ? low : first;
@@ -179,11 +221,11 @@ static Cells window_cells(zx_value state, Cells previous) {
   double shared = fmin(last, previous.last) - fmax(first, previous.first) + 1,
          added = last - first + 1 - fmax(0, shared);
   while (first > low || last < high) {
-    int full = added >= batch,
-        new_first = first <= previous.first || first > previous.last,
-        new_last = last >= previous.last ||
-                   last<previous.first, up = first> low && (!full || !new_first),
-        down = last < high && (!full || !new_last);
+    int full = added >= batch;
+    int new_first = first <= previous.first || first > previous.last;
+    int new_last = last >= previous.last || last < previous.first;
+    int up = first > low && (!full || !new_first);
+    int down = last < high && (!full || !new_last);
     if (full && !up && !down) {
       break;
     }

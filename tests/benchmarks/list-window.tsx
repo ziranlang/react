@@ -1,7 +1,7 @@
 // Run with ./ziran run modules/react/tests/benchmarks/list-scroll.ts in the SDK.
 // Drive the mounted list directly so layout and display cadence do not affect timing.
 import { createElement } from "../../index.c";
-import { AppRegistry, FlatList, renderApplication, View } from "../../native.c";
+import { AppRegistry, FlatList, renderApplication, Text, View } from "../../native.c";
 
 function scrollport(node: any): any {
   if (node?.props?.onScrollLayout) {
@@ -79,4 +79,93 @@ export function probe() {
   }
   console.log("layouts", layouts);
   AppRegistry.unmountApplicationComponentAtRootTag(1);
+}
+
+function collectRows(node: any, mounted: Set<number>) {
+  if (typeof node === "string") {
+    mounted.add(Number(node));
+  } else if (Array.isArray(node)) {
+    for (const child of node) {
+      collectRows(child, mounted);
+    }
+  } else if (node?.children) {
+    collectRows(node.children, mounted);
+  }
+}
+
+// Fractional tile heights and occasional date headings shift boundaries away
+// from the average stride. Jump in both directions, including the last page.
+export function galleryProbe() {
+  let height = 0;
+  const rows = Array.from({ length: 5000 }, (_, index) => {
+    const offset = height;
+    const length = 112.5 + ((index * 13) % 31) + (index % 47 === 0 ? 40 : 0);
+    height += length;
+    return { id: String(index), index, offset, length };
+  });
+  let queries = 0;
+  const gallery = {
+    data: rows,
+    initialNumToRender: 6,
+    maxToRenderPerBatch: 2,
+    windowSize: 11,
+    onEndReachedThreshold: 9,
+    getItemLayout: (_: unknown, index: number) => {
+      queries++;
+      return rows[index];
+    },
+    renderItem: ({ item }: any) =>
+      createElement(Text, { style: { height: item.length } }, item.id)
+  };
+  AppRegistry.registerComponent(
+    "Gallery",
+    () => () => createElement(FlatList, gallery)
+  );
+  AppRegistry.runApplication("Gallery", { rootTag: 2 });
+  const render = () => scrollport((renderApplication(2) as any).children[0]());
+  const target = {
+    scrollTop: 0,
+    scrollLeft: 0,
+    clientHeight: 780,
+    clientWidth: 360,
+    scrollHeight: height,
+    scrollWidth: 360
+  };
+  const event = { currentTarget: target };
+  let node = render();
+  node.props.onScrollLayout(event);
+  node = render();
+  for (let step = 0; step < 101; step++) {
+    const start = rows.length - Math.abs(50 - step) * 100;
+    target.scrollTop =
+      start === rows.length
+        ? height - target.clientHeight
+        : rows[start].offset + (step % 2);
+    node.props.onScroll(event);
+    node = render();
+    const mounted = new Set<number>();
+    collectRows(node.children, mounted);
+    let first = start;
+    while (
+      first > 0 &&
+      rows[first - 1].offset + rows[first - 1].length > target.scrollTop
+    ) {
+      first--;
+    }
+    for (
+      let i = first;
+      i < rows.length && rows[i].offset < target.scrollTop + target.clientHeight;
+      i++
+    ) {
+      if (!mounted.has(i)) {
+        throw new Error(`Missing visible row ${i} at step ${step}`);
+      }
+    }
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(2);
+  // Repeating the full search on every missed prediction needed 1,791 calls.
+  if (queries > 1250) {
+    throw new Error(`Too many gallery layout queries: ${queries}`);
+  }
+  console.log("gallery layouts", queries);
 }
