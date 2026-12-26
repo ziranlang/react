@@ -7,9 +7,9 @@
 /* A root is a ZX child binding. The UI host evaluates it on refresh. Each
  * mounted instance owns its hooks, never the view or process as a whole. */
 static zx_value active;
-/* A frame with no mounted children needs no private key table. Only mount_child
- * writes to a table, replacing this marker before inserting the first key. */
-static zx_value empty_children;
+/* Empty frames share read-only containers. mount_child and hook replace each
+ * marker with private storage on the first insertion. */
+static zx_value empty_children, empty_hooks;
 static unsigned next_id, next_serial;
 
 #include "effects.h"
@@ -29,8 +29,9 @@ static int same_value(zx_value a, zx_value b) {
 static zx_value instance(zx_value render) {
   if (!u_is_object(empty_children)) {
     empty_children = zxv_object();
+    empty_hooks = zxv_array();
   }
-  return zxv_record("render", render, "hooks", zxv_array(), "children", empty_children,
+  return zxv_record("render", render, "hooks", empty_hooks, "children", empty_children,
                     "cursor", zxv_number(0));
 }
 
@@ -618,7 +619,11 @@ static zx_value hook(const char *kind) {
     zxv_throw(zxv_string("More hooks than the previous render"));
   }
   zx_value slot = zxv_record("kind", zxv_string(kind), "owner", active);
-  u_push(hooks, slot);
+  if (zxv_equal(hooks, empty_hooks)) {
+    u_set(active, "hooks", zxv_list(slot));
+  } else {
+    u_push(hooks, slot);
+  }
   return slot;
 }
 
