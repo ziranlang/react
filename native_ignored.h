@@ -98,6 +98,6 @@
   "\"touchSoundDisabled\"; Switch: IgnoredView | \"tabIndex\"; "                       \
   "ActivityIndicator: IgnoredView; ProgressBarAndroid: IgnoredView; Modal: "           \
   "\"modalRef\" | \"navigationBarTranslucent\" | \"statusBarTranslucent\"; "           \
-  "RefreshControl: IgnoredView | \"colors\" | \"onLayout\" | \"style\"; "              \
-  "KeyboardAvoidingView: IgnoredView | \"onLayout\"; DrawerLayoutAndroid: "            \
-  "IgnoredView | \"onLayout\" | \"statusBarBackgroundColor\"; }\n"
+  "RefreshControl: IgnoredView | \"onLayout\" | \"style\"; KeyboardAvoidingView: "     \
+  "IgnoredView | \"onLayout\"; DrawerLayoutAndroid: IgnoredView | \"onLayout\" | "     \
+  "\"statusBarBackgroundColor\"; }\n"
