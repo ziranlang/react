@@ -460,20 +460,24 @@ static zx_value cell_focused(zx_value props, zx_value args) {
 
 /* A mirrored list, whose parts are mirrored back, starts at the other end. */
 static zx_value mirror(zx_value state) {
+  if (!zxv_truth(u_get(u_get(state, "props"), "inverted"))) {
+    return zxv_undefined();
+  }
   int across = zxv_truth(u_get(state, "horizontal"));
   zx_value turn = zxv_object();
   u_number(turn, across ? "scaleX" : "scaleY", -1);
-  return zxv_truth(u_get(u_get(state, "props"), "inverted"))
-             ? zxv_record("transform", zxv_list(turn))
-             : zxv_undefined();
+  return zxv_record("transform", zxv_list(turn));
 }
 
 static zx_value stuck_mode(zx_value state, int sticks) {
+  if (!sticks) {
+    return zxv_undefined();
+  }
   zx_value props = u_get(state, "props"), below = u_read(props, "invertStickyHeaders");
   if (u_is_undefined(below)) {
     below = u_get(props, "inverted");
   }
-  return sticks ? zxv_number(zxv_truth(below) ? 2 : 1) : zxv_undefined();
+  return zxv_number(zxv_truth(below) ? 2 : 1);
 }
 
 static zx_value render_cell(zx_value props) {
@@ -545,6 +549,10 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_rows, double
   zx_value old_rows = u_get(state, "rowElements");
   zx_value props = u_get(state, "props"), previous = zxv_undefined(),
            separator = u_get(props, "ItemSeparatorComponent");
+  /* Most lists have no sticky rows. Avoid searching for a header and resolving
+   * its placement for every retained cell in that case. */
+  int sticky = zxv_truth(u_get(props, "stickySections")) ||
+               !u_is_undefined(u_get(props, "stickyHeaderIndices"));
   double end = u_num(state, "count") - 1;
   for (double i = first; i <= last; i++) {
     zx_value item = list_item(state, i), key = list_key(state, item, i);
@@ -556,7 +564,8 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_rows, double
      * getter may return a new object, and the edge separator may have moved. */
     zx_value slot = zxv_to_string(zxv_number(i)), cell = zxv_get(old_rows, slot),
              between = i < end ? separator : zxv_undefined(),
-             stuck = stuck_mode(state, sticky_before(state, i + 1) == i);
+             stuck = sticky ? stuck_mode(state, sticky_before(state, i + 1) == i)
+                            : zxv_undefined();
     zx_value old = u_is_undefined(cell) ? zxv_undefined() : u_get(cell, "props");
     if (u_is_undefined(old) || zxv_is_number(item) ||
         !zxv_equal(item, u_get(old, "item")) ||
