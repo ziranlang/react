@@ -445,6 +445,8 @@ static zx_value use_pressability(zx_value config);
 
 #include "native_fields.h"
 
+static void field_underline(zx_value out, zx_value props);
+
 static zx_value text_input(zx_value props) {
   zx_value out = attributes(props, BOX_FIELD), first = u_read(props, "defaultValue");
   if (u_is_undefined(first)) {
@@ -466,6 +468,7 @@ static zx_value text_input(zx_value props) {
   }
   field_presses(out, props);
   field_props(out, props);
+  field_underline(out, props);
   u_set(out, "placeholder", u_get(props, "placeholder"));
   zx_value names = u_get(out, "className");
   if (!zxv_is_string(names)) {
@@ -836,6 +839,44 @@ static zx_value virtualized_list(zx_value props) {
 #include "native_platform.h"
 #include "native_system.h"
 #include "native_colors.h"
+
+/* RN's rn_edit_text_material uses the activated drawable even without focus.
+ * Its inset is independent of padding. Shift a full-width strip right by 4dp
+ * and leave its last 8dp clear to inset both ends without resizing the field. */
+static void field_underline(zx_value out, zx_value props) {
+  if (!zxv_truth(android_host)) {
+    return;
+  }
+  zx_value rgba = color_rgba(u_read(props, "underlineColorAndroid"));
+  if (!zxv_is_number(rgba)) {
+    return;
+  }
+  double value = u_value_number(rgba), alpha = color_byte(value, 1);
+  if (!alpha) {
+    return;
+  }
+  /* ZX paints one image per box. Preserve an explicit app image. */
+  zx_value style = flatten(u_read(props, "style"));
+  if (u_is_object(style) && (zxv_truth(u_get(style, "backgroundImage")) ||
+                             zxv_truth(u_get(style, "background")))) {
+    return;
+  }
+  int disabled = zxv_truth(u_get(out, "disabled"));
+  /* The default nine-patch has one row at alpha 222, one above its bottom. */
+  zx_value color =
+      rgba_text(color_byte(value, 16777216), color_byte(value, 65536),
+                color_byte(value, 256), alpha / 255 * (disabled ? 222.0 / 255 : 1));
+  zx_value strip =
+      zxv_concat(zxv_string("linear-gradient(to left, transparent 8px, "), color);
+  add_style(
+      out,
+      zxv_record("backgroundImage", u_suffix(strip, " 8px)"), "backgroundRepeat",
+                 zxv_string("no-repeat"), "backgroundOrigin", zxv_string("border-box"),
+                 "backgroundPosition",
+                 zxv_string(disabled ? "left 4px bottom 8px" : "left 4px bottom 7px"),
+                 "backgroundSize", zxv_string(disabled ? "100% 1px" : "100% 2px")));
+}
+
 #include "native_logbox.h"
 #include "native_registry.h"
 #include "native_info.h"
