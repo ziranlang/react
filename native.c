@@ -636,8 +636,7 @@ static zx_value image(zx_value props) {
            : u_is_object(source) && zxv_is_string(u_get(source, "uri")))) {
     return zxv_call1(image_loader, props);
   }
-  zx_value input = zxv_object(), style = zxv_object();
-  merge(input, props);
+  zx_value style = zxv_object();
   merge(style, u_read(props, "style"));
   zx_value mode = u_read(props, "resizeMode");
   if (u_is_undefined(mode)) {
@@ -652,7 +651,7 @@ static zx_value image(zx_value props) {
   image_dimension(style, source, props, zxv_string("width"));
   image_dimension(style, source, props, zxv_string("height"));
   stretch_image(style);
-  zx_value out = styled_attributes(input, BOX_OTHER, style);
+  zx_value out = styled_attributes(props, BOX_OTHER, style);
   /* A file of the app keeps its own size, which only its picture tells. */
   if (!own) {
     zx_value names = u_get(out, "className");
