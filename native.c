@@ -254,8 +254,10 @@ static void press_handlers(zx_value out, zx_value props) {
     zxv_delete_property(out, zxv_string("onPointerDown"));
   }
   /* A secondary click requests the same actions as a touch hold. */
-  const char *from[] = {"onLongPress", "onPress", "onPressIn", "onPressOut", "onPressOut"};
-  const char *to[] = {"onContextMenu", "onClick", "onPointerDown", "onPointerUp", "onPointerCancel"};
+  const char *from[] = {"onLongPress", "onPress", "onPressIn", "onPressOut",
+                        "onPressOut"};
+  const char *to[] = {"onContextMenu", "onClick", "onPointerDown", "onPointerUp",
+                      "onPointerCancel"};
   for (size_t i = 0; i < u_count(from); i++) {
     zx_value fn = u_get(props, from[i]);
     if (u_is_function(fn)) {
@@ -805,7 +807,13 @@ static zx_value spacer_view(int horizontal, double size) {
     axis = "width";
   }
   u_set(style, axis, zxv_number(size));
-  return view(zxv_record("style", style));
+  zx_value spacer = view(zxv_record("style", style));
+  /* The renderer can glide through mounted rows while the next window is
+   * being built. Its vertical reach stops at either edge of this gap. */
+  if (!horizontal && size > 0) {
+    u_set(u_get(spacer, "props"), "data-ziran-virtual-gap", zxv_boolean(1));
+  }
+  return spacer;
 }
 
 static zx_value system_info(void);

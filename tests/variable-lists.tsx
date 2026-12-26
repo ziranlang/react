@@ -13,6 +13,23 @@ function expect(actual: unknown, wanted: unknown, label: string) {
   }
 }
 
+function verticalGaps(node: any): number {
+  if (!node || typeof node !== "object") {
+    return 0;
+  }
+  if (Array.isArray(node)) {
+    let count = 0;
+    for (const child of node) {
+      count += verticalGaps(child);
+    }
+    return count;
+  }
+  if (node.props?.["data-ziran-virtual-gap"]) {
+    return 1;
+  }
+  return verticalGaps(node.children);
+}
+
 function scrollport(node: any): any {
   if (typeof node === "function") {
     return scrollport(node());
@@ -96,6 +113,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   AppRegistry.runApplication(String(tag), { rootTag: tag });
   let tree: any = (renderApplication(tag) as any).children[0]();
   expect(drawn.join(","), "0,1,2,3", "initial bounded window");
+  expect(verticalGaps(tree), horizontal ? 0 : 1, "unmounted tail");
   const node: any = scrollport(tree);
   if (!node) {
     throw new Error("List scrollport is missing");
@@ -118,6 +136,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   const first = opaque ? "0,1,2,3," : "";
   expect(drawn.join(","), first + "997,998,999,1000,1001,1002,1003", "variable window");
   expect(visible, "1000,1001", "visible variable rows");
+  expect(verticalGaps(tree), horizontal ? 0 : 2, "gaps on both sides of the window");
   expect(ends, 0, "middle is not end");
   // Independent searches used 70 layout callbacks. The four window edges
   // share their first probes even when rows differ in length.
@@ -137,6 +156,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   tree = (renderApplication(tag) as any).children[0]();
   expect(drawn.join(","), first + "4995,4996,4997,4998,4999", "end window");
   expect(visible, "4998,4999", "end visible rows");
+  expect(verticalGaps(tree), horizontal ? 0 : 1, "gap after pinned rows");
   expect(ends, 1, "end reached once");
   scrollport(tree).props.onScroll({ currentTarget: target });
   expect(ends, 1, "repeated layout does not repeat end");
