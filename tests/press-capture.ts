@@ -93,6 +93,10 @@ if (!pressed.style.includes("width:20px")) {
 }
 initial.onPointerUp(finger);
 expect("in0,out1,tap1");
+pressed.onKeyDown({ key: "Enter" });
+pressed.onKeyDown({ key: " " });
+pressed.onContextMenu(finger);
+expect("tap1,tap1,hold1");
 if (!render().style.includes("width:10px")) {
   throw Error("Still pressed");
 }
@@ -114,7 +118,12 @@ expect("in1,out1");
 pressed.onPointerDown(finger);
 update(2);
 const disabled = render();
-if (disabled.onPointerDown || !disabled.disabled) {
+if (
+  disabled.onPointerDown ||
+  disabled.onClick ||
+  disabled.onContextMenu ||
+  !disabled.disabled
+) {
   throw Error("Disabled press captured");
 }
 pressed.onPointerUp(finger);

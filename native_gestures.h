@@ -475,10 +475,9 @@ static zx_value capture_press(zx_value attrs, zx_value config) {
     u_set(owner, "onPointerUp", zxv_bind(capture_up, owner));
     u_set(owner, "onPointerCancel", zxv_bind(capture_cancel, owner));
   }
-  const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
-                         "onPointerCancel"};
-  for (size_t i = 0; i < u_count(names); i++) {
-    u_set(attrs, names[i], u_get(owner, names[i]));
-  }
+  u_set(attrs, "onPointerDown", u_get(owner, "onPointerDown"));
+  u_set(attrs, "onPointerMove", u_get(owner, "onPointerMove"));
+  u_set(attrs, "onPointerUp", u_get(owner, "onPointerUp"));
+  u_set(attrs, "onPointerCancel", u_get(owner, "onPointerCancel"));
   return owner;
 }
