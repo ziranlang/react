@@ -19,10 +19,13 @@ function side(text: string, names: string[]): string {
   return found;
 }
 
+let checks = 0;
+
 function expect(actual: unknown, wanted: unknown, label: string): void {
   if (actual !== wanted) {
     throw new Error(`${label}: expected ${wanted}, received ${actual}`);
   }
+  checks++;
 }
 
 function reversed(style: any): any {
@@ -122,6 +125,27 @@ function repeatedStyles() {
   );
 }
 
+function numericDeclarations() {
+  const css = (style: any) => View({ style }).props.style;
+  const tile = { width: 120.5, opacity: 0.5, "--gap": 4 };
+  const expected = "width:120.5px;opacity:0.5;--gap:4;";
+  expect(css(tile), expected, "fractional tile");
+  expect(css({ ...tile }), expected, "matching values on the next tile");
+  expect(css({ width: "120.5" }), "width:120.5;", "numeric string has no unit");
+  expect(css({ width: -0 }), "width:0;", "negative zero");
+  expect(css({ width: 0 }), "width:0;", "zero");
+  expect(css({ width: 120.5 }), "width:120.5px;", "restore units after zero");
+  const prototype = Object.prototype as any;
+  const name = "--tile-gap";
+  prototype[name] = ["other:", "px;"];
+  try {
+    expect(css({ [name]: 6 }), "--tile-gap:6;", "ignore inherited style parts");
+    expect(prototype[name].length, 2, "inherited array untouched");
+  } finally {
+    delete prototype[name];
+  }
+}
+
 function processorSnapshot() {
   const style = { "--first": 3, "--second": 4 } as any;
   StyleSheet.setStyleAttributePreprocessor("--first", (value) => {
@@ -141,7 +165,9 @@ function processorSnapshot() {
 }
 
 export function probe() {
+  checks = 0;
   repeatedStyles();
+  numericDeclarations();
   const plain = View({
     style: {
       width: 0,
@@ -207,7 +233,15 @@ export function probe() {
   const text: string = props.style();
   expect(side(text, ["margin"]), "5px", "moving margin");
   expect(side(text, ["margin", "margin-top"]), "60px", "side beside a moving margin");
+  moving.setValue(0);
+  expect(
+    side(props.style(), ["margin"]),
+    "0",
+    "animated margin loses its unit at zero"
+  );
+  moving.setValue(5);
+  expect(side(props.style(), ["margin"]), "5px", "animated margin restores its unit");
   AppRegistry.unmountApplicationComponentAtRootTag(93);
   processorSnapshot();
-  return 53;
+  return checks;
 }

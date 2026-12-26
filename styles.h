@@ -93,28 +93,43 @@ static zx_value css_name(zx_value key) {
   return name;
 }
 
-/* What a declaration writes before and after a number. Every render uses the same
- * few names, so each is worked out once. The limit bounds invented names. */
+/* A private entry per CSS name. The limit bounds app-defined names. */
 static zx_value style_parts;
 static int style_part_count;
 
 static zx_value style_part(zx_value key) {
   if (zxv_value_type(style_parts) != ZXV_OBJECT) {
     style_parts = zxv_object();
+    zxv_set_prototype(style_parts, zxv_null());
   }
   zx_value part = zxv_get(style_parts, key);
-  if (zxv_is_array(part)) {
+  if (!u_is_undefined(part)) {
     return part;
   }
   int custom = u_length(key) >= 2 && zxv_char_code(key, 0) == '-' &&
                zxv_char_code(key, 1) == '-';
-  part = zxv_list(u_suffix(custom ? key : css_name(key), ":"),
-                  zxv_string(custom || unitless(key) ? ";" : "px;"));
+  part = zxv_record("prefix", u_suffix(custom ? key : css_name(key), ":"), "suffix",
+                    zxv_string(custom || unitless(key) ? ";" : "px;"), "number",
+                    zxv_undefined(), "declaration", zxv_undefined());
   if (style_part_count < 512) {
     style_part_count++;
     zxv_set(style_parts, key, part);
   }
   return part;
+}
+
+/* Adjacent cells often share dimensions. Keep only the last numeric declaration
+ * for each property. Strings and objects still convert on every render. */
+static zx_value numeric_declaration(zx_value part, zx_value value) {
+  if (zxv_equal(u_get(part, "number"), value)) {
+    return u_get(part, "declaration");
+  }
+  zx_value suffix = zxv_as_number(value) ? u_get(part, "suffix") : zxv_string(";");
+  zx_value text = zxv_concat(u_get(part, "prefix"), zxv_to_string(value));
+  text = zxv_concat(text, suffix);
+  u_set(part, "number", value);
+  u_set(part, "declaration", text);
+  return text;
 }
 
 static zx_value style_text_keys(zx_value style, zx_value keys) {
@@ -127,10 +142,10 @@ static zx_value style_text_keys(zx_value style, zx_value keys) {
       continue;
     }
     zx_value part = style_part(key);
-    text = zxv_concat(zxv_concat(text, u_at(part, 0)), zxv_to_string(value));
-    if (type == ZXV_NUMBER && zxv_as_number(value)) {
-      text = zxv_concat(text, u_at(part, 1));
+    if (type == ZXV_NUMBER) {
+      text = zxv_concat(text, numeric_declaration(part, value));
     } else {
+      text = zxv_concat(zxv_concat(text, u_get(part, "prefix")), zxv_to_string(value));
       text = u_suffix(text, ";");
     }
   }
