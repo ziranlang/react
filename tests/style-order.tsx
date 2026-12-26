@@ -89,6 +89,29 @@ export function probe() {
     } as any
   });
   expect(plain.props.style, "width:0;height:20px;opacity:0.5;", "ordered style values");
+  const tile = View({
+    style: {
+      width: 120,
+      top: null,
+      borderRadius: 2,
+      opacity: 0,
+      overflow: "hidden",
+      left: undefined,
+      border: "none",
+      height: 80
+    } as any
+  });
+  expect(
+    tile.props.style,
+    "border:none;border-radius:2px;overflow:hidden;width:120px;opacity:0;height:80px;",
+    "stable order across three ranks without aliases"
+  );
+  const inset = View({ style: { marginTop: 8, marginVertical: 5, margin: 1 } });
+  expect(
+    inset.props.style,
+    "margin:1px;margin-top:8px;margin-bottom:5px;",
+    "expanded and explicit sides share one declaration"
+  );
   // A user-defined name stays plain even if a prototype has a numeric field
   // by that name. Exercise both ends of the native property table as well.
   const prototype = Object.prototype as any;

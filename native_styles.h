@@ -199,24 +199,30 @@ static int weak_style(zx_value style) {
 static zx_value ranked_style_text(zx_value style, zx_value keys) {
   size_t count = u_length(keys);
   unsigned present = 0, last = 0;
-  int ordered = 1;
+  int ordered = 1, aliases = 0;
   for (size_t i = 0; i < count; i++) {
     int entry = style_entry(u_at(keys, i));
     unsigned rank = style_rank(entry);
     present |= 1u << rank;
-    ordered &= rank >= last && (entry < 0 || !style_ranks[entry].first);
+    ordered &= rank >= last;
+    aliases |= entry >= 0 && style_ranks[entry].first != NULL;
     last = rank;
   }
-  if (ordered) {
-    /* Only a reordered or expanded style needs a second key list. */
+  if (ordered && !aliases) {
     return style_text_keys(style, keys);
   }
-  zx_value out = zxv_object();
+  /* Only aliases can write the same CSS property twice. For ordinary
+   * styles keep the values in place and order just the keys. */
+  zx_value out = aliases ? zxv_object() : zxv_array();
   for (unsigned rank = 0; rank < STYLE_RANKS; rank++) {
     for (size_t i = 0; (present & 1u << rank) && i < count; i++) {
       zx_value key = u_at(keys, i);
       int entry = style_entry(key);
       if (style_rank(entry) != rank) {
+        continue;
+      }
+      if (!aliases) {
+        zxv_append(out, key);
         continue;
       }
       zx_value value = zxv_get(style, key);
@@ -233,5 +239,5 @@ static zx_value ranked_style_text(zx_value style, zx_value keys) {
       }
     }
   }
-  return style_text(out);
+  return aliases ? style_text(out) : style_text_keys(style, out);
 }
