@@ -503,6 +503,9 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
   if (u_is_function(compare)) {
     return zxv_truth(zxv_call2(compare, previous, next));
   }
+  if (zxv_equal(previous, next)) {
+    return 1;
+  }
   zx_value keys = zxv_keys(previous);
   if (u_length(keys) != u_length(zxv_keys(next))) {
     return 0;

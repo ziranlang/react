@@ -148,6 +148,19 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
       throw new Error("only rendered and visible opaque rows are read");
     }
   }
+  // Move by two rows. The leading row changes its previous separator key.
+  // Stable records inside the overlap must keep their component instances.
+  drawn.length = 0;
+  target.scrollTop = horizontal ? 0 : 50100;
+  target.scrollLeft = horizontal ? 50100 : 0;
+  scrollport(tree).props.onScroll({ currentTarget: target });
+  tree = (renderApplication(tag) as any).children[0]();
+  expect(
+    drawn.join(","),
+    opaque ? "0,1,2,3,999,1000,1001,1002,1003,1004,1005" : "999,1004,1005",
+    "overlapping window"
+  );
+  expect(visible, "1002,1003", "visible after overlapping scroll");
   drawn.length = 0;
   target.scrollTop = horizontal ? 0 : 249900;
   target.scrollLeft = horizontal ? 249900 : 0;

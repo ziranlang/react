@@ -337,6 +337,7 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
   /* React Native's FlatList draws its rows again whenever its owner draws it. */
   if (!zxv_equal(u_get(state, "props"), props)) {
     u_number(state, "pass", u_num(state, "pass") + 1);
+    u_set(state, "rowElements", zxv_object());
   }
   int across = zxv_truth(u_read(props, "horizontal"));
   if (!fresh && across != zxv_truth(u_get(state, "horizontal"))) {
@@ -539,7 +540,9 @@ static void list_spacer(zx_value rows, zx_value state, double first, double last
   u_push(rows, spacer);
 }
 
-static void list_cells(zx_value rows, zx_value state, double first, double last) {
+static void list_cells(zx_value rows, zx_value state, zx_value next_rows, double first,
+                       double last) {
+  zx_value old_rows = u_get(state, "rowElements");
   zx_value props = u_get(state, "props"), previous = zxv_undefined(),
            separator = u_get(props, "ItemSeparatorComponent");
   double end = u_num(state, "count") - 1;
@@ -548,22 +551,38 @@ static void list_cells(zx_value rows, zx_value state, double first, double last)
     if (zxv_equal(key, u_get(state, "focusKey"))) {
       u_number(state, "focusIndex", i);
     }
-    zx_value cell = u_element(
-        list_cell,
-        zxv_record("list", state, "item", item, "index", zxv_number(i), "cellKey", key,
-                   "previousKey", previous, "render", u_get(props, "renderItem"),
-                   "component", u_get(props, "ListItemComponent"), "renderer",
-                   u_get(props, "CellRendererComponent"), "separator",
-                   i < end ? separator : zxv_undefined(), "pass", u_get(state, "pass"),
-                   "stuck", stuck_mode(state, sticky_before(state, i + 1) == i)),
-        zxv_array());
-    u_set(cell, "key", key);
+    /* A window update can keep most of its cells. The owner pass invalidates
+     * the whole table. Still read the item and key on every visit: an opaque
+     * getter may return a new object, and the edge separator may have moved. */
+    zx_value slot = zxv_to_string(zxv_number(i)), cell = zxv_get(old_rows, slot),
+             between = i < end ? separator : zxv_undefined(),
+             stuck = stuck_mode(state, sticky_before(state, i + 1) == i);
+    zx_value old = u_is_undefined(cell) ? zxv_undefined() : u_get(cell, "props");
+    if (u_is_undefined(old) || zxv_is_number(item) ||
+        !zxv_equal(item, u_get(old, "item")) ||
+        !zxv_equal(key, u_get(old, "cellKey")) ||
+        !zxv_equal(previous, u_get(old, "previousKey")) ||
+        !zxv_equal(between, u_get(old, "separator")) ||
+        !zxv_equal(stuck, u_get(old, "stuck"))) {
+      /* list_cell is a memo component. Calling it describes the keyed element
+       * directly, without mounting another component to wrap that description. */
+      cell = zxv_call1(
+          list_cell,
+          zxv_record("list", state, "item", item, "index", zxv_number(i), "cellKey",
+                     key, "previousKey", previous, "render", u_get(props, "renderItem"),
+                     "component", u_get(props, "ListItemComponent"), "renderer",
+                     u_get(props, "CellRendererComponent"), "separator", between,
+                     "pass", u_get(state, "pass"), "stuck", stuck));
+      u_set(cell, "key", key);
+    }
+    zxv_set(next_rows, slot, cell);
     u_push(rows, cell);
     previous = key;
   }
 }
 
 static void list_rows(zx_value rows, zx_value state) {
+  zx_value next_rows = zxv_object();
   Cells regions[MAX_REGIONS];
   double count = u_num(state, "count"), next = 0;
   int amount = list_regions(state, regions),
@@ -572,9 +591,10 @@ static void list_rows(zx_value rows, zx_value state) {
     if (regions[i].first > next && spacers) {
       list_spacer(rows, state, next, regions[i].first - 1, 0);
     }
-    list_cells(rows, state, regions[i].first, regions[i].last);
+    list_cells(rows, state, next_rows, regions[i].first, regions[i].last);
     next = regions[i].last + 1;
   }
+  u_set(state, "rowElements", next_rows);
   if (next < count && spacers) {
     list_spacer(rows, state, next, count - 1, 1);
   }
