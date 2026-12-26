@@ -82,6 +82,8 @@ update(1);
 const pressed = render();
 if (
   initial.onPointerDown !== pressed.onPointerDown ||
+  initial.onPointerMove !== pressed.onPointerMove ||
+  initial.onPointerCancel !== pressed.onPointerCancel ||
   initial.onPointerUp !== pressed.onPointerUp
 ) {
   throw Error("Rebuilt pointer handlers during press");
@@ -102,6 +104,11 @@ handlers.onResponderRelease({ nativeEvent: {} });
 expect("hook in,hook out,hook1");
 pressed.onPointerDown(finger);
 pressed.onPointerMove({ ...finger, clientY: 30 });
+pressed.onPointerUp(finger);
+expect("in1,out1");
+pressed.onPointerDown(finger);
+pressed.onPointerMove({ ...finger, clientX: 8 });
+pressed.onPointerCancel(finger);
 pressed.onPointerUp(finger);
 expect("in1,out1");
 pressed.onPointerDown(finger);

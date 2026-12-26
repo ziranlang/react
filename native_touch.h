@@ -1,9 +1,11 @@
 /* Feedback belongs to the mounted touchable, never to its child or to a
  * shared style object. Pointer cancellation must unwind a press, too. */
-static void track_press(zx_value out, zx_value props, zx_value setter, int highlight) {
+static zx_value track_press(zx_value out, zx_value props, zx_value setter,
+                            int highlight) {
   zx_value owner = capture_press(out, props);
   u_set(owner, "setPressed", setter);
   u_set(owner, "highlight", zxv_boolean(highlight));
+  return owner;
 }
 
 static zx_value touch_feedback(zx_value props, int highlight) {
@@ -77,12 +79,12 @@ static zx_value last_handle;
 
 /* The id of an element for the host where the app gave none. */
 static zx_value own_id(zx_value slot) {
-  if (u_is_null(u_get(slot, "current"))) {
+  if (!zxv_is_string(u_get(slot, "feedbackId"))) {
     last_handle = zxv_number(u_value_number(last_handle) + 1);
-    u_set(slot, "current",
+    u_set(slot, "feedbackId",
           zxv_concat(zxv_string("rn-feedback-"), zxv_to_string(last_handle)));
   }
-  return u_get(slot, "current");
+  return u_get(slot, "feedbackId");
 }
 
 static zx_value ripple_release(zx_value binding, zx_value args) {
@@ -142,25 +144,24 @@ static int has_ripple(zx_value props) {
           !is_nothing(u_get(spec, "radius")));
 }
 
-static zx_value with_ripple(zx_value out, zx_value props, zx_value slot) {
+static void attach_ripple(zx_value out, zx_value props, zx_value owner) {
   if (!has_ripple(props) || zxv_truth(u_get(out, "disabled"))) {
-    return props;
+    return;
   }
   zx_value config = zxv_object(), spec = zxv_object(),
            asked = u_read(props, "android_ripple");
   if (!zxv_is_string(u_get(out, "id"))) {
-    u_set(out, "id", own_id(slot));
+    u_set(out, "id", own_id(owner));
   }
   merge(config, props);
   merge(spec, asked);
   u_set(spec, "rippleRadius", u_get(asked, "radius"));
   ripple_handlers(config, u_get(out, "id"), props, spec);
-  return config;
+  u_set(owner, "current", config);
 }
 
 static zx_value pressable_feedback(zx_value props) {
-  zx_value hook = zxv_call1(state_hook, zxv_boolean(0)),
-           slot = zxv_call1(gesture_ref, zxv_null());
+  zx_value hook = zxv_call1(state_hook, zxv_boolean(0));
   int disabled = zxv_truth(u_read(props, "disabled"));
   zx_value state =
       zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))));
@@ -176,7 +177,8 @@ static zx_value pressable_feedback(zx_value props) {
   }
   zx_value out = attributes(view, BOX_VIEW);
   press_handlers(out, props);
-  track_press(out, with_ripple(out, props, slot), u_at(hook, 1), 0);
+  zx_value owner = track_press(out, props, u_at(hook, 1), 0);
+  attach_ripple(out, props, owner);
   return press_surface(out, props, children);
 }
 

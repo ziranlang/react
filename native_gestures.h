@@ -398,12 +398,17 @@ static zx_value send_capture(zx_value owner, const char *name, zx_value packet) 
   return answer;
 }
 
+typedef enum CapturePhase {
+  CAPTURE_DOWN,
+  CAPTURE_MOVE,
+  CAPTURE_UP,
+  CAPTURE_CANCEL
+} CapturePhase;
+
 /* A captured pointer receives a release or cancellation. Keep onClick for
  * keyboard activation. A list can take the contact over during a drag. */
-static zx_value captured_packet(zx_value binding, zx_value args) {
-  zx_value owner = u_get(binding, "owner"), event = u_at(args, 0),
-           phase = u_get(binding, "phase");
-  int start = u_is(phase, "down"), move = u_is(phase, "move");
+static zx_value captured_packet(zx_value owner, zx_value event, CapturePhase phase) {
+  int start = phase == CAPTURE_DOWN, move = phase == CAPTURE_MOVE;
   if (start) {
     if (press_lost || !u_is_object(u_get(owner, "current"))) {
       return zxv_boolean(0);
@@ -415,10 +420,10 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
   if (!u_is_object(origin)) {
     return zxv_boolean(0);
   }
-  int cancel = u_is(phase, "cancel") ||
+  int cancel = phase == CAPTURE_CANCEL ||
                fabs(u_num(event, "clientY") - u_num(origin, "clientY")) > 8 ||
                fabs(u_num(event, "clientX") - u_num(origin, "clientX")) > 8;
-  int ended = cancel || (!start && !move);
+  int ended = cancel || phase == CAPTURE_UP;
   if (ended) {
     end_capture(owner);
   }
@@ -427,6 +432,24 @@ static zx_value captured_packet(zx_value binding, zx_value args) {
                      : move  ? "onResponderMove"
                              : "onResponderRelease";
   return send_capture(owner, name, responder_event(event, ended));
+}
+
+/* Bind the owner directly. The callback identifies the phase without a
+ * separate object for each event on each mounted control. */
+static zx_value capture_down(zx_value owner, zx_value args) {
+  return captured_packet(owner, u_at(args, 0), CAPTURE_DOWN);
+}
+
+static zx_value capture_move(zx_value owner, zx_value args) {
+  return captured_packet(owner, u_at(args, 0), CAPTURE_MOVE);
+}
+
+static zx_value capture_up(zx_value owner, zx_value args) {
+  return captured_packet(owner, u_at(args, 0), CAPTURE_UP);
+}
+
+static zx_value capture_cancel(zx_value owner, zx_value args) {
+  return captured_packet(owner, u_at(args, 0), CAPTURE_CANCEL);
 }
 
 static void press_cancelled(zx_value event) {
@@ -446,17 +469,16 @@ static zx_value capture_press(zx_value attrs, zx_value config) {
   /* Pointer bindings live as long as the owner and read its latest props. */
   u_set(attrs, "pointerYields",
         zxv_boolean(!zxv_equal(u_get(config, "blockNativeResponder"), zxv_boolean(1))));
+  if (!u_is_function(u_get(owner, "onPointerDown"))) {
+    u_set(owner, "onPointerDown", zxv_bind(capture_down, owner));
+    u_set(owner, "onPointerMove", zxv_bind(capture_move, owner));
+    u_set(owner, "onPointerUp", zxv_bind(capture_up, owner));
+    u_set(owner, "onPointerCancel", zxv_bind(capture_cancel, owner));
+  }
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
                          "onPointerCancel"};
-  const char *phases[] = {"down", "move", "up", "cancel"};
   for (size_t i = 0; i < u_count(names); i++) {
-    zx_value handler = u_get(owner, names[i]);
-    if (!u_is_function(handler)) {
-      handler = zxv_bind(captured_packet,
-                         zxv_record("owner", owner, "phase", zxv_string(phases[i])));
-      u_set(owner, names[i], handler);
-    }
-    u_set(attrs, names[i], handler);
+    u_set(attrs, names[i], u_get(owner, names[i]));
   }
   return owner;
 }
