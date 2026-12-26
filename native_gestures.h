@@ -200,11 +200,29 @@ static double press_delay(zx_value config, const char *name, double least,
   return zxv_is_number(delay) ? fmax(least, u_value_number(delay)) : usual;
 }
 
+/* Only mounted touchables have a visual state setter. Deliver feedback at
+ * the same instant as the callback, including delayed releases. */
+static void notify_press(zx_value owner, zx_value config, zx_value event, int down) {
+  zx_value setter = u_get(owner, "setPressed");
+  if (u_is_function(setter)) {
+    zxv_call1(setter, zxv_boolean(down));
+    if (zxv_truth(u_get(owner, "highlight"))) {
+      zx_value notify = u_get(config, down ? "onShowUnderlay" : "onHideUnderlay");
+      if (u_is_function(notify)) {
+        zxv_call0(notify);
+      }
+    }
+  }
+  call_responder(config, down ? "onPressIn" : "onPressOut", event);
+}
+
 /* A short press stays visible for a moment, so its end can arrive after onPress. */
 static zx_value press_out(zx_value token, zx_value ignored) {
   (void)ignored;
-  if (zxv_equal(u_get(u_get(token, "owner"), "leaving"), token)) {
-    call_responder(u_get(token, "config"), "onPressOut", u_get(token, "event"));
+  zx_value owner = u_get(token, "owner");
+  if (zxv_equal(u_get(owner, "leaving"), token)) {
+    u_set(owner, "leaving", zxv_undefined());
+    notify_press(owner, u_get(token, "config"), u_get(token, "event"), 0);
   }
   return zxv_undefined();
 }
@@ -215,7 +233,7 @@ static zx_value press_in(zx_value token, zx_value ignored) {
   if (zxv_equal(u_get(owner, "active"), token) && !zxv_truth(u_get(token, "shown"))) {
     u_set(token, "shown", zxv_boolean(1));
     u_number(token, "time", zxv_now());
-    call_responder(u_get(owner, "current"), "onPressIn", u_get(token, "event"));
+    notify_press(owner, u_get(owner, "current"), u_get(token, "event"), 1);
   }
   return zxv_undefined();
 }
@@ -246,9 +264,11 @@ static zx_value long_press(zx_value binding, zx_value ignored) {
   return zxv_undefined();
 }
 
-static zx_value pressability_packet(zx_value binding, zx_value args) {
-  zx_value owner = u_get(binding, "owner"), config = u_get(owner, "current"),
-           kind = u_get(binding, "kind"), event = u_at(args, 0);
+static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
+  zx_value config = u_get(owner, "current");
+  if (!u_is_object(config)) {
+    return zxv_boolean(0);
+  }
   if (u_is(kind, "onResponderTerminationRequest")) {
     return zxv_boolean(!zxv_equal(u_get(config, "cancelable"), zxv_boolean(0)));
   }
@@ -302,8 +322,23 @@ static zx_value pressability_packet(zx_value binding, zx_value args) {
   return zxv_undefined();
 }
 
+static zx_value pressability_packet(zx_value binding, zx_value args) {
+  return press_event(u_get(binding, "owner"), u_get(binding, "kind"), u_at(args, 0));
+}
+
+static zx_value pressing;
+
+static void end_capture(zx_value owner) {
+  if (zxv_equal(pressing, owner)) {
+    pressing = zxv_undefined();
+  }
+  u_set(owner, "start", zxv_undefined());
+}
+
 static zx_value clear_press(zx_value owner, zx_value ignored) {
   (void)ignored;
+  end_capture(owner);
+  u_set(owner, "current", zxv_undefined());
   u_set(owner, "active", zxv_undefined());
   u_set(owner, "leaving", zxv_undefined());
   return zxv_undefined();
@@ -314,12 +349,27 @@ static zx_value mount_press(zx_value owner, zx_value ignored) {
   return zxv_bind(clear_press, owner);
 }
 
-static zx_value use_pressability(zx_value config) {
+static zx_value use_press_owner(zx_value config) {
   zx_value owner = zxv_call1(gesture_ref, config);
-  u_set(owner, "current", config);
   zxv_call2(system_effect, zxv_bind(mount_press, owner), zxv_array());
+  if (u_is_object(config)) {
+    u_set(owner, "current", config);
+  } else if (u_is_object(u_get(owner, "current"))) {
+    /* Disabling a held button cancels pending timers and its visual state. */
+    zx_value setter = u_get(owner, "setPressed");
+    clear_press(owner, zxv_undefined());
+    if (u_is_function(setter)) {
+      zxv_call1(setter, zxv_boolean(0));
+    }
+  }
+  return owner;
+}
+
+/* Only the public hook and components forwarding responder props need a
+ * handler object. Native capture already knows the owner and event kind. */
+static zx_value use_pressability(zx_value config) {
+  zx_value owner = use_press_owner(config);
   if (!u_is_object(config)) {
-    u_set(owner, "active", zxv_undefined());
     return zxv_null();
   }
   if (!u_is_object(u_get(owner, "handlers"))) {
@@ -338,75 +388,75 @@ static zx_value use_pressability(zx_value config) {
   return u_get(owner, "handlers");
 }
 
-/* A captured finger or mouse receives release/cancel instead of a separate click.
- * Reuse pressability for those packets. Keep onClick for keyboard activation. */
-static zx_value pressing;
-
-static zx_value captured_packet(zx_value binding, zx_value args) {
-  zx_value state = u_get(binding, "state"), event = u_at(args, 0),
-           phase = u_get(binding, "phase"), handlers = u_get(state, "handlers");
-  int start = u_is(phase, "down"), move = u_is(phase, "move");
-  zx_value own = u_get(state, "own");
-  if (start) {
-    u_set(state, "start", press_lost ? zxv_undefined() : event);
-    pressing = state;
-  }
-  zx_value origin = u_get(state, "start");
-  if (!u_is_object(origin)) {
-    return zxv_boolean(0);
-  }
-  int cancel = u_is(phase, "cancel") ||
-               fabs(u_num(event, "clientY") - u_num(origin, "clientY")) > 8 ||
-               fabs(u_num(event, "clientX") - u_num(origin, "clientX")) > 8;
-  if (cancel || (!start && !move)) {
-    u_set(state, "start", zxv_undefined());
-  }
-  const char *name = cancel  ? "onResponderTerminate"
-                     : start ? "onResponderGrant"
-                     : move  ? "onResponderMove"
-                             : "onResponderRelease";
-  zx_value packet = responder_event(event, cancel || (!start && !move)),
-           answer = call_responder(handlers, name, packet);
+/* Text also forwards the packet to its own responder handlers. */
+static zx_value send_capture(zx_value owner, const char *name, zx_value packet) {
+  zx_value own = u_get(owner, "own");
+  zx_value answer = press_event(owner, zxv_string(name), packet);
   if (u_is_object(own)) {
     call_responder(own, name, packet);
   }
   return answer;
 }
 
-/* Another view took the contact from the pressed one. */
-static void press_cancelled(zx_value event) {
-  if (!u_is_object(pressing)) {
-    return;
-  }
-  zx_value start = u_get(pressing, "start");
-  if (u_is_object(start)) {
-    u_set(pressing, "start", zxv_undefined());
-    call_responder(u_get(pressing, "handlers"), "onResponderTerminate", event);
-    /* Only Text supplies a second set of responder handlers. */
-    zx_value own = u_get(pressing, "own");
-    if (u_is_object(own)) {
-      call_responder(own, "onResponderTerminate", event);
+/* A captured pointer receives a release or cancellation. Keep onClick for
+ * keyboard activation. A list can take the contact over during a drag. */
+static zx_value captured_packet(zx_value binding, zx_value args) {
+  zx_value owner = u_get(binding, "owner"), event = u_at(args, 0),
+           phase = u_get(binding, "phase");
+  int start = u_is(phase, "down"), move = u_is(phase, "move");
+  if (start) {
+    if (press_lost || !u_is_object(u_get(owner, "current"))) {
+      return zxv_boolean(0);
     }
+    u_set(owner, "start", event);
+    pressing = owner;
+  }
+  zx_value origin = u_get(owner, "start");
+  if (!u_is_object(origin)) {
+    return zxv_boolean(0);
+  }
+  int cancel = u_is(phase, "cancel") ||
+               fabs(u_num(event, "clientY") - u_num(origin, "clientY")) > 8 ||
+               fabs(u_num(event, "clientX") - u_num(origin, "clientX")) > 8;
+  int ended = cancel || (!start && !move);
+  if (ended) {
+    end_capture(owner);
+  }
+  const char *name = cancel  ? "onResponderTerminate"
+                     : start ? "onResponderGrant"
+                     : move  ? "onResponderMove"
+                             : "onResponderRelease";
+  return send_capture(owner, name, responder_event(event, ended));
+}
+
+static void press_cancelled(zx_value event) {
+  zx_value owner = pressing;
+  if (u_is_object(owner)) {
+    end_capture(owner);
+    send_capture(owner, "onResponderTerminate", event);
   }
 }
 
 static zx_value capture_press(zx_value attrs, zx_value config) {
-  zx_value state = zxv_call1(gesture_ref, zxv_null());
   int disabled = zxv_truth(u_get(config, "disabled"));
-  u_set(state, "handlers", use_pressability(disabled ? zxv_null() : config));
+  zx_value owner = use_press_owner(disabled ? zxv_null() : config);
   if (disabled) {
-    return state;
+    return owner;
   }
-  /* A list takes the finger over as soon as it moves far enough. */
+  /* Pointer bindings live as long as the owner and read its latest props. */
   u_set(attrs, "pointerYields",
         zxv_boolean(!zxv_equal(u_get(config, "blockNativeResponder"), zxv_boolean(1))));
   const char *names[] = {"onPointerDown", "onPointerMove", "onPointerUp",
                          "onPointerCancel"};
   const char *phases[] = {"down", "move", "up", "cancel"};
   for (size_t i = 0; i < u_count(names); i++) {
-    u_set(attrs, names[i],
-          zxv_bind(captured_packet,
-                   zxv_record("state", state, "phase", zxv_string(phases[i]))));
+    zx_value handler = u_get(owner, names[i]);
+    if (!u_is_function(handler)) {
+      handler = zxv_bind(captured_packet,
+                         zxv_record("owner", owner, "phase", zxv_string(phases[i])));
+      u_set(owner, names[i], handler);
+    }
+    u_set(attrs, names[i], handler);
   }
-  return state;
+  return owner;
 }

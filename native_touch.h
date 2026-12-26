@@ -1,33 +1,9 @@
 /* Feedback belongs to the mounted touchable, never to its child or to a
  * shared style object. Pointer cancellation must unwind a press, too. */
-static zx_value touch_change(zx_value binding, zx_value args) {
-  zx_value props = u_get(binding, "props"), pressed = u_get(binding, "next");
-  zxv_call1(u_get(binding, "set"), pressed);
-  if (zxv_truth(u_get(binding, "highlight"))) {
-    zx_value notify =
-        u_get(props, zxv_truth(pressed) ? "onShowUnderlay" : "onHideUnderlay");
-    if (u_is_function(notify)) {
-      zxv_call0(notify);
-    }
-  }
-  zx_value callback = u_get(props, zxv_truth(pressed) ? "onPressIn" : "onPressOut");
-  return u_is_function(callback) ? zxv_call1(callback, u_at(args, 0)) : zxv_undefined();
-}
-
-/* Keep SETTER informed about a press until its release or cancellation. */
 static void track_press(zx_value out, zx_value props, zx_value setter, int highlight) {
-  zx_value config = zxv_object();
-  merge(config, props);
-  if (!zxv_truth(u_get(out, "disabled"))) {
-    const char *names[] = {"onPressIn", "onPressOut"};
-    for (int i = 0; i < 2; i++) {
-      u_set(config, names[i],
-            zxv_bind(touch_change,
-                     zxv_record("props", props, "next", zxv_boolean(i == 0), "set",
-                                setter, "highlight", zxv_boolean(highlight))));
-    }
-  }
-  capture_press(out, config);
+  zx_value owner = capture_press(out, props);
+  u_set(owner, "setPressed", setter);
+  u_set(owner, "highlight", zxv_boolean(highlight));
 }
 
 static zx_value touch_feedback(zx_value props, int highlight) {
@@ -188,9 +164,13 @@ static zx_value pressable_feedback(zx_value props) {
   int disabled = zxv_truth(u_read(props, "disabled"));
   zx_value state =
       zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))));
-  zx_value view = zxv_object(), children = zxv_array(), items = content(props);
-  merge(view, props);
-  u_set(view, "style", pressed_value(u_get(props, "style"), state));
+  zx_value view = props, children = zxv_array(), items = content(props);
+  zx_value style = u_get(props, "style");
+  if (u_is_function(style)) {
+    view = zxv_object();
+    merge(view, props);
+    u_set(view, "style", pressed_value(style, state));
+  }
   for (size_t i = 0; i < u_length(items); i++) {
     u_push(children, pressed_value(u_at(items, i), state));
   }
