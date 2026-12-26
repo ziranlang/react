@@ -1,24 +1,8 @@
 // Run with ./ziran run modules/react/tests/benchmarks/list-scroll.ts in the SDK.
 // Drive the mounted list directly so layout and display cadence do not affect timing.
 import { createElement } from "../../index.c";
-import { AppRegistry, FlatList, renderApplication, Text, View } from "../../native.c";
-
-function scrollport(node: any): any {
-  if (node?.props?.onScrollLayout) {
-    return node;
-  }
-  if (Array.isArray(node)) {
-    for (const child of node) {
-      const found = scrollport(child);
-      if (found) {
-        return found;
-      }
-    }
-  } else if (node?.children) {
-    return scrollport(node.children);
-  }
-  return null;
-}
+import { Text, View } from "../../native.c";
+import { mountList } from "./mount-list";
 
 const data = Array.from({ length: 5000 }, (_, index) => ({
   id: String(index),
@@ -45,27 +29,15 @@ const props = {
 };
 
 export function probe() {
-  AppRegistry.registerComponent("Scroll", () => () => createElement(FlatList, props));
-  AppRegistry.runApplication("Scroll", { rootTag: 1 });
-  const render = () => scrollport((renderApplication(1) as any).children[0]());
-  const target = {
-    scrollTop: 0,
-    scrollLeft: 0,
-    clientHeight: 500,
-    clientWidth: 400,
-    scrollHeight: 500000,
-    scrollWidth: 400
-  };
-  const event = { currentTarget: target };
-  let node = render();
-  node.props.onScrollLayout(event);
-  node = render();
+  const { target, scrollTo, unmount } = mountList("Scroll", 1, props, {
+    width: 400,
+    height: 500,
+    contentHeight: 500000
+  });
   for (let sample = 0; sample < 9; sample++) {
     const start = performance.now();
     for (let step = 0; step < 40; step++) {
-      target.scrollTop += 200;
-      node.props.onScroll(event);
-      node = render();
+      scrollTo(target.scrollTop + 200);
       if (last < target.scrollTop / 100 + 4) {
         throw new Error(`missing row after ${last}`);
       }
@@ -78,7 +50,7 @@ export function probe() {
     );
   }
   console.log("layouts", layouts);
-  AppRegistry.unmountApplicationComponentAtRootTag(1);
+  unmount();
 }
 
 function collectRows(node: any, mounted: Set<number>) {
@@ -117,34 +89,20 @@ export function galleryProbe() {
     renderItem: ({ item }: any) =>
       createElement(Text, { style: { height: item.length } }, item.id)
   };
-  AppRegistry.registerComponent(
-    "Gallery",
-    () => () => createElement(FlatList, gallery)
-  );
-  AppRegistry.runApplication("Gallery", { rootTag: 2 });
-  const render = () => scrollport((renderApplication(2) as any).children[0]());
-  const target = {
-    scrollTop: 0,
-    scrollLeft: 0,
-    clientHeight: 780,
-    clientWidth: 360,
-    scrollHeight: height,
-    scrollWidth: 360
-  };
-  const event = { currentTarget: target };
-  let node = render();
-  node.props.onScrollLayout(event);
-  node = render();
+  const { target, scrollTo, unmount } = mountList("Gallery", 2, gallery, {
+    width: 360,
+    height: 780,
+    contentHeight: height
+  });
   for (let step = 0; step < 101; step++) {
     const start = rows.length - Math.abs(50 - step) * 100;
-    target.scrollTop =
+    const children = scrollTo(
       start === rows.length
         ? height - target.clientHeight
-        : rows[start].offset + (step % 2);
-    node.props.onScroll(event);
-    node = render();
+        : rows[start].offset + (step % 2)
+    );
     const mounted = new Set<number>();
-    collectRows(node.children, mounted);
+    collectRows(children, mounted);
     let first = start;
     while (
       first > 0 &&
@@ -162,7 +120,7 @@ export function galleryProbe() {
       }
     }
   }
-  AppRegistry.unmountApplicationComponentAtRootTag(2);
+  unmount();
   // Repeating the full search on every missed prediction needed 1,791 calls.
   if (queries > 1250) {
     throw new Error(`Too many gallery layout queries: ${queries}`);
@@ -191,39 +149,25 @@ export function retainedProbe(separated = false) {
     }
   };
   const name = separated ? "Separated" : "Retained";
-  AppRegistry.registerComponent(name, () => () => createElement(FlatList, list));
-  AppRegistry.runApplication(name, { rootTag: 3 });
-  const render = () => scrollport((renderApplication(3) as any).children[0]());
-  const target = {
-    scrollTop: 0,
-    scrollLeft: 0,
-    clientHeight: 600,
-    clientWidth: 360,
-    scrollHeight: 500000,
-    scrollWidth: 360
-  };
-  const event = { currentTarget: target };
-  let node = render();
-  node.props.onScrollLayout(event);
-  node = render();
-  const move = (delta: number) => {
-    target.scrollTop += delta;
-    node.props.onScroll(event);
-    node = render();
-  };
+  const { target, scrollTo, unmount } = mountList(name, 3, list, {
+    width: 360,
+    height: 600,
+    contentHeight: 500000
+  });
+  let children: any;
   for (let i = 0; i < 100; i++) {
-    move(100);
+    scrollTo(target.scrollTop + 100);
   }
   for (let sample = 0; sample < 9; sample++) {
     reads = 0;
     renders = 0;
     const start = performance.now();
     for (let i = 0; i < 40; i++) {
-      move(sample % 2 ? -100 : 100);
+      children = scrollTo(target.scrollTop + (sample % 2 ? -100 : 100));
     }
     const elapsed = performance.now() - start;
     const mounted = new Set<number>();
-    collectRows(node.children, mounted);
+    collectRows(children, mounted);
     const top = target.scrollTop / 100;
     for (let i = 0; i < 6; i++) {
       if (!mounted.has(i) || !mounted.has(top + i)) {
@@ -249,5 +193,5 @@ export function retainedProbe(separated = false) {
       renders
     );
   }
-  AppRegistry.unmountApplicationComponentAtRootTag(3);
+  unmount();
 }
