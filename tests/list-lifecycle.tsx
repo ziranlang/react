@@ -1,4 +1,4 @@
-import { component, useState } from "../index.c";
+import { component, startTransition, useState } from "../index.c";
 import {
   AppRegistry,
   FlatList,
@@ -22,7 +22,7 @@ const at = (data: Item[], index: number) => data[index];
 const size = (data: Item[]) => data.length;
 
 let update: (next: Record<string, unknown>) => void = () => {};
-const counters: Record<string, (next: number) => void> = {};
+const counters: Record<string, (next: number | ((n: number) => number)) => void> = {};
 const handles: Record<string, any> = {};
 
 /* A row keeps its own state for as long as its list shows it. */
@@ -135,6 +135,12 @@ export function probe() {
       update({});
       expect(render(), "", `${name} removed`);
       expect(handles[name], null, `${name} ref cleared`);
+      const late = counters[mark + "a"];
+      const unexpected = () => {
+        throw Error(`${name} ran an updater for a removed row`);
+      };
+      late(unexpected);
+      startTransition(() => late(unexpected));
     }
   }
   // Lists beside each other keep their own rows.

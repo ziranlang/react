@@ -55,6 +55,9 @@ void react_add_transition_type(zx_value name) {
 #include "pending.h"
 
 static zx_value dispatch(zx_value slot, zx_value args) {
+  if (u_is_undefined(u_get(slot, "owner"))) {
+    return zxv_undefined();
+  }
   if (zxv_is_array(transition)) {
     queue_update(slot, u_at(args, 0), transition);
     if (u_is(u_get(slot, "kind"), "action")) {
@@ -86,7 +89,8 @@ static zx_value advance(zx_value binding, zx_value args) {
     zx_value entry = u_at(work, i), slot = u_get(entry, "slot");
     zx_value owner = u_get(slot, "owner");
     u_number(slot, "pending", u_num(slot, "pending") - 1);
-    if (!zxv_truth(u_get(owner, "mounted")) || !zxv_equal(root_frame(owner), root)) {
+    if (u_is_undefined(owner) || !zxv_truth(u_get(owner, "mounted")) ||
+        !zxv_equal(root_frame(owner), root)) {
       continue;
     }
     if (u_is(u_get(slot, "kind"), "deferred")) {

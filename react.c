@@ -674,9 +674,11 @@ static zx_value apply_action(zx_value slot, zx_value args) {
   } else {
     value = u_is_function(action) ? zxv_call1(action, value) : action;
   }
-  if (!same_value(u_get(slot, "value"), value)) {
+  /* User code can unmount the component while computing the new value. */
+  zx_value owner = u_get(slot, "owner");
+  if (!u_is_undefined(owner) && !same_value(u_get(slot, "value"), value)) {
     u_set(slot, "value", value);
-    dirty(u_get(slot, "owner"));
+    dirty(owner);
   }
   return zxv_undefined();
 }
@@ -696,10 +698,7 @@ static zx_value state(zx_value slot, zx_value initial, zx_value init,
     u_set(slot, "value", value);
     u_set(slot, "dispatch", zxv_bind(dispatch, slot));
   }
-  zx_value pair = zxv_array();
-  u_push(pair, u_get(slot, "value"));
-  u_push(pair, u_get(slot, "dispatch"));
-  return pair;
+  return zxv_list(u_get(slot, "value"), u_get(slot, "dispatch"));
 }
 
 zx_value react_action_state(zx_value action, zx_value initial) {

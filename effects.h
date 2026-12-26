@@ -90,10 +90,23 @@ static zx_value child_keys(zx_value children) {
   return zxv_equal(children, empty_children) ? zxv_undefined() : zxv_keys(children);
 }
 
+/* A pending callback may keep a setter alive after its row leaves the list.
+ * Release its frame, state and reducer only on permanent removal. */
+static void dispose_hook(zx_value frame, zx_value slot) {
+  zx_value kind = u_get(slot, "kind");
+  if (u_is(kind, "state") || u_is(kind, "reducer") || u_is(kind, "action")) {
+    u_set(slot, "owner", zxv_undefined());
+    u_set(slot, "value", zxv_undefined());
+    u_set(slot, "reducer", zxv_undefined());
+  } else {
+    detach_effect(frame, slot);
+  }
+}
+
 static void dispose(zx_value frame) {
   zx_value hooks = u_get(frame, "hooks");
-  for (size_t i = 0; i < u_length(hooks); i++) {
-    detach_effect(frame, u_at(hooks, i));
+  for (size_t i = 0, count = u_length(hooks); i < count; i++) {
+    dispose_hook(frame, u_at(hooks, i));
   }
   zx_value children = u_get(frame, "children"), keys = child_keys(children);
   for (size_t i = 0, count = u_length(keys); i < count; i++) {

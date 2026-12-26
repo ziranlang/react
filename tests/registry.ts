@@ -1,8 +1,55 @@
-import { createElement, useEffect, useState } from "../index.c";
+import {
+  createElement,
+  startTransition,
+  useActionState,
+  useEffect,
+  useReducer,
+  useState
+} from "../index.c";
 import { AppRegistry, renderApplication, View } from "../native.c";
 
 /* The app sits inside the root view. */
 const shown = (tag: number) => (renderApplication(tag) as any).children[0]();
+
+function checkRemovedUpdates() {
+  let remove = () => {};
+  let dispatch = () => {};
+  let calls = 0;
+  const increment = (value: number) => {
+    calls++;
+    return value + 1;
+  };
+  function Child() {
+    const [, reduce] = useReducer(increment, 0);
+    const [, act] = useActionState(increment, 0);
+    dispatch = () => {
+      reduce(1);
+      act(1);
+    };
+    return null;
+  }
+  function Parent() {
+    const [visible, show] = useState(true);
+    remove = () => show(false);
+    return createElement(View, {}, visible ? createElement(Child, {}) : null);
+  }
+  AppRegistry.registerComponent("Queue", () => Parent);
+  AppRegistry.runApplication("Queue", { rootTag: 7 });
+  shown(7);
+  dispatch();
+  if (calls !== 2) {
+    throw Error("Missing live updates");
+  }
+  startTransition(dispatch);
+  remove();
+  const parent = shown(7);
+  parent.props.onFrame(16);
+  dispatch();
+  if (calls !== 2) {
+    throw Error("Removed child ran a queued or late reducer");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(7);
+}
 
 function checkDocuments() {
   const views: any[] = [];
@@ -117,5 +164,6 @@ export function probe() {
     throw new Error("Stale app root");
   }
   checkDocuments();
+  checkRemovedUpdates();
   return 43;
 }
