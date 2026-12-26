@@ -78,6 +78,17 @@ function animated(node: any): any {
 }
 
 export function probe() {
+  const plain = View({
+    style: {
+      width: 0,
+      height: 20,
+      opacity: 0.5,
+      color: false,
+      top: null,
+      left: undefined
+    } as any
+  });
+  expect(plain.props.style, "width:0;height:20px;opacity:0.5;", "ordered style values");
   // A user-defined name stays plain even if a prototype has a numeric field
   // by that name. Exercise both ends of the native property table as well.
   const prototype = Object.prototype as any;

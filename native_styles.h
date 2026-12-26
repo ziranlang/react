@@ -177,7 +177,7 @@ static int style_entry(zx_value key) {
     }
   }
   zx_value entry = zxv_get(style_entries, key);
-  return zxv_is_number(entry) ? (int)zxv_as_number(entry) : -1;
+  return zxv_value_type(entry) == ZXV_NUMBER ? (int)zxv_as_number(entry) : -1;
 }
 
 #define style_rank(entry) ((entry) < 0 ? STYLE_PLAIN : style_ranks[entry].rank)
@@ -186,7 +186,8 @@ static int style_entry(zx_value key) {
 static int weak_style(zx_value style) {
   zx_value keys = zxv_keys(style);
   for (size_t i = 0; i < u_length(keys); i++) {
-    if (style_rank(style_entry(u_at(keys, i))) < STYLE_PLAIN) {
+    int entry = style_entry(u_at(keys, i));
+    if (style_rank(entry) < STYLE_PLAIN) {
       return 1;
     }
   }
@@ -195,7 +196,7 @@ static int weak_style(zx_value style) {
 
 /* STYLE, whose names are KEYS, with its properties in rank order under their CSS names.
  * Most styles already are, and stay as they come. */
-static zx_value ranked_style(zx_value style, zx_value keys) {
+static zx_value ranked_style_text(zx_value style, zx_value keys) {
   size_t count = u_length(keys);
   unsigned present = 0, last = 0;
   int ordered = 1;
@@ -207,7 +208,8 @@ static zx_value ranked_style(zx_value style, zx_value keys) {
     last = rank;
   }
   if (ordered) {
-    return style;
+    /* Only a reordered or expanded style needs a second key list. */
+    return style_text_keys(style, keys);
   }
   zx_value out = zxv_object();
   for (unsigned rank = 0; rank < STYLE_RANKS; rank++) {
@@ -231,5 +233,5 @@ static zx_value ranked_style(zx_value style, zx_value keys) {
       }
     }
   }
-  return out;
+  return style_text(out);
 }

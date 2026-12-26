@@ -189,7 +189,7 @@ static zx_value attributes(zx_value props, int box) {
   }
   zx_value named = zxv_keys(style);
   if (u_length(named)) {
-    text = style_text(ranked_style(style, named));
+    text = ranked_style_text(style, named);
     u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
   } else if (!u_is_undefined(column)) {
     u_set(out, "style", column);

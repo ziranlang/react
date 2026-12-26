@@ -117,21 +117,26 @@ static zx_value style_part(zx_value key) {
   return part;
 }
 
-static zx_value style_text(zx_value style) {
-  zx_value keys = zxv_keys(style), text = zxv_string("");
-  for (size_t i = 0; i < (size_t)zxv_length(keys); i++) {
+static zx_value style_text_keys(zx_value style, zx_value keys) {
+  zx_value text = zxv_string("");
+  size_t count = (size_t)zxv_length(keys);
+  for (size_t i = 0; i < count; i++) {
     zx_value key = u_at(keys, i), value = zxv_get(style, key);
-    if (u_is_undefined(value) || u_is_null(value) ||
-        u_is(zxv_typeof(value), "boolean")) {
+    double type = zxv_value_type(value);
+    if (type == ZXV_UNDEFINED || type == ZXV_NULL || type == ZXV_BOOLEAN) {
       continue;
     }
     zx_value part = style_part(key);
     text = zxv_concat(zxv_concat(text, u_at(part, 0)), zxv_to_string(value));
-    if (zxv_is_number(value) && zxv_as_number(value)) {
+    if (type == ZXV_NUMBER && zxv_as_number(value)) {
       text = zxv_concat(text, u_at(part, 1));
     } else {
       text = u_suffix(text, ";");
     }
   }
   return text;
+}
+
+static zx_value style_text(zx_value style) {
+  return style_text_keys(style, zxv_keys(style));
 }

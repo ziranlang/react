@@ -706,8 +706,7 @@ static zx_value anim_paint(zx_value view, zx_value args) {
   zx_value style = anim_style(u_get(view, "moving"), zxv_array(), zxv_undefined());
   native_style(style);
   u_number(view, "drawn", anim_revision(u_get(view, "deps")));
-  return zxv_concat(u_get(view, "style"),
-                    style_text(ranked_style(style, zxv_keys(style))));
+  return zxv_concat(u_get(view, "style"), ranked_style_text(style, zxv_keys(style)));
 }
 
 /* Advance NODE on the display clock. The result is the time of its next change:
