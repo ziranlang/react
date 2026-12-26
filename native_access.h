@@ -37,9 +37,23 @@ static int access_named(zx_value props) {
   return 0;
 }
 
+static zx_value access_action(zx_value handler, zx_value args) {
+  zx_value event = zxv_record("actionName", u_at(args, 0));
+  return zxv_call1(handler, zxv_record("nativeEvent", event));
+}
+
 static void access_props(zx_value out, zx_value props) {
   if (!access_named(props)) {
     return;
+  }
+  zx_value actions = u_read(props, "accessibilityActions");
+  if (zxv_is_array(actions) && u_length(actions)) {
+    zx_value handler = u_get(props, "onAccessibilityAction");
+    zx_value record = zxv_record("items", actions);
+    if (u_is_function(handler)) {
+      u_set(record, "perform", zxv_bind(access_action, handler));
+    }
+    u_set(out, "accessibilityActions", record);
   }
   access_field(out, props, "aria-label", u_read(props, "accessibilityLabel"));
   access_field(out, props, "aria-labelledby", u_read(props, "accessibilityLabelledBy"));
