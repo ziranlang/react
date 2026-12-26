@@ -87,6 +87,43 @@ function animated(node: any): any {
   return node.props?.onFrame ? node : animated(node.children);
 }
 
+function unstyledViews() {
+  const attrs = (props: any) => View(props).props;
+  const column = "display:flex;flex-direction:column;flex-shrink:0;";
+  const sticky = "position:sticky;top:0;z-index:10;";
+  expect(attrs({}).style, undefined, "plain view");
+  expect(attrs({ style: null }).style, undefined, "null style");
+  expect(attrs({ className: "row" }).style, column, "column without declarations");
+  expect(attrs({ stuck: 1 }).style, sticky, "plain sticky header");
+  const header = attrs({ className: "row", color: "red", stuck: 2 });
+  expect(header.stickyPushed, 2, "inverted sticky header");
+  expect(header.style, column + "background-color:red;" + sticky, "header order");
+  const box = attrs({ pointerEvents: "box-none" });
+  expect(box.className, "rn-view rn-box-none", "touches pass through wrapper");
+  expect(box.style, undefined, "box mode needs no pointer CSS");
+  expect(attrs({ pointerEvents: "none" }).style, "pointer-events:none;", "touch prop");
+  const style = { pointerEvents: "none", backgroundColor: "blue" };
+  const view = attrs({ style, pointerEvents: "box-only", color: "red" });
+  expect(view.className, "rn-view rn-box-only", "touch prop beats style");
+  expect(view.style, "background-color:red;", "color beats style");
+  expect(style.pointerEvents, "none", "source touch mode preserved");
+  expect(style.backgroundColor, "blue", "source color preserved");
+  let reads = "";
+  attrs({
+    style: () => {
+      reads += "s";
+    },
+    pointerEvents: () => {
+      reads += "p";
+    },
+    color: () => {
+      reads += "c";
+      return "red";
+    }
+  });
+  expect(reads, "spc", "evaluate reactive properties once in order");
+}
+
 function repeatedStyles() {
   const css = (style: any) => View({ style }).props.style;
   expect(
@@ -277,6 +314,7 @@ export function probe() {
   moving.setValue(5);
   expect(side(props.style(), ["margin"]), "5px", "animated margin restores its unit");
   AppRegistry.unmountApplicationComponentAtRootTag(93);
+  unstyledViews();
   imageStyles();
   processedStyles();
   processorSnapshot();

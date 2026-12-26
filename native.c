@@ -139,7 +139,43 @@ static zx_value view_id(zx_value props) {
 #include "native_font_scale.h"
 #include "native_props.h"
 
-/* A caller that already flattened its style can give us that private object. */
+/* Images pass their own flattened style. Other views only need a private
+ * object when they have declarations to process or add. */
+static zx_value box_style(zx_value out, zx_value props, int box, zx_value style) {
+  if (u_is_undefined(style)) {
+    zx_value input = u_read(props, "style");
+    if (!is_nothing(input)) {
+      style = zxv_object();
+      merge(style, input);
+    }
+  }
+  zx_value events = u_read(props, "pointerEvents");
+  int text = box == BOX_TEXT || box == BOX_FIELD;
+  if (!u_is_undefined(style) || text || zxv_is_string(events) ||
+      zxv_length(processor_keys)) {
+    if (u_is_undefined(style)) {
+      style = zxv_object();
+    }
+    touch_through(out, style, events);
+    if (text) {
+      scale_text(out, style, props);
+    }
+    native_style(style);
+  }
+  /* The color prop overrides the processed background. */
+  if (!u_is_undefined(u_get(props, "color"))) {
+    if (u_is_undefined(style)) {
+      style = zxv_object();
+    }
+    u_set(style, "backgroundColor", u_read(props, "color"));
+  }
+  if (u_is_undefined(style)) {
+    return zxv_undefined();
+  }
+  zx_value keys = zxv_keys(style);
+  return zxv_length(keys) ? ranked_style_text(style, keys) : zxv_undefined();
+}
+
 static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   zx_value out = zxv_object();
   if (u_is_function(back_callback)) {
@@ -181,33 +217,19 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
                           : zxv_equal(u_read(props, "focusable"), zxv_boolean(1)))) {
     u_number(out, "tabIndex", 0);
   }
-  zx_value text = zxv_undefined();
-  if (u_is_undefined(style)) {
-    style = zxv_object();
-    merge(style, u_read(props, "style"));
-  }
-  touch_through(out, style, u_read(props, "pointerEvents"));
-  if (box == BOX_TEXT || box == BOX_FIELD) {
-    scale_text(out, style, props);
-  }
-  native_style(style);
-  if (!u_is_undefined(u_get(props, "color"))) {
-    u_set(style, "backgroundColor", u_read(props, "color"));
-  }
-  zx_value named = zxv_keys(style);
-  if (zxv_length(named)) {
-    text = ranked_style_text(style, named);
-    u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
-  } else if (!u_is_undefined(column)) {
-    u_set(out, "style", column);
+  zx_value text = box_style(out, props, box, style);
+  if (!u_is_undefined(column)) {
+    text = u_is_undefined(text) ? column : zxv_concat(column, text);
   }
   zx_value stuck = u_get(props, "stuck");
   if (zxv_is_number(stuck)) {
     /* A sticky header stays at the top until the next one pushes it away. */
     u_set(out, "stickyPushed", stuck);
-    text = u_get(out, "style");
-    column = zxv_string("position:sticky;top:0;z-index:10;");
-    u_set(out, "style", u_is_undefined(text) ? column : zxv_concat(text, column));
+    zx_value sticky = zxv_string("position:sticky;top:0;z-index:10;");
+    text = u_is_undefined(text) ? sticky : zxv_concat(text, sticky);
+  }
+  if (!u_is_undefined(text)) {
+    u_set(out, "style", text);
   }
   return out;
 }
