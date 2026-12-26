@@ -159,7 +159,7 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   if (u_is_function(place)) {
     u_set(out, "onLayout", place);
   }
-  int has_access_props = attach_listeners(out, props, box);
+  int access_groups = attach_listeners(out, props, box);
   /* className is a ZX extension. The app's stylesheet then decides the look, and
    * the element brings nothing but the column of a view. */
   zx_value names = u_get(props, "className"), column = zxv_undefined();
@@ -171,8 +171,8 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   } else if (box_names[box]) {
     u_set(out, "className", zxv_string(box_names[box]));
   }
-  if (has_access_props) {
-    access_props(out, props);
+  if (access_groups) {
+    access_props(out, props, access_groups);
   }
   zx_value tab = u_read(props, "tabIndex");
   if (box == BOX_VIEW &&

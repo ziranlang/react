@@ -73,6 +73,28 @@ export function probe() {
   const labeled = View({ onFocus: () => {}, "aria-label": "Open" });
   expect(typeof labeled.props.onFocusCapture, "function", "listener before label");
   expect(labeled.props["aria-label"], "Open", "label after listener");
+  const tile = View({
+    accessibilityState: { selected: false, disabled: true },
+    accessibilityLabel: "Open photo"
+  });
+  expect(tile.props["aria-label"], "Open photo", "tile label");
+  expect(tile.props["aria-selected"], false, "unselected tile");
+  expect(tile.props["aria-disabled"], true, "disabled tile");
+  const mixed = View({ accessibilityHint: "Describe", "aria-selected": true });
+  expect(mixed.props["aria-selected"], true, "standalone selection alias");
+  expect(mixed.props["aria-description"], "Describe", "hint alongside state alias");
+  const details = View({
+    "aria-labelledby": "title",
+    "aria-live": "polite",
+    "aria-modal": false,
+    "aria-hidden": true,
+    accessibilityActions: [{ name: "open" }]
+  });
+  expect(details.props["aria-labelledby"], "title", "label reference");
+  expect(details.props["aria-live"], "polite", "live region");
+  expect(details.props["aria-modal"], false, "explicit nonmodal");
+  expect(details.props["aria-hidden"], true, "hidden");
+  expect(details.props.accessibilityActions.items[0].name, "open", "named action");
   const state: any = View({
     accessibilityLabel: "Photo",
     "aria-label": "Open photo",

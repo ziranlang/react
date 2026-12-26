@@ -73,23 +73,25 @@ static int responder_name(zx_value name, unsigned third) {
                         : third == 'M' && zxv_char_code(name, 6) == 'S';
 }
 
-/* Return whether to apply accessibility props, so we only enumerate a
+/* Return the accessibility groups to apply, so we only enumerate a
  * view's keys once. The caller applies them after the class name. */
 static int attach_listeners(zx_value out, zx_value props, int box) {
   zx_value names = zxv_keys(props);
   size_t count = (size_t)zxv_length(names);
-  int responds = 0, has_access_props = 0;
+  int responds = 0, groups = 0;
   for (size_t i = 0; i < count; i++) {
     zx_value name = u_at(names, i);
     size_t length = (size_t)zxv_length(name);
     /* role is the only short accessibility key. All listeners are longer. */
     if (length <= 5) {
-      has_access_props |= u_is(name, "role");
+      if (length == 4 && u_is(name, "role")) {
+        groups |= ACCESS_DESCRIPTION;
+      }
       continue;
     }
     unsigned first = (unsigned)zxv_char_code(name, 0);
     if (first == 'a' || (first == 'i' && u_is(name, "importantForAccessibility"))) {
-      has_access_props = 1;
+      groups |= access_group(name);
       continue;
     }
     unsigned third = first == 'o' ? (unsigned)zxv_char_code(name, 2) : 0;
@@ -126,5 +128,5 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
             zxv_bind(hover_told, zxv_get(props, name)));
     }
   }
-  return has_access_props;
+  return groups;
 }
