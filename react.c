@@ -7,6 +7,9 @@
 /* A root is a ZX child binding. The UI host evaluates it on refresh. Each
  * mounted instance owns its hooks, never the view or process as a whole. */
 static zx_value active;
+/* A frame with no mounted children needs no private key table. Only mount_child
+ * writes to a table, replacing this marker before inserting the first key. */
+static zx_value empty_children;
 static unsigned next_id, next_serial;
 
 #include "effects.h"
@@ -24,11 +27,10 @@ static int same_value(zx_value a, zx_value b) {
 }
 
 static zx_value instance(zx_value render) {
-  zx_value frame = zxv_object();
-  u_set(frame, "render", render);
-  u_set(frame, "hooks", zxv_array());
-  u_set(frame, "children", zxv_object());
-  return frame;
+  if (!u_is_object(empty_children)) {
+    empty_children = zxv_object();
+  }
+  return zxv_record("render", render, "hooks", zxv_array(), "children", empty_children);
 }
 
 /* Where the view renderer stands inside the active component: a path of child
@@ -94,7 +96,7 @@ static zx_value snapshot_group(zx_value node) {
   zx_value frame =
       mount_child(zxv_string("#fragment"), zxv_undefined(), element_key(node));
   enter_place(zxv_string(""));
-  u_set(frame, "next", zxv_object());
+  u_set(frame, "next", empty_children);
   u_number(frame, "ordinal", 0);
   active = frame;
   zx_value view = snapshot_children(u_get(node, "children"));
@@ -152,7 +154,10 @@ static zx_value lazy_child(zx_value child) {
     frame = u_get(frame, "parent");
   }
   zx_value known = u_get(frame, "lazy");
-  if (!zxv_is_array(known)) {
+  if (u_is_null(known)) {
+    known = zxv_array();
+    u_set(frame, "lazy", known);
+  } else if (!zxv_is_array(known)) {
     return zxv_call0(child);
   }
   double at = u_num(frame, "lazyAt");
@@ -346,7 +351,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   u_number(frame, "lazyAt", 0);
   u_set(frame, "kept", zxv_boolean(kept));
   u_set(frame, "drawn", zxv_boolean(0));
-  u_set(frame, "next", zxv_object());
+  u_set(frame, "next", empty_children);
   if (u_is_object(u_get(frame, "dom"))) {
     u_set(frame, "order", zxv_array());
   }
@@ -356,7 +361,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
     u_set(frame, "changed", zxv_boolean(0));
     u_set(frame, "contexts", zxv_undefined());
     u_set(frame, "lazy",
-          u_is_object(u_get(frame, "dom")) ? zxv_undefined() : zxv_array());
+          u_is_object(u_get(frame, "dom")) ? zxv_undefined() : zxv_null());
     zx_value render = u_get(frame, "render");
     view = root ? zxv_call0(render) : zxv_call1(render, props);
     u_set(frame, "output", view);
@@ -551,7 +556,10 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
     identity = no_key(key) ? u_number_suffix(zxv_string("slot:"), ordinal, "")
                            : zxv_concat(zxv_string("key:"), zxv_to_string(key));
   }
-  if (!u_is_undefined(zxv_get(next, identity))) {
+  if (zxv_equal(next, empty_children)) {
+    next = zxv_object();
+    u_set(active, "next", next);
+  } else if (!u_is_undefined(zxv_get(next, identity))) {
     zxv_throw(zxv_string("Duplicate component key"));
   }
   zx_value frame = zxv_get(previous, identity);
