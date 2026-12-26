@@ -1,5 +1,11 @@
 import React from "../index.c";
-import { Animated, AppRegistry, renderApplication, View } from "../native.c";
+import {
+  Animated,
+  AppRegistry,
+  renderApplication,
+  StyleSheet,
+  View
+} from "../native.c";
 
 /** The value a side ends up with once CSS has applied TEXT in order. */
 function side(text: string, names: string[]): string {
@@ -77,7 +83,65 @@ function animated(node: any): any {
   return node.props?.onFrame ? node : animated(node.children);
 }
 
+function repeatedStyles() {
+  const css = (style: any) => View({ style }).props.style;
+  expect(
+    css({ width: 2, borderRadius: 1, height: 3 }),
+    "border-radius:1px;width:2px;height:3px;",
+    "initial tile"
+  );
+  expect(
+    css({ width: 0, borderRadius: null, height: 8 }),
+    "width:0;height:8px;",
+    "changed values with identical keys"
+  );
+  expect(
+    css({ width: 4, borderRadius: 2, height: undefined }),
+    "border-radius:2px;width:4px;",
+    "absent value with identical keys"
+  );
+  expect(
+    css({ width: 4, borderRadius: 2, opacity: 1 }),
+    "border-radius:2px;width:4px;opacity:1;",
+    "changed final key"
+  );
+  expect(
+    css({ opacity: 1, borderRadius: 2, width: 4 }),
+    "border-radius:2px;opacity:1;width:4px;",
+    "reordered keys of equal rank"
+  );
+  expect(
+    css({ marginTop: 7, marginVertical: 2 }),
+    "margin-top:7px;margin-bottom:2px;",
+    "explicit side wins"
+  );
+  expect(
+    css({ marginTop: null, marginVertical: 3 }),
+    "margin-top:3px;margin-bottom:3px;",
+    "missing side keeps axis value"
+  );
+}
+
+function processorSnapshot() {
+  const style = { "--first": 3, "--second": 4 } as any;
+  StyleSheet.setStyleAttributePreprocessor("--first", (value) => {
+    StyleSheet.setStyleAttributePreprocessor("--second", (v) => v * 3);
+    return value + 1;
+  });
+  expect(
+    View({ style }).props.style,
+    "--first:4;--second:4;",
+    "processor registered during render"
+  );
+  expect(
+    View({ style }).props.style,
+    "--first:4;--second:12;",
+    "processor used on next render"
+  );
+}
+
 export function probe() {
+  repeatedStyles();
   const plain = View({
     style: {
       width: 0,
@@ -144,5 +208,6 @@ export function probe() {
   expect(side(text, ["margin"]), "5px", "moving margin");
   expect(side(text, ["margin", "margin-top"]), "60px", "side beside a moving margin");
   AppRegistry.unmountApplicationComponentAtRootTag(93);
-  return 44;
+  processorSnapshot();
+  return 53;
 }

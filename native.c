@@ -51,7 +51,7 @@ static zx_value compose(zx_value first, zx_value second) {
 }
 
 static double scale(void);
-static zx_value style_processors;
+static zx_value style_processors, processor_keys;
 static zx_value set_processor(zx_value property, zx_value process);
 
 static zx_value stylesheet(void) {
@@ -66,6 +66,7 @@ static zx_value stylesheet(void) {
   u_number(fill, "left", 0);
   u_number(fill, "right", 0);
   style_processors = zxv_object();
+  processor_keys = zxv_array();
   u_set(sheet, "setStyleAttributePreprocessor", zxv_callback(set_processor));
   double density = scale();
   u_number(sheet, "hairlineWidth", fmax(1, floor(0.4 * density + 0.5)) / density);
@@ -194,7 +195,7 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
     u_set(style, "backgroundColor", u_read(props, "color"));
   }
   zx_value named = zxv_keys(style);
-  if (u_length(named)) {
+  if (zxv_length(named)) {
     text = ranked_style_text(style, named);
     u_set(out, "style", u_is_undefined(column) ? text : zxv_concat(column, text));
   } else if (!u_is_undefined(column)) {

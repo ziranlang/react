@@ -26,6 +26,7 @@ static zx_value transform_text(zx_value transforms) {
 /* An application can translate the values of one style property itself. */
 static zx_value set_processor(zx_value property, zx_value process) {
   zxv_set(style_processors, property, process);
+  processor_keys = zxv_keys(style_processors);
   return zxv_undefined();
 }
 
@@ -60,8 +61,10 @@ static void ratio_style(zx_value style) {
 /* STYLE is owned by the caller. Lengths are density-independent pixels, also
  * for the line height, which CSS would read as a multiple of the font size. */
 static void native_style(zx_value style) {
-  zx_value processed = zxv_keys(style_processors);
-  for (size_t i = 0; i < u_length(processed); i++) {
+  /* A processor may register another one. Keep the names for this pass. */
+  zx_value processed = processor_keys;
+  size_t count = (size_t)zxv_length(processed);
+  for (size_t i = 0; i < count; i++) {
     zx_value key = u_at(processed, i), value = zxv_get(style, key);
     if (!u_is_undefined(value)) {
       zxv_set(style, key, zxv_call1(zxv_get(style_processors, key), value));
@@ -169,7 +172,7 @@ static const struct {
 static zx_value style_entries;
 
 static int style_entry(zx_value key) {
-  if (!u_is_object(style_entries)) {
+  if (zxv_value_type(style_entries) != ZXV_OBJECT) {
     style_entries = zxv_object();
     zxv_set_prototype(style_entries, zxv_null());
     for (size_t i = 0; i < u_count(style_ranks); i++) {
@@ -194,14 +197,66 @@ static int weak_style(zx_value style) {
   return 0;
 }
 
+/* Consecutive rows often have the same declarations with different sizes and
+ * colors. Remember one ordering per small key count, never the style values.
+ * Only unaliased properties have an order independent of their values. */
+static zx_value style_orders;
+
+static zx_value previous_style_order(zx_value keys, size_t count) {
+  if (zxv_value_type(style_orders) != ZXV_OBJECT) {
+    style_orders = zxv_object();
+    zxv_set_prototype(style_orders, zxv_null());
+  }
+  zx_value entry = u_at(style_orders, count);
+  if (u_is_undefined(entry)) {
+    return entry;
+  }
+  zx_value previous = u_get(entry, "keys");
+  for (size_t i = 0; i < count; i++) {
+    if (!zxv_equal(u_at(keys, i), u_at(previous, i))) {
+      return zxv_undefined();
+    }
+  }
+  return u_get(entry, "order");
+}
+
+/* Overlapping declarations resolve in rank order. An absent value leaves
+ * the preceding declaration in effect. */
+static void write_style_property(zx_value out, zx_value style, zx_value key,
+                                 int entry) {
+  zx_value value = zxv_get(style, key);
+  if (u_is_undefined(value) || u_is_null(value)) {
+    return;
+  }
+  if (entry < 0 || !style_ranks[entry].first) {
+    zxv_set(out, key, value);
+    return;
+  }
+  u_set(out, style_ranks[entry].first, value);
+  if (style_ranks[entry].second) {
+    u_set(out, style_ranks[entry].second, value);
+  }
+}
+
 /* STYLE, whose names are KEYS, with its properties in rank order under their CSS names.
  * Most styles already are, and stay as they come. */
 static zx_value ranked_style_text(zx_value style, zx_value keys) {
-  size_t count = u_length(keys);
+  size_t count = (size_t)zxv_length(keys);
+  int remember = count > 1 && count <= 16;
+  if (remember) {
+    zx_value order = previous_style_order(keys, count);
+    if (!u_is_undefined(order)) {
+      return style_text_keys(style, order);
+    }
+  }
   unsigned present = 0, last = 0;
   int ordered = 1, aliases = 0;
   for (size_t i = 0; i < count; i++) {
-    int entry = style_entry(u_at(keys, i));
+    zx_value key = u_at(keys, i);
+    if (remember && zxv_length(key) > 64) {
+      remember = 0;
+    }
+    int entry = style_entry(key);
     unsigned rank = style_rank(entry);
     present |= 1u << rank;
     ordered &= rank >= last;
@@ -225,19 +280,14 @@ static zx_value ranked_style_text(zx_value style, zx_value keys) {
         zxv_append(out, key);
         continue;
       }
-      zx_value value = zxv_get(style, key);
-      if (u_is_undefined(value) || u_is_null(value)) {
-        continue;
-      }
-      if (entry < 0 || !style_ranks[entry].first) {
-        zxv_set(out, key, value);
-        continue;
-      }
-      u_set(out, style_ranks[entry].first, value);
-      if (style_ranks[entry].second) {
-        u_set(out, style_ranks[entry].second, value);
-      }
+      write_style_property(out, style, key, entry);
     }
   }
-  return aliases ? style_text(out) : style_text_keys(style, out);
+  if (aliases) {
+    return style_text(out);
+  }
+  if (remember) {
+    zxv_set(style_orders, zxv_number(count), zxv_record("keys", keys, "order", out));
+  }
+  return style_text_keys(style, out);
 }

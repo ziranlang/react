@@ -99,7 +99,7 @@ static zx_value style_parts;
 static int style_part_count;
 
 static zx_value style_part(zx_value key) {
-  if (!u_is_object(style_parts)) {
+  if (zxv_value_type(style_parts) != ZXV_OBJECT) {
     style_parts = zxv_object();
   }
   zx_value part = zxv_get(style_parts, key);
