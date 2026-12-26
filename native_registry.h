@@ -24,7 +24,9 @@ static zx_value unmount_app(zx_value tag) {
   if (u_is_object(state)) {
     zxv_set(mounted_apps, key, zxv_undefined());
     u_set(state, "component", zxv_undefined());
-    zxv_call0(u_get(state, "root"));
+    zx_value root = u_get(state, "root");
+    zxv_call0(u_get(root, "invalidate"));
+    zxv_call0(u_get(root, "refresh"));
   }
   return zxv_undefined();
 }
@@ -38,7 +40,7 @@ static zx_value app_view(zx_value tag) {
   /* The host establishes the surface bounds before visiting its children.
    * Calling the root here would initialize hooks against the default viewport,
    * before the enclosing window has been visited. Keep the render deferred. */
-  zx_value view = u_get(state, "root");
+  zx_value view = u_get(u_get(state, "root"), "refresh");
   /* A key reaches the document handler even when nothing has the focus. Only scroll
    * views close the keyboard at a tap. */
   zx_value taps = zxv_record("persistTaps", zxv_string("always"));
@@ -66,6 +68,7 @@ static zx_value mount_app(zx_value provider, zx_value args) {
   /* A surface update reuses the root, including hooks and effect cleanups. */
   if (u_is_object(state) && zxv_equal(u_get(state, "type"), component)) {
     u_set(state, "props", props);
+    zxv_call0(u_get(u_get(state, "root"), "invalidate"));
     return zxv_undefined();
   }
   unmount_app(tag);

@@ -498,6 +498,14 @@ zx_value react_root(zx_value render) {
   return zxv_bind(refresh, instance(render));
 }
 
+/* Registry changes happen outside the tree. Mark the root now, but leave
+ * rendering to the host after it has established the surface bounds. */
+static zx_value invalidate_surface(zx_value frame, zx_value args) {
+  (void)args;
+  dirty(frame);
+  return zxv_undefined();
+}
+
 /* AppRegistry always renders one wrapped component. Its child frame resolves lazy
  * children and adapts event props, so the root must not do that again. */
 zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
@@ -505,7 +513,8 @@ zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
   u_set(frame, "provider", context);
   u_set(frame, "provided", tag);
   u_set(frame, "resolvedRoot", zxv_boolean(1));
-  return zxv_bind(refresh, frame);
+  return zxv_record("refresh", zxv_bind(refresh, frame), "invalidate",
+                    zxv_bind(invalidate_surface, frame));
 }
 
 static void require_render(void) {
