@@ -78,12 +78,16 @@ static Frame cell_guess(zx_value state, double index) {
 /* The viewport and overscan edges usually follow the same binary search
  * for several levels. Probe each shared row once, keeping no measurements
  * across calls: the next scroll may have different data or layout. */
-static void locate_cells(zx_value state, double *edges, int count) {
+static void locate_cells(zx_value state, double *edges, int count, double extent) {
   double last = u_num(state, "count") - 1;
   Cells ranges[4];
   for (int i = 0; i < count; i++) {
     ranges[i] = (Cells){0, last};
   }
+  /* For regular rows the last frame predicts each edge directly. Check the
+   * actual frame, including the preceding row at an exact boundary. If the
+   * prediction misses, keep the shared binary search intact for uneven rows. */
+  double stride = extent / (last + 1);
   int searching;
   do {
     searching = 0;
@@ -94,12 +98,14 @@ static void locate_cells(zx_value state, double *edges, int count) {
       if (range->first > range->last) {
         continue;
       }
-      double middle = range->first + floor((range->last - range->first) / 2);
+      double offset = edges[i];
+      double middle = stride > 0
+                          ? fmin(last, fmax(0, ceil(offset / stride) - 1))
+                          : range->first + floor((range->last - range->first) / 2);
       if (middle != previous) {
         frame = cell_guess(state, middle);
         previous = middle;
       }
-      double offset = edges[i];
       if (middle == 0 ? offset < frame.offset : offset <= frame.offset) {
         range->last = middle - 1;
       } else if (offset > frame.offset + frame.length) {
@@ -109,12 +115,16 @@ static void locate_cells(zx_value state, double *edges, int count) {
         range->last = -1;
         continue;
       }
+      if (stride > 0) {
+        *range = (Cells){0, last};
+      }
       if (range->first > range->last) {
         edges[i] = -1;
       } else {
         searching = 1;
       }
     }
+    stride = 0;
   } while (searching);
 }
 
@@ -122,7 +132,7 @@ static double cell_at(zx_value state, double offset) {
   if (u_num(state, "count") <= 0) {
     return -1;
   }
-  locate_cells(state, &offset, 1);
+  locate_cells(state, &offset, 1, 0);
   return offset;
 }
 
@@ -154,11 +164,13 @@ static Cells window_cells(zx_value state, Cells previous) {
   if (count == 0) {
     return (Cells){0, -1};
   }
-  if (cell_guess(state, count - 1).offset < fmax(0, begin - ahead)) {
+  Frame tail = cell_guess(state, count - 1);
+  if (tail.offset < fmax(0, begin - ahead)) {
     return (Cells){fmax(0, count - 1 - batch), count - 1};
   }
   double edges[] = {fmax(0, begin - ahead), begin, end, fmax(0, end + ahead)};
-  locate_cells(state, edges, 4);
+  locate_cells(state, edges, 4,
+               zxv_truth(u_get(state, "layout")) ? tail.offset + tail.length : 0);
   double low = edges[0], first = edges[1], last = edges[2], high = edges[3];
   low = low < 0 ? 0 : low;
   first = first < 0 ? low : first;

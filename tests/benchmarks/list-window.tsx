@@ -27,13 +27,17 @@ const data = Array.from({ length: 5000 }, (_, index) => ({
   length: 100
 }));
 let last = -1;
+let layouts = 0;
 const props = {
   data,
   initialNumToRender: 6,
   maxToRenderPerBatch: 2,
   windowSize: 5,
   onEndReachedThreshold: 5,
-  getItemLayout: (_: unknown, index: number) => data[index],
+  getItemLayout: (_: unknown, index: number) => {
+    layouts++;
+    return data[index];
+  },
   renderItem: ({ index }: any) => {
     last = Math.max(last, index);
     return createElement(View, { style: { height: 100 } });
@@ -68,5 +72,11 @@ export function probe() {
     }
     console.log(Math.round((performance.now() - start) * 100) / 100, last);
   }
+  if (layouts > 4500 || last !== 725) {
+    throw new Error(
+      `Unexpected window cost or endpoint: ${layouts} layouts, row ${last}`
+    );
+  }
+  console.log("layouts", layouts);
   AppRegistry.unmountApplicationComponentAtRootTag(1);
 }
