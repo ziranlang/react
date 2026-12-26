@@ -392,13 +392,22 @@ static void separator_props(zx_value state, zx_value key, zx_value props) {
   }
 }
 
-static zx_value separator_lit(zx_value cell, zx_value args) {
-  (void)args;
-  zx_value props = zxv_record("highlighted", u_get(cell, "lit")),
-           row = u_get(cell, "props"), state = u_get(row, "list");
+static zx_value highlight_neighbors(zx_value row, int lit) {
+  zx_value props = zxv_record("highlighted", zxv_boolean(lit)),
+           state = u_get(row, "list");
   separator_props(state, u_get(row, "cellKey"), props);
   separator_props(state, u_get(row, "previousKey"), props);
   return zxv_undefined();
+}
+
+static zx_value highlight(zx_value row, zx_value args) {
+  (void)args;
+  return highlight_neighbors(row, 1);
+}
+
+static zx_value unhighlight(zx_value row, zx_value args) {
+  (void)args;
+  return highlight_neighbors(row, 0);
 }
 
 static zx_value separator_update(zx_value props, zx_value args) {
@@ -409,12 +418,9 @@ static zx_value separator_update(zx_value props, zx_value args) {
 }
 
 static zx_value separators(zx_value props) {
-  return zxv_record(
-      "highlight",
-      zxv_bind(separator_lit, zxv_record("lit", zxv_boolean(1), "props", props)),
-      "unhighlight",
-      zxv_bind(separator_lit, zxv_record("lit", zxv_boolean(0), "props", props)),
-      "updateProps", zxv_bind(separator_update, props));
+  return zxv_record("highlight", zxv_bind(highlight, props), "unhighlight",
+                    zxv_bind(unhighlight, props), "updateProps",
+                    zxv_bind(separator_update, props));
 }
 
 static zx_value separator_merge(zx_value more, zx_value args) {
@@ -480,11 +486,9 @@ static zx_value stuck_mode(zx_value state, int sticks) {
   return zxv_number(zxv_truth(below) ? 2 : 1);
 }
 
-static zx_value render_cell(zx_value props) {
-  zx_value state = u_get(props, "list"), item = u_get(props, "item"),
-           between = u_get(props, "separator"), component = u_get(props, "component"),
-           render = u_get(props, "render"), own = u_get(props, "renderer"),
-           wrapper = zxv_object();
+static zx_value cell_contents(zx_value props) {
+  zx_value item = u_get(props, "item"), between = u_get(props, "separator"),
+           component = u_get(props, "component"), render = u_get(props, "render");
   zx_value info = zxv_record("item", item, "index", u_get(props, "index"), "separators",
                              separators(props));
   zx_value element = zxv_truth(component)    ? u_element(component, info, zxv_array())
@@ -501,32 +505,55 @@ static zx_value render_cell(zx_value props) {
     u_set(look, "leadingItem", item);
     zxv_append(parts, chrome(between, look));
   }
+  return parts;
+}
+
+static zx_value cell_style(zx_value state) {
   int across = zxv_truth(u_get(state, "horizontal"));
-  zx_value turned = mirror(state);
-  if (u_is_object(turned)) {
-    u_set(turned, "flexDirection",
+  zx_value style = mirror(state);
+  if (u_is_object(style)) {
+    u_set(style, "flexDirection",
           zxv_string(across ? "row-reverse" : "column-reverse"));
-    u_set(wrapper, "style", turned);
   } else if (across) {
-    u_set(wrapper, "style", zxv_record("flexDirection", zxv_string("row")));
+    style = zxv_record("flexDirection", zxv_string("row"));
   }
-  u_set(wrapper, "children", parts);
-  u_set(wrapper, "focusHandler", zxv_bind(cell_focused, props));
+  return style;
+}
+
+static zx_value render_cell(zx_value props) {
+  zx_value state = u_get(props, "list"), own = u_get(props, "renderer"),
+           parts = cell_contents(props), style = cell_style(state),
+           stuck = u_get(props, "stuck"), focus = zxv_bind(cell_focused, props);
   zx_value placed = zxv_truth(u_get(state, "layout")) ? zxv_undefined()
                                                       : zxv_bind(cell_placed, props);
-  if (zxv_truth(own)) {
-    u_set(wrapper, "cellKey", u_get(props, "cellKey"));
-    u_set(wrapper, "index", u_get(props, "index"));
-    u_set(wrapper, "item", item);
-    u_set(wrapper, "placeHandler", placed);
-    element = u_element(own, wrapper, parts);
-    return zxv_is_number(u_get(props, "stuck"))
-               ? view(zxv_record("stuck", u_get(props, "stuck"), "children", element))
-               : element;
+  /* Ordinary rows have only list-owned handlers. Attach them directly, without
+   * constructing a View's props and scanning them for app listeners. */
+  if (!zxv_truth(own) && u_is_undefined(style) && !zxv_is_number(stuck)) {
+    zx_value attrs = zxv_record("onKeyDown", back_callback, "onFocusCapture", focus,
+                                "className", zxv_string(box_names[BOX_VIEW]));
+    if (!u_is_undefined(placed)) {
+      u_set(attrs, "onLayout", placed);
+    }
+    return native_box("div", attrs, parts);
   }
-  u_set(wrapper, "stuck", u_get(props, "stuck"));
+  zx_value wrapper = zxv_object();
+  if (!u_is_undefined(style)) {
+    u_set(wrapper, "style", style);
+  }
+  u_set(wrapper, "children", parts);
+  u_set(wrapper, "focusHandler", focus);
+  if (!zxv_truth(own)) {
+    u_set(wrapper, "stuck", stuck);
+    u_set(wrapper, "placeHandler", placed);
+    return view(wrapper);
+  }
+  u_set(wrapper, "cellKey", u_get(props, "cellKey"));
+  u_set(wrapper, "index", u_get(props, "index"));
+  u_set(wrapper, "item", u_get(props, "item"));
   u_set(wrapper, "placeHandler", placed);
-  return view(wrapper);
+  zx_value element = u_element(own, wrapper, parts);
+  return zxv_is_number(stuck) ? view(zxv_record("stuck", stuck, "children", element))
+                              : element;
 }
 
 static void list_spacer(zx_value rows, zx_value state, double first, double last,

@@ -150,6 +150,104 @@ export function probe() {
   handles.virtual.scrollToOffset({ offset: 0 });
   handles.virtual.scrollToEnd();
   probePlaces();
+  probeCells();
+}
+
+function probeCells() {
+  const separators: any[] = [];
+  const lines: Record<string, string> = {};
+  const Line = ({ leadingItem, highlighted, label }: any) => {
+    lines[leadingItem.id] = `${highlighted}:${label ?? ""}`;
+    return <View />;
+  };
+  const collect = (node: any, rows: any[]) => {
+    if (Array.isArray(node)) {
+      node.forEach((child: any) => collect(child, rows));
+    } else if (node?.props?.onFocusCapture) {
+      rows.push(node);
+    } else if (node?.children) {
+      collect(node.children, rows);
+    }
+  };
+  function Cells(props: any) {
+    return (
+      <FlatList
+        data={[...items, { id: "c" }]}
+        ItemSeparatorComponent={Line}
+        renderItem={(info: any) => {
+          separators[info.index] = info.separators;
+          return <Text>{info.item.id}</Text>;
+        }}
+        {...props}
+      />
+    );
+  }
+  AppRegistry.registerComponent("Cells", () => Cells);
+  const mount = (initialProps: any) => {
+    AppRegistry.runApplication("Cells", { rootTag: 72, initialProps });
+    const rows: any[] = [];
+    collect((renderApplication(72) as any).children[0](), rows);
+    if (rows.length !== 3 || text(rows) !== "abc") {
+      throw new Error("cell contents");
+    }
+    return rows.map((row) => row.props);
+  };
+  const [header, cell] = mount({ stickyHeaderIndices: [0] });
+  if (header.stickyPushed !== 1 || !header.style.includes("position:sticky")) {
+    throw new Error("sticky row");
+  }
+  if (
+    cell.className !== "rn-view" ||
+    cell.style !== undefined ||
+    typeof cell.onKeyDown !== "function" ||
+    typeof cell.onLayout !== "function"
+  ) {
+    throw new Error("measured row");
+  }
+  cell.onLayout({ x: 0, y: 20, width: 100, height: 20 });
+  cell.onFocusCapture();
+  separators[1].highlight();
+  text(renderApplication(72));
+  if (lines.a !== "true:" || lines.b !== "true:") {
+    throw new Error("highlight neighbors");
+  }
+  separators[1].unhighlight();
+  separators[1].updateProps("leading", { label: "before" });
+  text(renderApplication(72));
+  if (lines.a !== "false:before" || lines.b !== "false:") {
+    throw new Error("reset neighbors");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(72);
+  const [fixed] = mount({ getItemLayout: layout });
+  if (fixed.onLayout !== undefined || fixed.onKeyDown !== cell.onKeyDown) {
+    throw new Error("fixed row");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(72);
+  const [across] = mount({ horizontal: true, inverted: true });
+  if (!across.style.includes("row-reverse") || !across.style.includes("scaleX")) {
+    throw new Error("inverted row");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(72);
+  const Custom = (props: any) => {
+    if (
+      props.item.id !== props.cellKey ||
+      props.cellKey !== "abc"[props.index] ||
+      typeof props.placeHandler !== "function" ||
+      typeof props.focusHandler !== "function"
+    ) {
+      throw new Error("custom cell props");
+    }
+    return (
+      <View onFocusCapture={props.focusHandler} testID={props.cellKey}>
+        {props.children}
+      </View>
+    );
+  };
+  const custom = mount({ CellRendererComponent: Custom });
+  if (custom[1].id !== "b") {
+    throw new Error("custom row");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(72);
 }
 
 let place = 0;
