@@ -2,6 +2,7 @@ import React from "../index.c";
 import {
   Animated,
   AppRegistry,
+  Image,
   renderApplication,
   StyleSheet,
   View
@@ -146,6 +147,40 @@ function numericDeclarations() {
   }
 }
 
+function imageStyles() {
+  const fixed = { width: 120, height: 82, borderRadius: 2 };
+  const image = (id: number, resizeMode: "cover" | "contain") =>
+    Image({ source: { __ziranImage: id }, style: fixed, resizeMode }).props;
+  const first = image(17, "cover");
+  const next = image(18, "cover");
+  expect(next.style, first.style, "equal image dimensions");
+  expect(next.src.__ziranImage, 18, "a new source with the same style");
+  fixed.width = 64;
+  const changed = image(19, "contain");
+  expect(side(changed.style, ["width"]), "64px", "changed image width");
+  expect(side(changed.style, ["object-fit"]), "contain", "changed image fit");
+  expect(side(first.style, ["width"]), "120px", "previous image kept its width");
+  expect(side(image(20, "cover").style, ["object-fit"]), "cover", "fit alone changed");
+}
+
+function processedStyles() {
+  let tick = 0;
+  StyleSheet.setStyleAttributePreprocessor("--tick", () => ++tick);
+  const style = { width: 16, borderRadius: 2, "--tick": 1 };
+  const css = () => View({ style }).props.style;
+  expect(side(css(), ["--tick"]), "1", "first processed value");
+  expect(side(css(), ["--tick"]), "2", "processor runs again for identical input");
+  const token = ["first"];
+  const varied = (width: number, value: unknown) =>
+    View({ style: { width, borderRadius: 2, "--token": value } as any }).props.style;
+  const before = varied(40, "blue");
+  expect(side(varied(80, token), ["--token"]), "first", "object after scalar");
+  token[0] = "second";
+  expect(side(varied(80, token), ["--token"]), "second", "mutated style value");
+  expect(side(varied(80, "blue"), ["width"]), "80px", "scalar after object");
+  expect(varied(40, "blue"), before, "restored dimensions");
+}
+
 function processorSnapshot() {
   const style = { "--first": 3, "--second": 4 } as any;
   StyleSheet.setStyleAttributePreprocessor("--first", (value) => {
@@ -242,6 +277,8 @@ export function probe() {
   moving.setValue(5);
   expect(side(props.style(), ["margin"]), "5px", "animated margin restores its unit");
   AppRegistry.unmountApplicationComponentAtRootTag(93);
+  imageStyles();
+  processedStyles();
   processorSnapshot();
   return checks;
 }

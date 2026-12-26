@@ -198,11 +198,13 @@ static int weak_style(zx_value style) {
 }
 
 /* Consecutive rows often have the same declarations with different sizes and
- * colors. Remember one ordering per small key count, never the style values.
+ * colors. Remember one ordering per small key count.
  * Only unaliased properties have an order independent of their values. */
+enum { STYLE_ORDER_LIMIT = 16, STYLE_TOKEN_LIMIT = 64 };
+
 static zx_value style_orders;
 
-static zx_value previous_style_order(zx_value keys, size_t count) {
+static zx_value previous_style(zx_value keys, size_t count) {
   if (zxv_value_type(style_orders) != ZXV_OBJECT) {
     style_orders = zxv_object();
     zxv_set_prototype(style_orders, zxv_null());
@@ -217,7 +219,35 @@ static zx_value previous_style_order(zx_value keys, size_t count) {
       return zxv_undefined();
     }
   }
-  return u_get(entry, "order");
+  return entry;
+}
+
+/* The native and animated renderers have already copied and processed the
+ * style. Compare their final scalar values, never the caller's object identity.
+ * Keep at most 16 numbers or short strings per ordering. */
+static zx_value repeated_style_text(zx_value style, zx_value entry) {
+  zx_value order = u_get(entry, "order"), values = u_get(entry, "values"),
+           text = u_get(entry, "text");
+  size_t count = (size_t)zxv_length(order);
+  for (size_t i = 0; i < count; i++) {
+    zx_value value = zxv_get(style, u_at(order, i));
+    double type = zxv_value_type(value);
+    if (type != ZXV_NUMBER &&
+        !(type == ZXV_STRING && zxv_length(value) <= STYLE_TOKEN_LIMIT)) {
+      /* Objects can change their string representation on each render. */
+      u_set(entry, "text", zxv_undefined());
+      return style_text_keys(style, order);
+    }
+    if (!zxv_equal(value, u_at(values, i))) {
+      zxv_set(values, zxv_number(i), value);
+      text = zxv_undefined();
+    }
+  }
+  if (u_is_undefined(text)) {
+    text = style_text_keys(style, order);
+    u_set(entry, "text", text);
+  }
+  return text;
 }
 
 /* Overlapping declarations resolve in rank order. An absent value leaves
@@ -242,18 +272,18 @@ static void write_style_property(zx_value out, zx_value style, zx_value key,
  * Most styles already are, and stay as they come. */
 static zx_value ranked_style_text(zx_value style, zx_value keys) {
   size_t count = (size_t)zxv_length(keys);
-  int remember = count > 1 && count <= 16;
+  int remember = count > 1 && count <= STYLE_ORDER_LIMIT;
   if (remember) {
-    zx_value order = previous_style_order(keys, count);
-    if (!u_is_undefined(order)) {
-      return style_text_keys(style, order);
+    zx_value previous = previous_style(keys, count);
+    if (!u_is_undefined(previous)) {
+      return repeated_style_text(style, previous);
     }
   }
   unsigned present = 0, last = 0;
   int ordered = 1, aliases = 0;
   for (size_t i = 0; i < count; i++) {
     zx_value key = u_at(keys, i);
-    if (remember && zxv_length(key) > 64) {
+    if (remember && zxv_length(key) > STYLE_TOKEN_LIMIT) {
       remember = 0;
     }
     int entry = style_entry(key);
@@ -287,7 +317,12 @@ static zx_value ranked_style_text(zx_value style, zx_value keys) {
     return style_text(out);
   }
   if (remember) {
-    zxv_set(style_orders, zxv_number(count), zxv_record("keys", keys, "order", out));
+    zx_value values = zxv_array();
+    zxv_set_prototype(values, zxv_null());
+    zx_value entry = zxv_record("keys", keys, "order", out, "values", values, "text",
+                                zxv_undefined());
+    zxv_set(style_orders, zxv_number(count), entry);
+    return repeated_style_text(style, entry);
   }
   return style_text_keys(style, out);
 }
