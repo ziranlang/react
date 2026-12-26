@@ -232,7 +232,11 @@ export function retainedProbe(separated = false) {
     }
     // Six pinned rows plus 11 six-row viewports and the leading boundary.
     // Render the incoming row and, only if present, the changed leading separator.
-    if (mounted.size !== 73 || reads !== 40 * 73 || renders !== 40 * (separated ? 2 : 1)) {
+    if (
+      mounted.size !== 73 ||
+      reads !== 40 * 73 ||
+      renders !== 40 * (separated ? 2 : 1)
+    ) {
       throw new Error(
         `Unexpected turnover: ${mounted.size} rows, ${reads} reads, ${renders} renders`
       );
