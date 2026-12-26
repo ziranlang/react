@@ -22,11 +22,9 @@ static zx_value render_app(zx_value state, zx_value args) {
 static zx_value unmount_app(zx_value tag) {
   zx_value key = zxv_to_string(tag), state = zxv_get(mounted_apps, key);
   if (u_is_object(state)) {
-    zxv_set(mounted_apps, key, zxv_undefined());
+    zxv_delete_property(mounted_apps, key);
     u_set(state, "component", zxv_undefined());
-    zx_value root = u_get(state, "root");
-    zxv_call0(u_get(root, "invalidate"));
-    zxv_call0(u_get(root, "refresh"));
+    zxv_call0(u_get(u_get(state, "root"), "unmount"));
   }
   return zxv_undefined();
 }

@@ -295,9 +295,10 @@ static zx_value list_drawn(zx_value state, zx_value args) {
 static zx_value list_gone(zx_value state, zx_value args) {
   (void)args;
   u_set(state, "gone", zxv_boolean(1));
-  zx_value outer = u_get(state, "outer"), left = zxv_array();
+  cancel_cell_timer(state);
+  zx_value outer = u_get(state, "outer");
   if (u_is_object(outer)) {
-    zx_value inner = u_get(outer, "inner");
+    zx_value inner = u_get(outer, "inner"), left = zxv_array();
     for (size_t i = 0; i < u_length(inner); i++) {
       if (!zxv_equal(u_at(inner, i), state)) {
         u_push(left, u_at(inner, i));

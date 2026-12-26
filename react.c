@@ -410,10 +410,14 @@ static zx_value committed_layout(zx_value frame, zx_value view) {
 
 static zx_value refresh(zx_value frame, zx_value args) {
   (void)args;
+  int surface = zxv_truth(u_get(frame, "resolvedRoot"));
+  if (surface && u_is_undefined(u_get(frame, "render"))) {
+    /* The host may still have a deferred refresh for a retired surface. */
+    return zxv_null();
+  }
   /* AppRegistry caches the resolved component tree. A resized surface is a
    * new render input even when no hook or property changed. */
-  if (zxv_truth(u_get(frame, "resolvedRoot")) &&
-      zxv_truth(u_get(zxv_ui_capabilities(), "viewport"))) {
+  if (surface && zxv_truth(u_get(zxv_ui_capabilities(), "viewport"))) {
     zx_value size = zxv_viewport(), previous = u_get(frame, "surfaceSize");
     if (!u_is_object(previous) ||
         !zxv_equal(u_get(size, "width"), u_get(previous, "width")) ||
@@ -453,6 +457,26 @@ static zx_value invalidate_surface(zx_value frame, zx_value args) {
   return zxv_undefined();
 }
 
+/* Commit the empty tree first to detach refs and run effect cleanup. Then
+ * remove this exact frame, even if a cleanup mounted another app at its tag. */
+static zx_value unmount_surface(zx_value frame, zx_value args) {
+  dirty(frame);
+  refresh(frame, args);
+  u_set(frame, "render", zxv_undefined());
+  u_set(frame, "layoutRun", zxv_undefined());
+  u_set(frame, "layoutView", zxv_undefined());
+  if (zxv_truth(u_get(frame, "listed"))) {
+    zx_value roots = u_get(layout_queue, "roots");
+    for (size_t i = 0; i < u_length(roots); i++) {
+      if (zxv_equal(frame, u_at(roots, i))) {
+        zxv_splice(roots, i, 1, zxv_undefined());
+        break;
+      }
+    }
+  }
+  return zxv_undefined();
+}
+
 /* AppRegistry always renders one wrapped component. Its child frame resolves lazy
  * children and adapts event props, so the root must not do that again. */
 zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
@@ -461,7 +485,8 @@ zx_value react_native_root(zx_value render, zx_value context, zx_value tag) {
   u_set(frame, "provided", tag);
   u_set(frame, "resolvedRoot", zxv_boolean(1));
   return zxv_record("refresh", zxv_bind(refresh, frame), "invalidate",
-                    zxv_bind(invalidate_surface, frame));
+                    zxv_bind(invalidate_surface, frame), "unmount",
+                    zxv_bind(unmount_surface, frame));
 }
 
 static void require_render(void) {

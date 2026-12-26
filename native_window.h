@@ -412,10 +412,20 @@ static int update_cells(zx_value state) {
   return 1;
 }
 
+/* The delay can still resolve after an urgent draw or unmount. Break its
+ * reference to the list now so the old window and its data can be collected. */
+static void cancel_cell_timer(zx_value state) {
+  zx_value timer = u_get(state, "timer");
+  if (u_is_object(timer)) {
+    u_set(timer, "state", zxv_undefined());
+    u_set(state, "timer", zxv_undefined());
+  }
+}
+
 static zx_value cells_due(zx_value timer, zx_value args) {
   (void)args;
   zx_value state = u_get(timer, "state");
-  if (zxv_equal(u_get(state, "timer"), timer)) {
+  if (u_is_object(state)) {
     u_set(state, "timer", zxv_undefined());
     if (!zxv_truth(u_get(state, "gone"))) {
       update_cells(state);
@@ -427,7 +437,7 @@ static zx_value cells_due(zx_value timer, zx_value args) {
 static int schedule_cells(zx_value state) {
   if (!zxv_truth(u_get(state, "urgent")) && is_urgent(state)) {
     u_set(state, "urgent", zxv_boolean(1));
-    u_set(state, "timer", zxv_undefined());
+    cancel_cell_timer(state);
     int drawn = update_cells(state);
     u_set(state, "urgent", zxv_boolean(drawn));
     return drawn;

@@ -1,8 +1,48 @@
-import { useEffect, useState } from "../index.c";
-import { AppRegistry, renderApplication } from "../native.c";
+import { createElement, useEffect, useState } from "../index.c";
+import { AppRegistry, renderApplication, View } from "../native.c";
 
 /* The app sits inside the root view. */
 const shown = (tag: number) => (renderApplication(tag) as any).children[0]();
+
+function checkDocuments() {
+  const views: any[] = [];
+  function Surface({ tag }: { tag: number }) {
+    return createElement(View, {
+      nativeID: `surface${tag}`,
+      ref: (view: any) => {
+        views[tag] = view;
+      }
+    });
+  }
+  AppRegistry.registerComponent("Surface", () => Surface);
+  function mount(tag: number) {
+    AppRegistry.runApplication("Surface", { rootTag: tag, initialProps: { tag } });
+    const refresh = (renderApplication(tag) as any).children[0];
+    refresh();
+    const root = views[tag].ownerDocument.documentElement;
+    if (!root.isConnected) {
+      throw Error("Missing mounted document");
+    }
+    return { root, refresh };
+  }
+  const first = mount(5);
+  const other = mount(6);
+  AppRegistry.unmountApplicationComponentAtRootTag(5);
+  if (first.root.isConnected || !other.root.isConnected) {
+    throw Error("Unmount left an incorrect set of connected documents");
+  }
+  const replacement = mount(5);
+  first.refresh();
+  if (
+    first.root.isConnected ||
+    !replacement.root.isConnected ||
+    !other.root.isConnected
+  ) {
+    throw Error("Stale refresh changed the new surface");
+  }
+  AppRegistry.unmountApplicationComponentAtRootTag(5);
+  AppRegistry.unmountApplicationComponentAtRootTag(6);
+}
 
 export function probe() {
   const renders: string[] = [];
@@ -76,5 +116,6 @@ export function probe() {
   if (renderApplication(5) !== null) {
     throw new Error("Stale app root");
   }
+  checkDocuments();
   return 43;
 }
