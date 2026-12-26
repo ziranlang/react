@@ -172,11 +172,12 @@ export function galleryProbe() {
 
 // Keep a full window in motion, including a pinned group at the start. Count
 // actual item reads so a skipped update cannot look like faster scrolling.
-export function retainedProbe() {
+export function retainedProbe(separated = false) {
   let reads = 0;
   let renders = 0;
   const list = {
     ...props,
+    ItemSeparatorComponent: separated ? () => createElement(View, {}) : undefined,
     windowSize: 11,
     onEndReachedThreshold: 12,
     onStartReachedThreshold: 12,
@@ -189,8 +190,9 @@ export function retainedProbe() {
       return createElement(Text, { style: { height: item.length } }, item.id);
     }
   };
-  AppRegistry.registerComponent("Retained", () => () => createElement(FlatList, list));
-  AppRegistry.runApplication("Retained", { rootTag: 3 });
+  const name = separated ? "Separated" : "Retained";
+  AppRegistry.registerComponent(name, () => () => createElement(FlatList, list));
+  AppRegistry.runApplication(name, { rootTag: 3 });
   const render = () => scrollport((renderApplication(3) as any).children[0]());
   const target = {
     scrollTop: 0,
@@ -229,14 +231,14 @@ export function retainedProbe() {
       }
     }
     // Six pinned rows plus 11 six-row viewports and the leading boundary.
-    // Only the incoming row and the changed leading separator should render.
-    if (mounted.size !== 73 || reads !== 40 * 73 || renders !== 40 * 2) {
+    // Render the incoming row and, only if present, the changed leading separator.
+    if (mounted.size !== 73 || reads !== 40 * 73 || renders !== 40 * (separated ? 2 : 1)) {
       throw new Error(
         `Unexpected turnover: ${mounted.size} rows, ${reads} reads, ${renders} renders`
       );
     }
     console.log(
-      "retained",
+      separated ? "separated" : "retained",
       Math.round(elapsed * 100) / 100,
       mounted.size,
       reads,

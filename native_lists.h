@@ -600,7 +600,11 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_regions,
     }
     u_push(cells, cell);
     u_push(rows, cell);
-    previous = key;
+    /* Only the leading separator uses its neighbor's key. Without separators,
+     * sliding a region by one row should only render the incoming row. */
+    if (zxv_truth(separator)) {
+      previous = key;
+    }
   }
   u_push(next_regions, zxv_record("first", zxv_number(region.first), "cells", cells));
 }
