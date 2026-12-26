@@ -60,7 +60,11 @@ static zx_value named_place(zx_value key) {
   }
   key = zxv_to_string(key);
   int end = place_depth > place_first ? place_depth - 1 : place_depth;
-  zx_value prefix = zxv_concat(place_text(end), place_part(zxv_length(key), 1));
+  zx_value prefix = place_part(zxv_length(key), 1);
+  /* Direct keyed children of a component have no parent path. */
+  if (end > place_first || zxv_length(place_base)) {
+    prefix = zxv_concat(place_text(end), prefix);
+  }
   return zxv_concat(prefix, key);
 }
 

@@ -19,11 +19,10 @@ static zx_value copy_props(zx_value props, zx_value source, zx_value key) {
   return key;
 }
 
-static zx_value element(zx_value tag, zx_value original, zx_value key,
-                        zx_value overrides, zx_value children) {
-  zx_value props = zxv_object();
-  copy_props(props, original, key);
-  key = copy_props(props, overrides, key);
+/* Construction and cloning each prepare private props. Only a clone has
+ * an earlier element whose props precede the caller's overrides. */
+static zx_value finish_element(zx_value tag, zx_value props, zx_value key,
+                               zx_value children) {
   if (!u_is_undefined(children)) {
     u_set(props, "children", children);
   }
@@ -35,8 +34,9 @@ static zx_value element(zx_value tag, zx_value original, zx_value key,
   return node;
 }
 
-zx_value react_element(zx_value tag, zx_value props, zx_value children) {
-  return element(tag, zxv_undefined(), zxv_null(), props, children);
+zx_value react_element(zx_value tag, zx_value source, zx_value children) {
+  zx_value props = zxv_object(), key = copy_props(props, source, zxv_null());
+  return finish_element(tag, props, key, children);
 }
 
 static int valid_element(zx_value node) {
@@ -58,16 +58,16 @@ zx_value react_clone(zx_value node, zx_value overrides, zx_value children) {
       (!u_is_object(overrides) || u_is_undefined(u_get(overrides, "children")))) {
     children = u_get(node, "children");
   }
-  zx_value key = u_get(node, "key");
-  return element(u_get(node, "tag"), props, u_is_undefined(key) ? zxv_null() : key,
-                 overrides, children);
+  zx_value key = u_get(node, "key"), tag = u_get(node, "tag"), next = zxv_object();
+  copy_props(next, props, key);
+  key = copy_props(next, overrides, u_is_undefined(key) ? zxv_null() : key);
+  return finish_element(tag, next, key, children);
 }
 
 /* A fragment is a keyed group. Renderers mount its children under one frame so
  * a new key remounts the whole group. */
 zx_value react_fragment(zx_value props) {
-  return element(zxv_string("#fragment"), zxv_undefined(), zxv_null(), props,
-                 zxv_undefined());
+  return react_element(zxv_string("#fragment"), props, zxv_undefined());
 }
 
 /* A null child inside a list occupies an index. An absent list does not. */

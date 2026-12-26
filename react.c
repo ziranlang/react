@@ -38,11 +38,10 @@ static zx_value instance(zx_value render) {
 static zx_value snapshot_children(zx_value child);
 
 #include "places.h"
+#include "elements.h"
 
 static zx_value mount_child(zx_value type, zx_value render, zx_value key);
 static zx_value draw(zx_value frame, zx_value props, zx_value source, int root);
-static int valid_element(zx_value node);
-static zx_value copy_props(zx_value props, zx_value source, zx_value key);
 static void finish_children(zx_value frame);
 static zx_value draw_component(zx_value descriptor, zx_value props, zx_value key);
 
@@ -573,8 +572,6 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
 }
 
 static zx_value child(zx_value descriptor, zx_value args);
-static zx_value element(zx_value tag, zx_value original, zx_value key,
-                        zx_value overrides, zx_value children);
 
 /* Elements name their component by one function, whichever way they are made. */
 static zx_value component_function(zx_value descriptor) {
@@ -588,8 +585,7 @@ static zx_value child(zx_value descriptor, zx_value args) {
   /* JSX evaluates a component before its parent, and outside a render before
    * there is a root. Describe it here. The renderer draws it in place, where it
    * sees the context and the keys of its real parent. */
-  zx_value node = element(u_get(descriptor, "self"), zxv_undefined(), zxv_null(), props,
-                          zxv_undefined());
+  zx_value node = react_element(u_get(descriptor, "self"), props, zxv_undefined());
   u_set(node, "component", descriptor);
   return node;
 }
@@ -667,7 +663,6 @@ static zx_value apply_action(zx_value slot, zx_value args) {
   return zxv_undefined();
 }
 
-#include "elements.h"
 #include "schedule.h"
 
 static zx_value state(zx_value slot, zx_value initial, zx_value init,

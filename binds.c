@@ -20,21 +20,15 @@ static zx_value rest_children(zx_value args) {
   return children;
 }
 
-static zx_value create_args(zx_value create, zx_value args) {
-  return zxv_call3(create, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
-                   rest_children(args));
-}
-
-/* Missing overrides and children retain the original element's values. */
-static zx_value clone_args(zx_value clone, zx_value args) {
-  return zxv_call3(clone, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
+static zx_value element_args(zx_value factory, zx_value args) {
+  return zxv_call3(factory, zxv_get(args, zxv_number(0)), zxv_get(args, zxv_number(1)),
                    rest_children(args));
 }
 
 static void zx_module_init(void) {
   zxv_export("createElement",
-             zxv_bind(create_args, zxv_import("./react.c", "react_element")));
+             zxv_bind(element_args, zxv_import("./react.c", "react_element")));
   zxv_export("cloneElement",
-             zxv_bind(clone_args, zxv_import("./react.c", "react_clone")));
+             zxv_bind(element_args, zxv_import("./react.c", "react_clone")));
   zxv_export("memo", zxv_bind(memo_args, zxv_import("./react.c", "react_pure")));
 }

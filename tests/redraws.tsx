@@ -1,5 +1,6 @@
 import {
   Component,
+  cloneElement,
   component,
   createContext,
   createElement,
@@ -153,9 +154,31 @@ function optionalProps() {
   AppRegistry.unmountApplicationComponentAtRootTag(72);
 }
 
+function clonedTiles() {
+  const input = { key: 0, id: "first", title: "kept" };
+  const tile = createElement("button", input, "one", "two");
+  input.id = "edited";
+  const copy = cloneElement(tile, { id: "second" });
+  const replacement = cloneElement(
+    tile,
+    { key: "$1:x", children: "overridden" },
+    "three"
+  );
+  expect(tile.props.id, "first", "original props stay private");
+  expect(tile.key, "0", "numeric key");
+  expect(copy.key, tile.key, "inherited key");
+  expect(copy.props.id, "second", "overridden prop");
+  expect(copy.props.title, "kept", "inherited prop");
+  expect(text(copy), "onetwo", "inherited children");
+  expect(replacement.key, "$1:x", "replacement key");
+  expect("key" in replacement.props, false, "key stays outside props");
+  expect(text(replacement), "three", "explicit child wins");
+}
+
 /* React calls a component for its own state, a context it reads or new props, and
  * not because something below it changed. */
 export function probe() {
+  clonedTiles();
   optionalProps();
   AppRegistry.registerComponent("redraws", () => App);
   AppRegistry.runApplication("redraws", { rootTag: 71 });

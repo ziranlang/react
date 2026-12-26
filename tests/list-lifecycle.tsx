@@ -280,6 +280,7 @@ function tiles(group: string, removeFirst: boolean) {
 }
 
 const places: Record<string, [() => any, string]> = {
+  "direct keyed rows": [() => tiles("d", true), "d80d70d60d50d40d30d20d10"],
   "empty slot": [
     () => (
       <View>
