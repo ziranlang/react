@@ -484,13 +484,13 @@ static zx_value render_cell(zx_value props) {
   zx_value state = u_get(props, "list"), item = u_get(props, "item"),
            between = u_get(props, "separator"), component = u_get(props, "component"),
            render = u_get(props, "render"), own = u_get(props, "renderer"),
-           parts = zxv_array(), wrapper = zxv_object();
+           wrapper = zxv_object();
   zx_value info = zxv_record("item", item, "index", u_get(props, "index"), "separators",
                              separators(props));
   zx_value element = zxv_truth(component)    ? u_element(component, info, zxv_array())
                      : u_is_function(render) ? zxv_call1(render, info)
                                              : zxv_null();
-  u_push(parts, element);
+  zx_value parts = zxv_list(element);
   if (zxv_truth(between)) {
     zx_value hook = zxv_call1(state_hook, zxv_record("highlighted", zxv_boolean(0))),
              look = zxv_object();
@@ -499,7 +499,7 @@ static zx_value render_cell(zx_value props) {
               zxv_list(u_get(props, "cellKey")));
     merge(look, u_at(hook, 0));
     u_set(look, "leadingItem", item);
-    u_push(parts, chrome(between, look));
+    zxv_append(parts, chrome(between, look));
   }
   int across = zxv_truth(u_get(state, "horizontal"));
   zx_value turned = mirror(state);
@@ -541,7 +541,7 @@ static void list_spacer(zx_value rows, zx_value state, double first, double last
   zx_value spacer = spacer_view(zxv_truth(u_get(state, "horizontal")), fmax(0, size));
   zx_value key = zxv_concat(zxv_string("$spacer-"), zxv_to_string(zxv_number(first)));
   u_set(spacer, "key", key);
-  u_push(rows, spacer);
+  zxv_append(rows, spacer);
 }
 
 /* Store one dense array per mounted region. Even far down a long list the
@@ -598,15 +598,16 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_regions,
                      "pass", u_get(state, "pass"), "stuck", stuck));
       u_set(cell, "key", key);
     }
-    u_push(cells, cell);
-    u_push(rows, cell);
+    zxv_append(cells, cell);
+    zxv_append(rows, cell);
     /* Only the leading separator uses its neighbor's key. Without separators,
      * sliding a region by one row should only render the incoming row. */
     if (zxv_truth(separator)) {
       previous = key;
     }
   }
-  u_push(next_regions, zxv_record("first", zxv_number(region.first), "cells", cells));
+  zxv_append(next_regions,
+             zxv_record("first", zxv_number(region.first), "cells", cells));
 }
 
 static void list_rows(zx_value rows, zx_value state) {
@@ -635,7 +636,7 @@ static void list_component(zx_value rows, zx_value component, const char *key,
     element = view(zxv_record("style", style, "children", element, "placeHandler",
                               placed, "stuck", stuck));
     u_set(element, "key", zxv_string(key));
-    u_push(rows, element);
+    zxv_append(rows, element);
   }
 }
 
@@ -658,7 +659,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
         empty =
             zxv_call3(clone_element, empty, zxv_record("style", look), zxv_undefined());
       }
-      u_push(rows, empty);
+      zxv_append(rows, empty);
     }
   }
   list_component(rows, u_get(props, "ListFooterComponent"), "$footer",

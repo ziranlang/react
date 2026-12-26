@@ -93,9 +93,15 @@ function Screen() {
 
 function text(node: any): string {
   // The host calls the root component once its surface has a size.
-  if (typeof node === "function") return text(node());
-  if (Array.isArray(node)) return node.map(text).join("");
-  if (node && typeof node === "object") return text(node.children);
+  if (typeof node === "function") {
+    return text(node());
+  }
+  if (Array.isArray(node)) {
+    return node.map(text).join("");
+  }
+  if (node && typeof node === "object") {
+    return text(node.children);
+  }
   return typeof node === "string" ? node : "";
 }
 
@@ -155,6 +161,26 @@ const Mark = component((props: any) => {
 });
 const Group = component((props: any) => <View>{props.children}</View>);
 
+const tileKeys = [
+  "",
+  0,
+  "0.",
+  "$1:x",
+  "a:b",
+  "b:a",
+  "📷",
+  "x".repeat(63),
+  "x".repeat(64)
+];
+
+function tiles(group: string, removeFirst: boolean) {
+  const row = tileKeys.map((key, i) => <Mark key={key} id={group + i} />);
+  if (place && removeFirst) {
+    row.shift();
+  }
+  return place ? row.reverse() : row;
+}
+
 const places: Record<string, [() => any, string]> = {
   "empty slot": [
     () => (
@@ -207,6 +233,16 @@ const places: Record<string, [() => any, string]> = {
       </View>
     ),
     "a0b0"
+  ],
+  "reordered keys in independent groups": [
+    () => (
+      <div>
+        {tiles("a", true)}
+        {tiles("b", false)}
+      </div>
+    ),
+    [8, 7, 6, 5, 4, 3, 2, 1].map((i) => `a${i}0`).join("") +
+      [8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => `b${i}0`).join("")
   ],
   "longer group": [
     () => (
