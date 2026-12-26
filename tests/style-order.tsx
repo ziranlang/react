@@ -102,6 +102,11 @@ function unstyledViews() {
   expect(box.className, "rn-view rn-box-none", "touches pass through wrapper");
   expect(box.style, undefined, "box mode needs no pointer CSS");
   expect(attrs({ pointerEvents: "none" }).style, "pointer-events:none;", "touch prop");
+  const mode = (pointerEvents: unknown) => attrs({ style: { pointerEvents } });
+  expect(mode(undefined).style, undefined, "empty touch declaration");
+  expect(mode(null).style, undefined, "null touch declaration");
+  expect(mode("box-only").className, "rn-view rn-box-only", "style touch mode");
+  expect(mode("auto").style, "pointer-events:auto;", "style touch declaration");
   const style = { pointerEvents: "none", backgroundColor: "blue" };
   const view = attrs({ style, pointerEvents: "box-only", color: "red" });
   expect(view.className, "rn-view rn-box-only", "touch prop beats style");

@@ -151,12 +151,15 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
   }
   zx_value events = u_read(props, "pointerEvents");
   int text = box == BOX_TEXT || box == BOX_FIELD;
-  if (!u_is_undefined(style) || text || zxv_is_string(events) ||
-      zxv_length(processor_keys)) {
+  int pointer = zxv_is_string(events);
+  if (!u_is_undefined(style) || text || pointer || zxv_length(processor_keys)) {
     if (u_is_undefined(style)) {
       style = zxv_object();
     }
-    touch_through(out, style, events);
+    /* An explicit undefined still needs removing from the flattened keys. */
+    if (pointer || zxv_property_has(style, zxv_string("pointerEvents"))) {
+      touch_through(out, style, events);
+    }
     if (text) {
       scale_text(out, style, props);
     }
