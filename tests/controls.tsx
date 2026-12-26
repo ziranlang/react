@@ -67,6 +67,12 @@ export function probe() {
   const heading: any = Text({ accessibilityRole: "header", numberOfLines: 1 });
   expect(heading.props.role, "heading", "header role");
   expect(heading.props.style.includes("text-overflow:ellipsis"), true, "one line");
+  const card = View({ id: "card", role: "button", onTouchStart: () => {} });
+  expect(card.props.role, "button", "short role beside listeners");
+  expect(typeof card.props.onTouch, "function", "listener after role");
+  const labeled = View({ onFocus: () => {}, "aria-label": "Open" });
+  expect(typeof labeled.props.onFocusCapture, "function", "listener before label");
+  expect(labeled.props["aria-label"], "Open", "label after listener");
   const state: any = View({
     accessibilityLabel: "Photo",
     "aria-label": "Open photo",

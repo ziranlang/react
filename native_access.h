@@ -22,7 +22,11 @@ static zx_value access_role(zx_value role) {
 
 static void access_field(zx_value out, zx_value props, zx_value aria,
                          zx_value fallback) {
-  zx_value value = u_eval(zxv_get(props, aria));
+  zx_value value = zxv_get(props, aria);
+  if (u_is_undefined(value) && u_is_undefined(fallback)) {
+    return;
+  }
+  value = u_eval(value);
   if (u_is_undefined(value) || u_is_null(value)) {
     value = fallback;
   }
@@ -31,28 +35,12 @@ static void access_field(zx_value out, zx_value props, zx_value aria,
   }
 }
 
-/* Most elements say nothing to a screen reader, and one look at their names is cheaper
- * than asking for each of the thirty. */
-static int access_named(zx_value props) {
-  zx_value names = zxv_keys(props);
-  for (size_t i = 0; i < (size_t)zxv_length(names); i++) {
-    double first = zxv_char_code(u_at(names, i), 0);
-    if (first == 'a' || first == 'r' || first == 'i') {
-      return 1;
-    }
-  }
-  return 0;
-}
-
 static zx_value access_action(zx_value handler, zx_value args) {
   zx_value event = zxv_record("actionName", u_at(args, 0));
   return zxv_call1(handler, zxv_record("nativeEvent", event));
 }
 
 static void access_props(zx_value out, zx_value props) {
-  if (!access_named(props)) {
-    return;
-  }
   zx_value actions = u_read(props, "accessibilityActions");
   if (zxv_is_array(actions) && u_length(actions)) {
     zx_value handler = u_get(props, "onAccessibilityAction");
