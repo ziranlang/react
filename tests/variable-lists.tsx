@@ -56,7 +56,7 @@ function scrollport(node: any): any {
 /* Alternating 20/80 point rows, with 5000 opaque records. The window at 50000
  * must contain indices near 1000, not indices near 2500 from a uniform guess. React
  * Native takes one viewport of rows on each side here, and keeps the first rows. */
-function check(opaque: boolean, horizontal: boolean, tag: number) {
+function check(opaque: boolean, horizontal: boolean, tag: number, separated = false) {
   const count = 5000;
   const records = opaque
     ? { count }
@@ -79,6 +79,7 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
     horizontal,
     initialNumToRender: 4,
     windowSize: 3,
+    ItemSeparatorComponent: separated ? () => createElement(Text, {}, "-") : undefined,
     getItemLayout: layout,
     keyExtractor: (item: any) => String(item.id),
     renderItem: ({ item }: any) => {
@@ -148,8 +149,8 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
       throw new Error("only rendered and visible opaque rows are read");
     }
   }
-  // Move by two rows. The leading row changes its previous separator key.
-  // Stable records inside the overlap must keep their component instances.
+  // Two rows enter the window. Only a leading separator needs its new
+  // neighbor. An opaque getter supplies fresh records for every row.
   drawn.length = 0;
   target.scrollTop = horizontal ? 0 : 50100;
   target.scrollLeft = horizontal ? 50100 : 0;
@@ -157,7 +158,11 @@ function check(opaque: boolean, horizontal: boolean, tag: number) {
   tree = (renderApplication(tag) as any).children[0]();
   expect(
     drawn.join(","),
-    opaque ? "0,1,2,3,999,1000,1001,1002,1003,1004,1005" : "999,1004,1005",
+    opaque
+      ? "0,1,2,3,999,1000,1001,1002,1003,1004,1005"
+      : separated
+        ? "999,1004,1005"
+        : "1004,1005",
     "overlapping window"
   );
   expect(visible, "1002,1003", "visible after overlapping scroll");
@@ -180,6 +185,7 @@ export function probe() {
   check(false, false, 61);
   check(true, false, 62);
   check(true, true, 63);
+  check(false, false, 64, true);
   return 43;
 }
 
