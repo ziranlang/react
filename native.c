@@ -138,7 +138,8 @@ static zx_value view_id(zx_value props) {
 #include "native_font_scale.h"
 #include "native_props.h"
 
-static zx_value attributes(zx_value props, int box) {
+/* A caller that already flattened its style can give us that private object. */
+static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   zx_value out = zxv_object();
   if (u_is_function(back_callback)) {
     u_set(out, "onKeyDown", back_callback);
@@ -177,8 +178,11 @@ static zx_value attributes(zx_value props, int box) {
                           : zxv_equal(u_read(props, "focusable"), zxv_boolean(1)))) {
     u_number(out, "tabIndex", 0);
   }
-  zx_value style = zxv_object(), text = zxv_undefined();
-  merge(style, u_read(props, "style"));
+  zx_value text = zxv_undefined();
+  if (u_is_undefined(style)) {
+    style = zxv_object();
+    merge(style, u_read(props, "style"));
+  }
   touch_through(out, style, u_read(props, "pointerEvents"));
   if (box == BOX_TEXT || box == BOX_FIELD) {
     scale_text(out, style, props);
@@ -203,6 +207,10 @@ static zx_value attributes(zx_value props, int box) {
     u_set(out, "style", u_is_undefined(text) ? column : zxv_concat(text, column));
   }
   return out;
+}
+
+static zx_value attributes(zx_value props, int box) {
+  return styled_attributes(props, box, zxv_undefined());
 }
 
 static void add_style(zx_value attrs, zx_value style) {
@@ -515,33 +523,38 @@ static void stretch_image(zx_value style) {
                                           {"right", "end", "insetInline", "inset"},
                                           {"top", "insetBlock", "inset"},
                                           {"bottom", "insetBlock", "inset"}};
-  static const char *const sizes[] = {"width", "height"};
   if (!u_is(u_get(style, "position"), "absolute")) {
     return;
   }
   for (int i = 0; i < 2; i++) {
-    zx_value first = image_side(style, sides[2 * i]),
-             last = image_side(style, sides[2 * i + 1]);
-    if (u_is_undefined(u_get(style, sizes[i])) && !u_is_undefined(first) &&
-        !u_is_undefined(last)) {
+    zx_value size = i ? zxv_string("height") : zxv_string("width");
+    /* Gallery thumbnails already have both dimensions. Only convert insets
+     * to CSS for an axis that still needs a size. */
+    if (!u_is_undefined(zxv_get(style, size))) {
+      continue;
+    }
+    zx_value first = image_side(style, sides[2 * i]);
+    if (u_is_undefined(first)) {
+      continue;
+    }
+    zx_value last = image_side(style, sides[2 * i + 1]);
+    if (!u_is_undefined(last)) {
       zx_value text = zxv_concat(zxv_string("calc(100% - "), first);
       text = zxv_concat(zxv_concat(text, zxv_string(" - ")), last);
-      u_set(style, sizes[i], zxv_concat(text, zxv_string(")")));
+      zxv_set(style, size, zxv_concat(text, zxv_string(")")));
     }
   }
 }
 
 /* A size that the source or the props name counts unless the style has its own. */
-static void size_image(zx_value style, zx_value source, zx_value props) {
-  static const char *const sizes[] = {"width", "height"};
-  for (int i = 0; i < 2; i++) {
-    zx_value value = u_is_object(source) ? u_get(source, sizes[i]) : zxv_undefined();
-    if (!zxv_is_number(value)) {
-      value = u_read(props, sizes[i]);
-    }
-    if (u_is_undefined(u_get(style, sizes[i])) && !u_is_undefined(value)) {
-      u_set(style, sizes[i], value);
-    }
+static void image_dimension(zx_value style, zx_value source, zx_value props,
+                            zx_value size) {
+  zx_value value = u_is_object(source) ? zxv_get(source, size) : zxv_undefined();
+  if (!zxv_is_number(value)) {
+    value = u_eval(zxv_get(props, size));
+  }
+  if (u_is_undefined(zxv_get(style, size)) && !u_is_undefined(value)) {
+    zxv_set(style, size, value);
   }
 }
 
@@ -605,13 +618,9 @@ static double image_fade(zx_value props, zx_value picture) {
 }
 
 static int waits_for_image(zx_value props) {
-  static const char *const names[] = {"onLoadStart", "onLoad", "onLoadEnd"};
-  for (size_t i = 0; i < u_count(names); i++) {
-    if (u_is_function(u_get(props, names[i]))) {
-      return 1;
-    }
-  }
-  return 0;
+  return u_is_function(u_get(props, "onLoadStart")) ||
+         u_is_function(u_get(props, "onLoad")) ||
+         u_is_function(u_get(props, "onLoadEnd"));
 }
 
 static zx_value image_loader;
@@ -638,10 +647,10 @@ static zx_value image(zx_value props) {
           : u_is(mode, "stretch") ? zxv_string("fill")
                                   : zxv_string("cover"));
   }
-  size_image(style, source, props);
+  image_dimension(style, source, props, zxv_string("width"));
+  image_dimension(style, source, props, zxv_string("height"));
   stretch_image(style);
-  u_set(input, "style", style);
-  zx_value out = attributes(input, BOX_OTHER);
+  zx_value out = styled_attributes(input, BOX_OTHER, style);
   /* A file of the app keeps its own size, which only its picture tells. */
   if (!own) {
     zx_value names = u_get(out, "className");
