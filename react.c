@@ -97,7 +97,6 @@ static zx_value snapshot_group(zx_value node) {
       mount_child(zxv_string("#fragment"), zxv_undefined(), element_key(node));
   enter_place(zxv_string(""));
   u_set(frame, "next", empty_children);
-  u_number(frame, "ordinal", 0);
   active = frame;
   zx_value view = snapshot_children(u_get(node, "children"));
   active = parent;
@@ -160,9 +159,9 @@ static zx_value lazy_child(zx_value child) {
   } else if (!zxv_is_array(known)) {
     return zxv_call0(child);
   }
-  double at = u_num(frame, "lazyAt");
-  u_number(frame, "lazyAt", at + 1);
   if (zxv_truth(u_get(frame, "kept"))) {
+    double at = zxv_as_number(u_get(frame, "lazyAt"));
+    u_number(frame, "lazyAt", at + 1);
     return u_at(known, (size_t)at);
   }
   child = zxv_call0(child);
@@ -347,12 +346,15 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   u_set(frame, "stirred", zxv_undefined());
   enter_place(zxv_string(""));
   u_set(frame, "dirty", zxv_boolean(0));
-  u_number(frame, "ordinal", 0);
-  u_number(frame, "lazyAt", 0);
+  /* Only replay needs a read cursor. Fresh bindings append to the array. */
+  if (kept) {
+    u_number(frame, "lazyAt", 0);
+  }
   u_set(frame, "kept", zxv_boolean(kept));
   u_set(frame, "drawn", zxv_boolean(0));
   u_set(frame, "next", empty_children);
   if (u_is_object(u_get(frame, "dom"))) {
+    u_number(frame, "ordinal", 0);
     u_set(frame, "order", zxv_array());
   }
   zx_value view = u_get(frame, "output");
@@ -397,7 +399,7 @@ static zx_value draw(zx_value frame, zx_value props, zx_value source, int root) 
   place_base = base;
   place_first = first;
   place_depth = depth;
-  if (u_num(frame, "cursor") != zxv_length(u_get(frame, "hooks"))) {
+  if (zxv_as_number(u_get(frame, "cursor")) != zxv_length(u_get(frame, "hooks"))) {
     zxv_throw(zxv_string("Fewer hooks than the previous render"));
   }
   u_set(frame, "mounted", zxv_boolean(1));
@@ -545,14 +547,16 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
  * Only children visited this pass survive to the next one. */
 static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zx_value next = u_get(active, "next"), previous = u_get(active, "children");
-  double ordinal = u_num(active, "ordinal");
-  u_number(active, "ordinal", ordinal + 1);
-  key = u_eval(key);
-  /* Distinct prefixes keep an explicit key such as "0" separate from slot 0. */
   zx_value dom = u_get(active, "dom"), identity;
-  if (!u_is_object(dom)) {
-    identity = named_place(key);
+  int in_dom = u_is_object(dom);
+  if (!in_dom) {
+    /* Native child positions already come from the snapshot path. */
+    identity = named_place(u_eval(key));
   } else {
+    double ordinal = u_num(active, "ordinal");
+    u_number(active, "ordinal", ordinal + 1);
+    key = u_eval(key);
+    /* Distinct prefixes keep an explicit key such as "0" separate from slot 0. */
     identity = no_key(key) ? u_number_suffix(zxv_string("slot:"), ordinal, "")
                            : zxv_concat(zxv_string("key:"), zxv_to_string(key));
   }
@@ -571,7 +575,7 @@ static zx_value mount_child(zx_value type, zx_value render, zx_value key) {
   zxv_set(next, identity, frame);
   u_set(frame, "list", list_filled);
   u_number(frame, "at", list_place);
-  if (u_is_object(dom)) {
+  if (in_dom) {
     u_set(frame, "dom", dom);
     u_set(frame, "slot", identity);
     u_push(u_get(active, "order"), frame);
@@ -638,9 +642,9 @@ zx_value react_pure(zx_value render, zx_value compare) {
 static zx_value hook(const char *kind) {
   require_render();
   zx_value hooks = u_get(active, "hooks");
-  size_t index = (size_t)u_num(active, "cursor");
+  size_t index = (size_t)u_value_number(u_get(active, "cursor"));
   u_number(active, "cursor", index + 1);
-  if (index < u_length(hooks)) {
+  if (index < (size_t)zxv_length(hooks)) {
     zx_value slot = u_at(hooks, index);
     if (!u_is(u_get(slot, "kind"), kind)) {
       zxv_throw(zxv_string("Hook order changed"));
@@ -650,9 +654,7 @@ static zx_value hook(const char *kind) {
   if (zxv_truth(u_get(active, "mounted"))) {
     zxv_throw(zxv_string("More hooks than the previous render"));
   }
-  zx_value slot = zxv_object();
-  u_set(slot, "kind", zxv_string(kind));
-  u_set(slot, "owner", active);
+  zx_value slot = zxv_record("kind", zxv_string(kind), "owner", active);
   u_push(hooks, slot);
   return slot;
 }
