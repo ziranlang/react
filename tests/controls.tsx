@@ -68,11 +68,42 @@ export function probe() {
   expect(heading.props.role, "heading", "header role");
   expect(heading.props.style.includes("text-overflow:ellipsis"), true, "one line");
   const state: any = View({
-    accessibilityState: { selected: true, checked: false },
-    "aria-checked": true
+    accessibilityLabel: "Photo",
+    "aria-label": "Open photo",
+    accessibilityRole: "adjustable",
+    accessibilityState: {
+      disabled: false,
+      selected: true,
+      checked: false,
+      expanded: true,
+      busy: true
+    },
+    accessibilityValue: { min: 0, max: 100, now: 82, text: "Loading" },
+    "aria-checked": true,
+    "aria-busy": false,
+    "aria-valuenow": 0
   });
+  expect(state.props["aria-label"], "Open photo", "label alias");
+  expect(state.props.role, "slider", "adjustable role");
+  expect(state.props["aria-disabled"], false, "enabled state");
   expect(state.props["aria-selected"], true, "selected state");
   expect(state.props["aria-checked"], true, "aria alias");
+  expect(state.props["aria-expanded"], true, "expanded state");
+  expect(state.props["aria-busy"], false, "false alias");
+  expect(state.props["aria-valuemin"], 0, "minimum");
+  expect(state.props["aria-valuemax"], 100, "maximum");
+  expect(state.props["aria-valuenow"], 0, "zero alias");
+  expect(state.props["aria-valuetext"], "Loading", "value text");
+  const aliases: any = View({
+    accessibilityLabel: "Photo",
+    "aria-label": null,
+    "aria-selected": false,
+    "aria-valuenow": 13
+  });
+  expect(aliases.props["aria-label"], "Photo", "null alias");
+  expect(aliases.props["aria-selected"], false, "alias without state");
+  expect(aliases.props["aria-valuenow"], 13, "alias without value");
+  expect(aliases.props.role, undefined, "omitted role");
   const box: any = View({ style: [{ lineHeight: 20 }, { paddingHorizontal: 4 }] });
   // React Native keeps the line height with the text and the padding with the layout,
   // so neither order of the two changes the view.

@@ -1,26 +1,33 @@
 /* React Native describes a view to assistive technology with its own props.
  * The ARIA aliases on the same view take precedence. */
 static zx_value access_role(zx_value role) {
-  const char *names[] = {"header",      "image",   "imagebutton", "togglebutton",
-                         "keyboardkey", "summary", "adjustable"};
-  const char *roles[] = {"heading", "img",    "button", "button",
-                         "button",  "region", "slider"};
-  for (size_t i = 0; i < u_count(names); i++) {
-    if (u_is(role, names[i])) {
-      return zxv_string(roles[i]);
-    }
+  if (!zxv_is_string(role)) {
+    return role;
   }
-  return role;
+  if (u_is(role, "header")) {
+    return zxv_string("heading");
+  }
+  if (u_is(role, "image")) {
+    return zxv_string("img");
+  }
+  if (u_is(role, "imagebutton") || u_is(role, "togglebutton") ||
+      u_is(role, "keyboardkey")) {
+    return zxv_string("button");
+  }
+  if (u_is(role, "summary")) {
+    return zxv_string("region");
+  }
+  return u_is(role, "adjustable") ? zxv_string("slider") : role;
 }
 
-static void access_field(zx_value out, zx_value props, const char *aria,
+static void access_field(zx_value out, zx_value props, zx_value aria,
                          zx_value fallback) {
-  zx_value value = u_read(props, aria);
+  zx_value value = u_eval(zxv_get(props, aria));
   if (u_is_undefined(value) || u_is_null(value)) {
     value = fallback;
   }
   if (!u_is_undefined(value) && !u_is_null(value)) {
-    u_set(out, aria, value);
+    zxv_set(out, aria, value);
   }
 }
 
@@ -55,8 +62,10 @@ static void access_props(zx_value out, zx_value props) {
     }
     u_set(out, "accessibilityActions", record);
   }
-  access_field(out, props, "aria-label", u_read(props, "accessibilityLabel"));
-  access_field(out, props, "aria-labelledby", u_read(props, "accessibilityLabelledBy"));
+  access_field(out, props, zxv_string("aria-label"),
+               u_read(props, "accessibilityLabel"));
+  access_field(out, props, zxv_string("aria-labelledby"),
+               u_read(props, "accessibilityLabelledBy"));
   zx_value role = u_read(props, "role");
   if (u_is_undefined(role)) {
     role = access_role(u_read(props, "accessibilityRole"));
@@ -64,32 +73,37 @@ static void access_props(zx_value out, zx_value props) {
   if (!u_is_undefined(role)) {
     u_set(out, "role", role);
   }
-  access_field(out, props, "aria-description", u_read(props, "accessibilityHint"));
+  access_field(out, props, zxv_string("aria-description"),
+               u_read(props, "accessibilityHint"));
   if (zxv_truth(u_read(props, "accessible"))) {
     u_set(out, "accessible", zxv_boolean(1));
   }
   zx_value state = u_read(props, "accessibilityState"),
            value = u_read(props, "accessibilityValue"),
            live = u_read(props, "accessibilityLiveRegion");
-  const char *states[] = {"disabled", "selected", "checked", "expanded", "busy"};
-  const char *state_names[] = {"aria-disabled", "aria-selected", "aria-checked",
-                               "aria-expanded", "aria-busy"};
-  const char *values[] = {"min", "max", "now", "text"};
-  const char *value_names[] = {"aria-valuemin", "aria-valuemax", "aria-valuenow",
-                               "aria-valuetext"};
-  for (size_t i = 0; i < u_count(states); i++) {
-    access_field(out, props, state_names[i],
-                 u_is_object(state) ? u_get(state, states[i]) : zxv_undefined());
-  }
-  for (size_t i = 0; i < u_count(values); i++) {
-    access_field(out, props, value_names[i],
-                 u_is_object(value) ? u_get(value, values[i]) : zxv_undefined());
-  }
-  access_field(out, props, "aria-live", u_is(live, "none") ? zxv_string("off") : live);
-  access_field(out, props, "aria-modal", u_read(props, "accessibilityViewIsModal"));
+  /* Keep both keys literal for the portable compiler. The ARIA attribute can
+   * be present even when the native group is missing. */
+#define ACCESS_MEMBER(group, key, aria)                                                \
+  access_field(out, props, zxv_string(aria),                                           \
+               u_is_object(group) ? u_get(group, key) : zxv_undefined())
+  ACCESS_MEMBER(state, "disabled", "aria-disabled");
+  ACCESS_MEMBER(state, "selected", "aria-selected");
+  ACCESS_MEMBER(state, "checked", "aria-checked");
+  ACCESS_MEMBER(state, "expanded", "aria-expanded");
+  ACCESS_MEMBER(state, "busy", "aria-busy");
+  ACCESS_MEMBER(value, "min", "aria-valuemin");
+  ACCESS_MEMBER(value, "max", "aria-valuemax");
+  ACCESS_MEMBER(value, "now", "aria-valuenow");
+  ACCESS_MEMBER(value, "text", "aria-valuetext");
+#undef ACCESS_MEMBER
+  access_field(out, props, zxv_string("aria-live"),
+               u_is(live, "none") ? zxv_string("off") : live);
+  access_field(out, props, zxv_string("aria-modal"),
+               u_read(props, "accessibilityViewIsModal"));
   int hidden =
       zxv_truth(android_host)
           ? u_is(u_read(props, "importantForAccessibility"), "no-hide-descendants")
           : zxv_truth(u_read(props, "accessibilityElementsHidden"));
-  access_field(out, props, "aria-hidden", hidden ? zxv_boolean(1) : zxv_undefined());
+  access_field(out, props, zxv_string("aria-hidden"),
+               hidden ? zxv_boolean(1) : zxv_undefined());
 }
