@@ -101,81 +101,83 @@ enum {
 
 static const struct {
   const char *name;
-  unsigned length, rank;
+  unsigned rank;
   const char *first, *second; /* the CSS properties, when the names differ */
 } style_ranks[] = {
-    {"border", 6, STYLE_SHORTHAND, NULL, NULL},
-    {"borderTop", 9, STYLE_SIDES, NULL, NULL},
-    {"borderRight", 11, STYLE_SIDES, NULL, NULL},
-    {"borderBottom", 12, STYLE_SIDES, NULL, NULL},
-    {"borderLeft", 10, STYLE_SIDES, NULL, NULL},
-    {"margin", 6, STYLE_GENERAL, NULL, NULL},
-    {"padding", 7, STYLE_GENERAL, NULL, NULL},
-    {"inset", 5, STYLE_GENERAL, NULL, NULL},
-    {"borderWidth", 11, STYLE_GENERAL, NULL, NULL},
-    {"borderColor", 11, STYLE_GENERAL, NULL, NULL},
-    {"borderStyle", 11, STYLE_GENERAL, NULL, NULL},
-    {"borderRadius", 12, STYLE_GENERAL, NULL, NULL},
-    {"gap", 3, STYLE_GENERAL, NULL, NULL},
-    {"flex", 4, STYLE_GENERAL, NULL, NULL},
-    {"overflow", 8, STYLE_GENERAL, NULL, NULL},
-    {"background", 10, STYLE_GENERAL, NULL, NULL},
-    {"marginHorizontal", 16, STYLE_AXIS, "marginLeft", "marginRight"},
-    {"marginVertical", 14, STYLE_AXIS, "marginTop", "marginBottom"},
-    {"marginInline", 12, STYLE_AXIS_ALIAS, "marginLeft", "marginRight"},
-    {"marginBlock", 11, STYLE_AXIS_ALIAS, "marginTop", "marginBottom"},
-    {"marginBlockStart", 16, STYLE_WEAK_SIDE, "marginTop", NULL},
-    {"marginBlockEnd", 14, STYLE_WEAK_SIDE, "marginBottom", NULL},
-    {"marginStart", 11, STYLE_START, "marginInlineStart", NULL},
-    {"marginEnd", 9, STYLE_START, "marginInlineEnd", NULL},
-    {"marginInlineStart", 17, STYLE_START_ALIAS, NULL, NULL},
-    {"marginInlineEnd", 15, STYLE_START_ALIAS, NULL, NULL},
-    {"paddingHorizontal", 17, STYLE_AXIS, "paddingLeft", "paddingRight"},
-    {"paddingVertical", 15, STYLE_AXIS, "paddingTop", "paddingBottom"},
-    {"paddingInline", 13, STYLE_AXIS_ALIAS, "paddingLeft", "paddingRight"},
-    {"paddingBlock", 12, STYLE_AXIS_ALIAS, "paddingTop", "paddingBottom"},
-    {"paddingBlockStart", 17, STYLE_WEAK_SIDE, "paddingTop", NULL},
-    {"paddingBlockEnd", 15, STYLE_WEAK_SIDE, "paddingBottom", NULL},
-    {"paddingStart", 12, STYLE_START, "paddingInlineStart", NULL},
-    {"paddingEnd", 10, STYLE_START, "paddingInlineEnd", NULL},
-    {"paddingInlineStart", 18, STYLE_START_ALIAS, NULL, NULL},
-    {"paddingInlineEnd", 16, STYLE_START_ALIAS, NULL, NULL},
-    {"insetInline", 11, STYLE_AXIS, "left", "right"},
-    {"insetBlock", 10, STYLE_AXIS, "top", "bottom"},
-    {"insetBlockStart", 15, STYLE_WEAK_SIDE, "top", NULL},
-    {"insetBlockEnd", 13, STYLE_WEAK_SIDE, "bottom", NULL},
-    {"start", 5, STYLE_START, "left", NULL},
-    {"end", 3, STYLE_START, "right", NULL},
-    {"insetInlineStart", 16, STYLE_START_ALIAS, "left", NULL},
-    {"insetInlineEnd", 14, STYLE_START_ALIAS, "right", NULL},
-    {"borderStartWidth", 16, STYLE_WEAK_SIDE, "borderInlineStartWidth", NULL},
-    {"borderEndWidth", 14, STYLE_WEAK_SIDE, "borderInlineEndWidth", NULL},
-    {"borderStartColor", 16, STYLE_WEAK_SIDE, "borderInlineStartColor", NULL},
-    {"borderEndColor", 14, STYLE_WEAK_SIDE, "borderInlineEndColor", NULL},
-    {"borderBlockColor", 16, STYLE_START, "borderTopColor", "borderBottomColor"},
-    {"borderBlockStartColor", 21, STYLE_START_ALIAS, "borderTopColor", NULL},
-    {"borderBlockEndColor", 19, STYLE_START_ALIAS, "borderBottomColor", NULL},
-    {"borderStartStartRadius", 22, STYLE_AXIS, NULL, NULL},
-    {"borderTopStartRadius", 20, STYLE_WEAK_SIDE, "borderStartStartRadius", NULL},
-    {"borderStartEndRadius", 20, STYLE_AXIS, NULL, NULL},
-    {"borderTopEndRadius", 18, STYLE_WEAK_SIDE, "borderStartEndRadius", NULL},
-    {"borderEndStartRadius", 20, STYLE_AXIS, NULL, NULL},
-    {"borderBottomStartRadius", 23, STYLE_WEAK_SIDE, "borderEndStartRadius", NULL},
-    {"borderEndEndRadius", 18, STYLE_AXIS, NULL, NULL},
-    {"borderBottomEndRadius", 21, STYLE_WEAK_SIDE, "borderEndEndRadius", NULL}};
+    {"border", STYLE_SHORTHAND, NULL, NULL},
+    {"borderTop", STYLE_SIDES, NULL, NULL},
+    {"borderRight", STYLE_SIDES, NULL, NULL},
+    {"borderBottom", STYLE_SIDES, NULL, NULL},
+    {"borderLeft", STYLE_SIDES, NULL, NULL},
+    {"margin", STYLE_GENERAL, NULL, NULL},
+    {"padding", STYLE_GENERAL, NULL, NULL},
+    {"inset", STYLE_GENERAL, NULL, NULL},
+    {"borderWidth", STYLE_GENERAL, NULL, NULL},
+    {"borderColor", STYLE_GENERAL, NULL, NULL},
+    {"borderStyle", STYLE_GENERAL, NULL, NULL},
+    {"borderRadius", STYLE_GENERAL, NULL, NULL},
+    {"gap", STYLE_GENERAL, NULL, NULL},
+    {"flex", STYLE_GENERAL, NULL, NULL},
+    {"overflow", STYLE_GENERAL, NULL, NULL},
+    {"background", STYLE_GENERAL, NULL, NULL},
+    {"marginHorizontal", STYLE_AXIS, "marginLeft", "marginRight"},
+    {"marginVertical", STYLE_AXIS, "marginTop", "marginBottom"},
+    {"marginInline", STYLE_AXIS_ALIAS, "marginLeft", "marginRight"},
+    {"marginBlock", STYLE_AXIS_ALIAS, "marginTop", "marginBottom"},
+    {"marginBlockStart", STYLE_WEAK_SIDE, "marginTop", NULL},
+    {"marginBlockEnd", STYLE_WEAK_SIDE, "marginBottom", NULL},
+    {"marginStart", STYLE_START, "marginInlineStart", NULL},
+    {"marginEnd", STYLE_START, "marginInlineEnd", NULL},
+    {"marginInlineStart", STYLE_START_ALIAS, NULL, NULL},
+    {"marginInlineEnd", STYLE_START_ALIAS, NULL, NULL},
+    {"paddingHorizontal", STYLE_AXIS, "paddingLeft", "paddingRight"},
+    {"paddingVertical", STYLE_AXIS, "paddingTop", "paddingBottom"},
+    {"paddingInline", STYLE_AXIS_ALIAS, "paddingLeft", "paddingRight"},
+    {"paddingBlock", STYLE_AXIS_ALIAS, "paddingTop", "paddingBottom"},
+    {"paddingBlockStart", STYLE_WEAK_SIDE, "paddingTop", NULL},
+    {"paddingBlockEnd", STYLE_WEAK_SIDE, "paddingBottom", NULL},
+    {"paddingStart", STYLE_START, "paddingInlineStart", NULL},
+    {"paddingEnd", STYLE_START, "paddingInlineEnd", NULL},
+    {"paddingInlineStart", STYLE_START_ALIAS, NULL, NULL},
+    {"paddingInlineEnd", STYLE_START_ALIAS, NULL, NULL},
+    {"insetInline", STYLE_AXIS, "left", "right"},
+    {"insetBlock", STYLE_AXIS, "top", "bottom"},
+    {"insetBlockStart", STYLE_WEAK_SIDE, "top", NULL},
+    {"insetBlockEnd", STYLE_WEAK_SIDE, "bottom", NULL},
+    {"start", STYLE_START, "left", NULL},
+    {"end", STYLE_START, "right", NULL},
+    {"insetInlineStart", STYLE_START_ALIAS, "left", NULL},
+    {"insetInlineEnd", STYLE_START_ALIAS, "right", NULL},
+    {"borderStartWidth", STYLE_WEAK_SIDE, "borderInlineStartWidth", NULL},
+    {"borderEndWidth", STYLE_WEAK_SIDE, "borderInlineEndWidth", NULL},
+    {"borderStartColor", STYLE_WEAK_SIDE, "borderInlineStartColor", NULL},
+    {"borderEndColor", STYLE_WEAK_SIDE, "borderInlineEndColor", NULL},
+    {"borderBlockColor", STYLE_START, "borderTopColor", "borderBottomColor"},
+    {"borderBlockStartColor", STYLE_START_ALIAS, "borderTopColor", NULL},
+    {"borderBlockEndColor", STYLE_START_ALIAS, "borderBottomColor", NULL},
+    {"borderStartStartRadius", STYLE_AXIS, NULL, NULL},
+    {"borderTopStartRadius", STYLE_WEAK_SIDE, "borderStartStartRadius", NULL},
+    {"borderStartEndRadius", STYLE_AXIS, NULL, NULL},
+    {"borderTopEndRadius", STYLE_WEAK_SIDE, "borderStartEndRadius", NULL},
+    {"borderEndStartRadius", STYLE_AXIS, NULL, NULL},
+    {"borderBottomStartRadius", STYLE_WEAK_SIDE, "borderEndStartRadius", NULL},
+    {"borderEndEndRadius", STYLE_AXIS, NULL, NULL},
+    {"borderBottomEndRadius", STYLE_WEAK_SIDE, "borderEndEndRadius", NULL}};
 
-/* The entry for KEY, or -1 for a property that no other one overlaps. */
+/* Index only the fixed set of overlapping properties. Ordinary names and
+ * app-defined CSS variables never grow the table. */
+static zx_value style_entries;
+
 static int style_entry(zx_value key) {
-  size_t length = (size_t)zxv_length(key);
-  unsigned first = length ? (unsigned)zxv_char_code(key, 0) : 0;
-  for (size_t i = 0; i < u_count(style_ranks); i++) {
-    if (style_ranks[i].length == length &&
-        (unsigned char)style_ranks[i].name[0] == first &&
-        u_is(key, style_ranks[i].name)) {
-      return (int)i;
+  if (!u_is_object(style_entries)) {
+    style_entries = zxv_object();
+    zxv_set_prototype(style_entries, zxv_null());
+    for (size_t i = 0; i < u_count(style_ranks); i++) {
+      u_number(style_entries, style_ranks[i].name, i);
     }
   }
-  return -1;
+  zx_value entry = zxv_get(style_entries, key);
+  return zxv_is_number(entry) ? (int)zxv_as_number(entry) : -1;
 }
 
 #define style_rank(entry) ((entry) < 0 ? STYLE_PLAIN : style_ranks[entry].rank)
@@ -210,9 +212,13 @@ static zx_value ranked_style(zx_value style, zx_value keys) {
   zx_value out = zxv_object();
   for (unsigned rank = 0; rank < STYLE_RANKS; rank++) {
     for (size_t i = 0; (present & 1u << rank) && i < count; i++) {
-      zx_value key = u_at(keys, i), value = zxv_get(style, key);
+      zx_value key = u_at(keys, i);
       int entry = style_entry(key);
-      if (style_rank(entry) != rank || u_is_undefined(value) || u_is_null(value)) {
+      if (style_rank(entry) != rank) {
+        continue;
+      }
+      zx_value value = zxv_get(style, key);
+      if (u_is_undefined(value) || u_is_null(value)) {
         continue;
       }
       if (entry < 0 || !style_ranks[entry].first) {

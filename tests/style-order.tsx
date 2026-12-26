@@ -65,7 +65,9 @@ function Screen() {
 }
 
 function animated(node: any): any {
-  if (typeof node === "function") return animated(node());
+  if (typeof node === "function") {
+    return animated(node());
+  }
   if (Array.isArray(node)) {
     return node.map(animated).find(Boolean);
   }
@@ -76,6 +78,23 @@ function animated(node: any): any {
 }
 
 export function probe() {
+  // A user-defined name stays plain even if a prototype has a numeric field
+  // by that name. Exercise both ends of the native property table as well.
+  const prototype = Object.prototype as any;
+  const name = "--tile-slot";
+  prototype[name] = 0;
+  try {
+    const view = View({
+      style: { [name]: 3, borderBottomEndRadius: 7, border: "none" } as any
+    });
+    expect(
+      view.props.style,
+      "border:none;border-end-end-radius:7px;--tile-slot:3;",
+      "ranked and custom names"
+    );
+  } finally {
+    delete prototype[name];
+  }
   for (const [style, names, wanted] of cases) {
     for (const written of [style, reversed(style)]) {
       const view: any = View({ style: written });
