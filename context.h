@@ -1,8 +1,8 @@
 /* A provider is a mounted component. Values live on its render frame so
  * providers in different branches or roots never mutate a shared default. */
 static void invalidate_consumers(zx_value frame, zx_value context) {
-  zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
-  for (size_t i = 0; i < u_length(keys); i++) {
+  zx_value children = u_get(frame, "children"), keys = child_keys(children);
+  for (size_t i = 0, count = u_length(keys); i < count; i++) {
     zx_value child = zxv_get(children, u_at(keys, i));
     if (zxv_equal(u_get(child, "provider"), context)) {
       continue;

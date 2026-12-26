@@ -2,6 +2,7 @@ import {
   Component,
   component,
   createContext,
+  createElement,
   memo,
   useContext,
   useEffect,
@@ -102,9 +103,15 @@ function App() {
 }
 
 function text(node: any): string {
-  if (Array.isArray(node)) return node.map(text).join("");
-  if (typeof node === "function") return text(node());
-  if (node && typeof node === "object") return text(node.children);
+  if (Array.isArray(node)) {
+    return node.map(text).join("");
+  }
+  if (typeof node === "function") {
+    return text(node());
+  }
+  if (node && typeof node === "object") {
+    return text(node.children);
+  }
   return node === null || node === undefined || node === false ? "" : String(node);
 }
 
@@ -114,13 +121,48 @@ function expect(actual: any, wanted: any, step: string) {
   }
 }
 
+// Memo equality preserves the distinction between a missing prop and one
+// explicitly set to undefined, even when the property count stays the same.
+function optionalProps() {
+  let renders = 0;
+  let update = (_: number) => {};
+  const Child = memo((props: any) => {
+    renders++;
+    return <Text>{Object.keys(props).includes("first") ? "first" : "last"}</Text>;
+  });
+  function Owner() {
+    const [step, set] = useState(0);
+    update = set;
+    if (step === 0) {
+      return createElement(Child, { first: undefined, other: undefined });
+    }
+    if (step === 1) {
+      return createElement(Child, { other: undefined, first: undefined });
+    }
+    return createElement(Child, { other: undefined, last: undefined });
+  }
+  AppRegistry.registerComponent("optionalProps", () => Owner);
+  AppRegistry.runApplication("optionalProps", { rootTag: 72 });
+  expect(text(renderApplication(72)), "first", "initial undefined props");
+  update(1);
+  expect(text(renderApplication(72)), "first", "reordered undefined props");
+  expect(renders, 1, "reordering keeps memo output");
+  update(2);
+  expect(text(renderApplication(72)), "last", "renamed undefined prop");
+  expect(renders, 2, "renaming invalidates memo output");
+  AppRegistry.unmountApplicationComponentAtRootTag(72);
+}
+
 /* React calls a component for its own state, a context it reads or new props, and
  * not because something below it changed. */
 export function probe() {
+  optionalProps();
   AppRegistry.registerComponent("redraws", () => App);
   AppRegistry.runApplication("redraws", { rootTag: 71 });
   const step = (name: string, change: () => void, view: string, wanted: string) => {
-    for (const key of Object.keys(calls)) delete calls[key];
+    for (const key of Object.keys(calls)) {
+      delete calls[key];
+    }
     effects = 0;
     change();
     expect(text(renderApplication(71)), view, name);

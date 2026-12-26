@@ -84,13 +84,19 @@ static void flush_removed_effects(zx_value root) {
   }
 }
 
+/* Leaf frames share a read-only marker. There are no keys to snapshot on
+ * them. For other frames keep traversal order stable across callbacks. */
+static zx_value child_keys(zx_value children) {
+  return zxv_equal(children, empty_children) ? zxv_undefined() : zxv_keys(children);
+}
+
 static void dispose(zx_value frame) {
   zx_value hooks = u_get(frame, "hooks");
   for (size_t i = 0; i < u_length(hooks); i++) {
     detach_effect(frame, u_at(hooks, i));
   }
-  zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
-  for (size_t i = 0; i < u_length(keys); i++) {
+  zx_value children = u_get(frame, "children"), keys = child_keys(children);
+  for (size_t i = 0, count = u_length(keys); i < count; i++) {
     dispose(zxv_get(children, u_at(keys, i)));
   }
   zx_value dom = u_get(frame, "dom");
@@ -139,8 +145,8 @@ static void disconnect_effects(zx_value frame) {
   u_set(frame, "passive", zxv_undefined());
   u_set(frame, "dirty", zxv_boolean(1));
   u_set(frame, "changed", zxv_boolean(1));
-  zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
-  for (size_t i = 0; i < u_length(keys); i++) {
+  zx_value children = u_get(frame, "children"), keys = child_keys(children);
+  for (size_t i = 0, count = u_length(keys); i < count; i++) {
     disconnect_effects(zxv_get(children, u_at(keys, i)));
   }
 }
@@ -176,8 +182,8 @@ static void commit_effects(zx_value frame, const char *phase, int bit) {
     }
     return;
   }
-  zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
-  for (size_t i = 0; i < u_length(keys); i++) {
+  zx_value children = u_get(frame, "children"), keys = child_keys(children);
+  for (size_t i = 0, count = u_length(keys); i < count; i++) {
     commit_effects(zxv_get(children, u_at(keys, i)), phase, bit);
   }
   zx_value pending = u_get(frame, phase);

@@ -321,8 +321,8 @@ static void draw_stirred(zx_value owner, zx_value frame) {
   if (u_is_object(stirred)) {
     draw_again(owner, stirred);
   } else if (zxv_truth(stirred)) {
-    zx_value children = u_get(frame, "children"), keys = zxv_keys(children);
-    for (size_t i = 0; i < u_length(keys); i++) {
+    zx_value children = u_get(frame, "children"), keys = child_keys(children);
+    for (size_t i = 0, count = u_length(keys); i < count; i++) {
       draw_again(owner, zxv_get(children, u_at(keys, i)));
     }
   }
@@ -541,11 +541,12 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
   if (zxv_equal(previous, next)) {
     return 1;
   }
-  zx_value keys = zxv_keys(previous);
-  if (u_length(keys) != u_length(zxv_keys(next))) {
+  zx_value keys = zxv_keys(previous), names = zxv_keys(next);
+  size_t count = (size_t)zxv_length(keys);
+  if (count != (size_t)zxv_length(names)) {
     return 0;
   }
-  for (size_t i = 0; i < u_length(keys); i++) {
+  for (size_t i = 0; i < count; i++) {
     zx_value key = u_at(keys, i), a = zxv_get(previous, key), b = zxv_get(next, key);
     /* A childless TSX invocation carries an empty ZX child list. */
     if (u_is(key, "children") && zxv_is_array(a) && !u_length(a) && zxv_is_array(b) &&
@@ -555,15 +556,14 @@ static int same_props(zx_value previous, zx_value next, zx_value compare) {
     if (!same_value(a, b)) {
       return 0;
     }
-    if (u_is_undefined(a)) {
-      zx_value names = zxv_keys(next);
-      int found = 0;
-      for (size_t j = 0; j < u_length(names); j++) {
-        if (zxv_equal(key, u_at(names, j))) {
-          found = 1;
-        }
+    /* A missing property also reads as undefined. Usually the same key is
+     * in the same position, even when several optional props are absent. */
+    if (u_is_undefined(a) && !zxv_equal(key, u_at(names, i))) {
+      size_t j = 0;
+      while (j < count && !zxv_equal(key, u_at(names, j))) {
+        j++;
       }
-      if (!found) {
+      if (j == count) {
         return 0;
       }
     }
