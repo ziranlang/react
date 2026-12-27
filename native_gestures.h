@@ -23,6 +23,7 @@ static zx_value responder_event(zx_value source, int finished) {
       zxv_number(zxv_now()), "identifier", zxv_number(0));
   zx_value event = zxv_object();
   merge(event, point);
+  press_modifiers(event, source);
   u_set(event, "touches", finished ? zxv_array() : zxv_list(point));
   u_set(event, "changedTouches", zxv_list(point));
   return zxv_record("nativeEvent", event);

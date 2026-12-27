@@ -33,7 +33,11 @@ function Screen() {
       revision === 1
         ? ({ pressed }: any) => ({ width: pressed ? 20 : 10 })
         : { width: 10 },
-    onPress: () => events.push(`tap${revision}`),
+    onPress: ({ nativeEvent }: any) => {
+      if (nativeEvent.ctrlKey) events.push("control");
+      if (nativeEvent.shiftKey) events.push("shift");
+      events.push(`tap${revision}`);
+    },
     onLongPress: () => events.push(`hold${revision}`),
     onPressIn: () => events.push(`in${revision}`),
     onPressOut: () => events.push(`out${revision}`)
@@ -77,6 +81,12 @@ AppRegistry.registerComponent("Capture", () => Screen);
 AppRegistry.runApplication("Capture", { rootTag: 1 });
 const initial = render();
 const originalHandlers = handlers;
+const modified = { ...finger, ctrlKey: true, shiftKey: true };
+initial.onPointerDown(modified);
+initial.onPointerUp(modified);
+expect("in0,out0,control,shift,tap0");
+initial.onClick({ ...finger, shiftKey: true });
+expect("shift,tap0");
 initial.onPointerDown(finger);
 update(1);
 const pressed = render();

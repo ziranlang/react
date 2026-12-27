@@ -263,12 +263,19 @@ static zx_value view(zx_value props) {
   return native_box("div", attributes(props, BOX_VIEW), content(props));
 }
 
+/* Keep the host click modifiers on both direct and captured desktop presses. */
+static void press_modifiers(zx_value event, zx_value source) {
+  if (zxv_truth(u_get(source, "ctrlKey"))) u_set(event, "ctrlKey", zxv_boolean(1));
+  if (zxv_truth(u_get(source, "shiftKey"))) u_set(event, "shiftKey", zxv_boolean(1));
+}
+
 static zx_value press(zx_value fn, zx_value args) {
   if (press_lost) {
     return zxv_undefined();
   }
   zx_value source = u_at(args, 0), event = zxv_object();
   if (u_is_object(source)) {
+    press_modifiers(event, source);
     u_set(event, "pageX", u_get(source, "clientX"));
     u_set(event, "pageY", u_get(source, "clientY"));
     u_set(event, "locationX", u_get(source, "offsetX"));
