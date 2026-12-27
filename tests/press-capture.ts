@@ -1,4 +1,5 @@
 // Feed native pointer events through the same mounted control across updates.
+import type { GestureResponderEvent } from "../native.c";
 import { exit } from "../../process/process";
 import { createElement, useState } from "../index.c";
 import {
@@ -33,7 +34,7 @@ function Screen() {
       revision === 1
         ? ({ pressed }: any) => ({ width: pressed ? 20 : 10 })
         : { width: 10 },
-    onPress: ({ nativeEvent }: any) => {
+    onPress: ({ nativeEvent }: GestureResponderEvent) => {
       if (nativeEvent.ctrlKey) events.push("control");
       if (nativeEvent.shiftKey) events.push("shift");
       events.push(`tap${revision}`);

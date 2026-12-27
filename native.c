@@ -1417,6 +1417,7 @@ static void zx_module_init(void) {
       "pageX: number; pageY: number; identifier: number; timestamp: number; }\n"
       "export interface GestureResponderEvent { nativeEvent: { locationX: number; "
       "locationY: number; pageX: number; pageY: number; identifier: number; "
+      "ctrlKey?: boolean; shiftKey?: boolean; "
       "timestamp: number; touches: NativeTouchEvent[]; changedTouches: "
       "NativeTouchEvent[] }; }\n"
       "export interface PanResponderGestureState { stateID: number; moveX: number; "
