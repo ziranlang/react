@@ -133,6 +133,8 @@ export interface GestureResponderEvent {
     pageX: number;
     pageY: number;
     identifier: number;
+    ctrlKey?: boolean;
+    shiftKey?: boolean;
     timestamp: number;
     touches: NativeTouchEvent[];
     changedTouches: NativeTouchEvent[];
@@ -3299,7 +3301,6 @@ export type FontVariant =
   | "stylistic-nineteen"
   | "stylistic-twenty";
 export type IgnoredView =
-  | "accessibilityActions"
   | "experimental_accessibilityOrder"
   | "nativeBackgroundAndroid"
   | "nativeForegroundAndroid"
@@ -3308,7 +3309,6 @@ export type IgnoredView =
   | "nextFocusLeft"
   | "nextFocusRight"
   | "nextFocusUp"
-  | "onAccessibilityAction"
   | "onClick"
   | "onClickCapture"
   | "screenReaderFocusable";
@@ -3316,11 +3316,9 @@ export type IgnoredView =
 export interface JSXIgnored {
   View: IgnoredView;
   Text:
-    | "accessibilityActions"
     | "adjustsFontSizeToFit"
     | "android_hyphenationFrequency"
     | "dataDetectorType"
-    | "onAccessibilityAction"
     | "onTextLayout"
     | "pressRetentionOffset"
     | "screenReaderFocusable"
@@ -3348,7 +3346,6 @@ export interface JSXIgnored {
     | "tintColor"
     | "width";
   TextInput:
-    | "accessibilityActions"
     | "contextMenuHidden"
     | "disableFullscreenUI"
     | "experimental_acceptDragAndDropTypes"
@@ -3363,7 +3360,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onBlurCapture"
     | "onClick"
     | "onClickCapture"
@@ -3374,11 +3370,9 @@ export interface JSXIgnored {
     | "screenReaderFocusable"
     | "selectionHandleColor"
     | "tabIndex"
-    | "textBreakStrategy"
-    | "underlineColorAndroid";
+    | "textBreakStrategy";
   ScrollView:
     | "StickyHeaderComponent"
-    | "accessibilityActions"
     | "disableScrollViewPanResponder"
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
@@ -3392,7 +3386,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onClick"
     | "onClickCapture"
     | "onKeyboardDidHide"
@@ -3410,7 +3403,6 @@ export interface JSXIgnored {
     | "tabIndex";
   FlatList:
     | "StickyHeaderComponent"
-    | "accessibilityActions"
     | "disableScrollViewPanResponder"
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
@@ -3424,7 +3416,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onClick"
     | "onClickCapture"
     | "onKeyboardDidHide"
@@ -3444,7 +3435,6 @@ export interface JSXIgnored {
     | "tabIndex";
   VirtualizedList:
     | "StickyHeaderComponent"
-    | "accessibilityActions"
     | "disableScrollViewPanResponder"
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
@@ -3458,7 +3448,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onClick"
     | "onClickCapture"
     | "onKeyboardDidHide"
@@ -3479,7 +3468,6 @@ export interface JSXIgnored {
   SectionList:
     | "SectionSeparatorComponent"
     | "StickyHeaderComponent"
-    | "accessibilityActions"
     | "disableScrollViewPanResponder"
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
@@ -3493,7 +3481,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onClick"
     | "onClickCapture"
     | "onKeyboardDidHide"
@@ -3518,45 +3505,34 @@ export interface JSXIgnored {
     | "tabIndex"
     | "unstable_pressDelay";
   TouchableOpacity:
-    | "accessibilityActions"
     | "hostRef"
     | "nextFocusDown"
     | "nextFocusForward"
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "pressRetentionOffset"
     | "screenReaderFocusable"
     | "touchSoundDisabled";
   TouchableHighlight:
-    | "accessibilityActions"
     | "hostRef"
     | "nextFocusDown"
     | "nextFocusForward"
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "pressRetentionOffset"
     | "screenReaderFocusable"
     | "touchSoundDisabled";
   TouchableWithoutFeedback:
-    | "accessibilityActions"
-    | "onAccessibilityAction"
-    | "pressRetentionOffset"
-    | "screenReaderFocusable"
-    | "testID"
-    | "touchSoundDisabled";
+    "pressRetentionOffset" | "screenReaderFocusable" | "testID" | "touchSoundDisabled";
   TouchableNativeFeedback:
-    | "accessibilityActions"
     | "background"
     | "nextFocusDown"
     | "nextFocusForward"
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "onLongPress"
     | "onPress"
     | "onPressIn"
@@ -3567,19 +3543,17 @@ export interface JSXIgnored {
     | "touchSoundDisabled"
     | "useForeground";
   Button:
-    | "accessibilityActions"
     | "nextFocusDown"
     | "nextFocusForward"
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onAccessibilityAction"
     | "touchSoundDisabled";
   Switch: IgnoredView | "tabIndex";
   ActivityIndicator: IgnoredView;
   ProgressBarAndroid: IgnoredView;
   Modal: "modalRef" | "navigationBarTranslucent" | "statusBarTranslucent";
-  RefreshControl: IgnoredView | "colors" | "onLayout" | "style";
+  RefreshControl: IgnoredView | "onLayout" | "style";
   KeyboardAvoidingView: IgnoredView | "onLayout";
   DrawerLayoutAndroid: IgnoredView | "onLayout" | "statusBarBackgroundColor";
 }
