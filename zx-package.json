@@ -97,7 +97,7 @@
     "ziran/bytes": "625fdf807a9769bb39e95514efc228456058676c",
     "ziran/websocket": "043d80448954424d50964db95ab2195041c0e2ea",
     "ziran/scroll": "76de4125b777011dd5e6a21957b43113da767888",
-    "ziran/ui": "bc922dce700047874cb60b078b82ac4f9e959536"
+    "ziran/ui": "fe80ed8d62a540e250213d21bb4039e5c396f938"
   },
   "assets": [
     "LICENSE",
