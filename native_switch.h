@@ -25,7 +25,9 @@ static zx_value switch_view(zx_value props) {
   if (u_is_undefined(u_get(out, "role"))) {
     u_set(out, "role", zxv_string("switch"));
   }
-  u_set(out, "aria-checked", zxv_boolean(on));
+  if (u_is_undefined(u_get(out, "aria-checked"))) {
+    u_set(out, "aria-checked", zxv_boolean(on));
+  }
   if (disabled) {
     u_set(out, "disabled", zxv_boolean(1));
   } else {
