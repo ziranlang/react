@@ -75,7 +75,7 @@ static zx_value stylesheet(void) {
   return sheet;
 }
 
-static zx_value android_host;
+static zx_value android_host, ios_host;
 
 #include "native_styles.h"
 #include "native_synthetic.h"
@@ -1602,7 +1602,8 @@ static void zx_module_init(void) {
       "string }; accessibilityActions?: ReadonlyArray<{ name: string; label?: string "
       "}>; onAccessibilityAction?: (event: any) => any; accessibilityLiveRegion?: "
       "\"none\" | \"polite\" | \"assertive\"; accessibilityViewIsModal?: boolean; "
-      "accessibilityElementsHidden?: boolean; importantForAccessibility?: \"auto\" | "
+      "screenReaderFocusable?: boolean; accessibilityElementsHidden?: boolean; "
+      "importantForAccessibility?: \"auto\" | "
       "\"yes\" | \"no\" | \"no-hide-descendants\"; }\n"
       "export interface ViewProps extends ViewBase { style?: StyleProp<ViewStyle>; "
       "ref?: { current: any } | ((instance: any) => any) | null; }\n"
@@ -2169,6 +2170,7 @@ static void zx_module_init(void) {
   zxv_export("NativeAppEventEmitter", events);
   zxv_export("StyleSheet", stylesheet());
   zx_value platform_api = platform();
+  ios_host = zxv_boolean(u_is(u_get(platform_api, "OS"), "ios"));
   android_host = zxv_boolean(u_is(u_get(platform_api, "OS"), "android"));
   system_effect = zxv_import("./react.c", "react_effect");
   zxv_export("Platform", platform_api);

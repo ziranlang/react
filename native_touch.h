@@ -8,9 +8,22 @@ static zx_value track_press(zx_value out, zx_value props, zx_value setter,
   return owner;
 }
 
+/* Android's Touchable wrappers select their accessibility props explicitly.
+ * Grouping on these controls is determined by accessible, and a cloned
+ * child's screenReaderFocusable belongs to the child. */
+static zx_value touch_attributes(zx_value props, int box) {
+  if (!u_is_undefined(u_get(props, "screenReaderFocusable"))) {
+    zx_value selected = zxv_object();
+    merge(selected, props);
+    zxv_delete_property(selected, zxv_string("screenReaderFocusable"));
+    props = selected;
+  }
+  return attributes(props, box);
+}
+
 static zx_value touch_feedback(zx_value props, int highlight) {
   zx_value state = zxv_call1(state_hook, zxv_boolean(0));
-  zx_value out = attributes(props, BOX_VIEW), children = content(props);
+  zx_value out = touch_attributes(props, BOX_VIEW), children = content(props);
   press_handlers(out, props);
   track_press(out, props, u_at(state, 1), highlight);
   int active = zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"));
@@ -54,7 +67,7 @@ static zx_value touch_without_feedback(zx_value props) {
   zx_value node = zxv_object(), out = zxv_object();
   merge(node, child);
   merge(out, u_get(child, "props"));
-  merge(out, attributes(props, BOX_OTHER));
+  merge(out, touch_attributes(props, BOX_OTHER));
   /* A component child reports its own place; the host only knows elements. */
   if (u_is_function(u_get(props, "onLayout")) && !zxv_is_string(u_get(child, "tag"))) {
     u_set(out, "onLayout", u_get(props, "onLayout"));
@@ -231,9 +244,17 @@ static zx_value component_child(zx_value props, zx_value child) {
   zx_value node = zxv_object(), out = zxv_object();
   merge(node, child);
   merge(out, u_get(child, "props"));
-  const char *own[] = {"children",      "style",         "disabled",    "onPress",
-                       "onPressIn",     "onPressOut",    "onLongPress", "delayPressIn",
-                       "delayPressOut", "delayLongPress"};
+  const char *own[] = {"children",
+                       "style",
+                       "disabled",
+                       "onPress",
+                       "onPressIn",
+                       "onPressOut",
+                       "onLongPress",
+                       "delayPressIn",
+                       "delayPressOut",
+                       "delayLongPress",
+                       "screenReaderFocusable"};
   zx_value names = zxv_keys(props);
   for (size_t i = 0; i < u_length(names); i++) {
     zx_value name = u_at(names, i), value = zxv_get(props, name);

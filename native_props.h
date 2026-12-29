@@ -160,7 +160,8 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
       navigation = 1;
       u_set(out, "onKeyDown", zxv_bind(navigation_key, props));
     }
-    if (first == 'a' || (first == 'i' && u_is(name, "importantForAccessibility"))) {
+    if (first == 'a' || (first == 's' && u_is(name, "screenReaderFocusable")) ||
+        (first == 'i' && u_is(name, "importantForAccessibility"))) {
       groups |= access_group(name);
       continue;
     }

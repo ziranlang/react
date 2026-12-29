@@ -3,33 +3,31 @@
  * tests/coverage/react-native, which tries every property. */
 #define IGNORED_TYPES                                                                  \
   "type IgnoredView = \"experimental_accessibilityOrder\" | "                          \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "                       \
-  "\"screenReaderFocusable\";\nexport interface JSXIgnored { View: IgnoredView; "      \
-  "Text: \"adjustsFontSizeToFit\" | \"android_hyphenationFrequency\" | "               \
-  "\"dataDetectorType\" | \"onTextLayout\" | \"pressRetentionOffset\" | "              \
-  "\"screenReaderFocusable\" | \"selectionColor\" | \"textBreakStrategy\"; "           \
-  "Image: IgnoredView | \"blurRadius\" | \"tintColor\"; ImageBackground: "             \
-  "IgnoredView | \"blurRadius\" | \"height\" | \"tintColor\" | \"width\"; "            \
-  "TextInput: \"contextMenuHidden\" | \"disableFullscreenUI\" | "                      \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\";\nexport interface "      \
+  "JSXIgnored { View: IgnoredView; Text: \"adjustsFontSizeToFit\" | "                  \
+  "\"android_hyphenationFrequency\" | \"dataDetectorType\" | \"onTextLayout\" | "      \
+  "\"pressRetentionOffset\" | \"selectionColor\" | \"textBreakStrategy\"; Image: "     \
+  "IgnoredView | \"blurRadius\" | \"tintColor\"; ImageBackground: IgnoredView | "      \
+  "\"blurRadius\" | \"height\" | \"tintColor\" | \"width\"; TextInput: "               \
+  "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
   "\"experimental_acceptDragAndDropTypes\" | \"importantForAutofill\" | "              \
   "\"inlineImageLeft\" | \"inlineImagePadding\" | \"nativeBackgroundAndroid\" | "      \
   "\"nativeForegroundAndroid\" | \"onClick\" | \"onContentSizeChange\" | "             \
-  "\"onScroll\" | \"returnKeyLabel\" | \"screenReaderFocusable\" | "                   \
-  "\"selectionHandleColor\" | \"textBreakStrategy\"; ScrollView: "                     \
-  "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
-  "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
-  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "                              \
-  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" "      \
-  "| \"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "       \
-  "\"stickyHeaderHiddenOnScroll\"; FlatList: \"StickyHeaderComponent\" | "             \
+  "\"onScroll\" | \"returnKeyLabel\" | \"selectionHandleColor\" | "                    \
+  "\"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | "                    \
   "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
-  "\"focusable\" | \"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "       \
-  "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"onKeyboardDidHide\" | "                    \
-  "\"onKeyboardDidShow\" | \"onResponderStart\" | \"persistentScrollbar\" | "          \
-  "\"progressViewOffset\" | \"renderScrollComponent\" | "                              \
-  "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "                       \
+  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollViewRef\" | "              \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; FlatList: "               \
+  "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
+  "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
+  "\"fadingEdgeLength\" | \"focusable\" | \"nativeBackgroundAndroid\" | "              \
+  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
+  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
+  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderStart\" | "            \
+  "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
+  "| \"scrollViewRef\" | \"scrollsChildToFocus\" | "                                   \
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; VirtualizedList: "                   \
   "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
   "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
@@ -38,7 +36,7 @@
   "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
   "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderStart\" | "            \
   "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
-  "| \"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "       \
+  "| \"scrollViewRef\" | \"scrollsChildToFocus\" | "                                   \
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; SectionList: "                       \
   "\"SectionSeparatorComponent\" | \"StickyHeaderComponent\" | "                       \
   "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
@@ -47,12 +45,11 @@
   "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
   "\"nextFocusRight\" | \"nextFocusUp\" | \"onKeyboardDidHide\" | "                    \
   "\"onKeyboardDidShow\" | \"onResponderStart\" | \"persistentScrollbar\" | "          \
-  "\"progressViewOffset\" | \"renderScrollComponent\" | "                              \
-  "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
-  "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; Pressable: IgnoredView | "           \
-  "\"android_disableSound\" | \"onClick\" | \"pressRetentionOffset\" | "               \
-  "\"unstable_pressDelay\"; TouchableOpacity: \"hostRef\" | "                          \
-  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
+  "\"progressViewOffset\" | \"renderScrollComponent\" | \"scrollViewRef\" | "          \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; "          \
+  "Pressable: IgnoredView | \"android_disableSound\" | \"onClick\" | "                 \
+  "\"pressRetentionOffset\" | \"unstable_pressDelay\"; TouchableOpacity: "             \
+  "\"hostRef\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "              \
   "\"touchSoundDisabled\"; TouchableHighlight: \"hostRef\" | "                         \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
   "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"pressRetentionOffset\" | "      \

@@ -133,6 +133,7 @@ export interface ProgressBarAndroidProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -564,6 +565,7 @@ export interface ActivityIndicatorProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -650,6 +652,7 @@ export interface KeyboardAvoidingViewProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -736,6 +739,7 @@ export interface ViewProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -818,6 +822,7 @@ export interface ModalProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -911,6 +916,7 @@ export interface DrawerLayoutAndroidProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -1018,6 +1024,7 @@ export interface InputAccessoryViewProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -1228,6 +1235,7 @@ export interface ImageBackgroundProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   source?: ImageSourcePropType;
@@ -1499,6 +1507,7 @@ export type ListBase<T = any> = {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -1854,6 +1863,7 @@ export interface ScrollViewProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -1969,6 +1979,7 @@ export interface RefreshControlProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -2061,6 +2072,7 @@ export interface SwitchProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
@@ -2150,6 +2162,7 @@ export interface TextInputProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<TextStyle>;
@@ -2427,6 +2440,7 @@ export interface ButtonProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -2532,6 +2546,7 @@ export interface PressableProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   ref?: any;
@@ -2641,6 +2656,7 @@ export interface TouchableProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -2750,6 +2766,7 @@ export interface TextProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -2887,6 +2904,7 @@ export interface PressabilityConfig {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -3794,8 +3812,7 @@ export type FontVariant =
 export type IgnoredView =
   | "experimental_accessibilityOrder"
   | "nativeBackgroundAndroid"
-  | "nativeForegroundAndroid"
-  | "screenReaderFocusable";
+  | "nativeForegroundAndroid";
 
 export interface JSXIgnored {
   View: IgnoredView;
@@ -3805,7 +3822,6 @@ export interface JSXIgnored {
     | "dataDetectorType"
     | "onTextLayout"
     | "pressRetentionOffset"
-    | "screenReaderFocusable"
     | "selectionColor"
     | "textBreakStrategy";
   Image: IgnoredView | "blurRadius" | "tintColor";
@@ -3823,7 +3839,6 @@ export interface JSXIgnored {
     | "onContentSizeChange"
     | "onScroll"
     | "returnKeyLabel"
-    | "screenReaderFocusable"
     | "selectionHandleColor"
     | "textBreakStrategy";
   ScrollView:
@@ -3836,7 +3851,6 @@ export interface JSXIgnored {
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "screenReaderFocusable"
     | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll";
@@ -3860,7 +3874,6 @@ export interface JSXIgnored {
     | "persistentScrollbar"
     | "progressViewOffset"
     | "renderScrollComponent"
-    | "screenReaderFocusable"
     | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll"
@@ -3885,7 +3898,6 @@ export interface JSXIgnored {
     | "persistentScrollbar"
     | "progressViewOffset"
     | "renderScrollComponent"
-    | "screenReaderFocusable"
     | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll"
@@ -3911,7 +3923,6 @@ export interface JSXIgnored {
     | "persistentScrollbar"
     | "progressViewOffset"
     | "renderScrollComponent"
-    | "screenReaderFocusable"
     | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll"
@@ -4057,6 +4068,7 @@ export interface ViewBase {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
 }
@@ -4142,6 +4154,7 @@ export interface PressProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -4253,6 +4266,7 @@ export interface TouchableNativeFeedbackProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: any;
@@ -4364,6 +4378,7 @@ export interface ImageProps {
   onAccessibilityAction?: (arg0: any) => any;
   accessibilityLiveRegion?: "none" | "polite" | "assertive";
   accessibilityViewIsModal?: boolean;
+  screenReaderFocusable?: boolean;
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   source?: ImageSourcePropType;

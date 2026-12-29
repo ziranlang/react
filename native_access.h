@@ -64,8 +64,9 @@ static int access_group(zx_value name) {
     return ACCESS_ACTIONS;
   }
   if (u_is(name, "accessibilityRole") || u_is(name, "accessible") ||
-      u_is(name, "accessibilityLabelledBy") || u_is(name, "aria-labelledby") ||
-      u_is(name, "accessibilityHint") || u_is(name, "aria-description")) {
+      u_is(name, "screenReaderFocusable") || u_is(name, "accessibilityLabelledBy") ||
+      u_is(name, "aria-labelledby") || u_is(name, "accessibilityHint") ||
+      u_is(name, "aria-description")) {
     return ACCESS_DESCRIPTION;
   }
   return ACCESS_DETAILS;
@@ -95,7 +96,9 @@ static void access_description(zx_value out, zx_value props) {
   }
   access_field(out, props, zxv_string("aria-description"),
                u_read(props, "accessibilityHint"));
-  if (zxv_truth(u_read(props, "accessible"))) {
+  /* Group descendants for assistive technology without setting a tab stop. */
+  if (zxv_truth(u_read(props, "accessible")) ||
+      zxv_truth(u_read(props, "screenReaderFocusable"))) {
     u_set(out, "accessible", zxv_boolean(1));
   }
 }
@@ -126,10 +129,11 @@ static void access_details(zx_value out, zx_value props) {
                u_is(live, "none") ? zxv_string("off") : live);
   access_field(out, props, zxv_string("aria-modal"),
                u_read(props, "accessibilityViewIsModal"));
-  int hidden =
-      zxv_truth(android_host)
-          ? u_is(u_read(props, "importantForAccessibility"), "no-hide-descendants")
-          : zxv_truth(u_read(props, "accessibilityElementsHidden"));
+  /* Desktop hosts accept both native visibility conventions. */
+  int hidden = (!zxv_truth(ios_host) && u_is(u_read(props, "importantForAccessibility"),
+                                             "no-hide-descendants")) ||
+               (!zxv_truth(android_host) &&
+                zxv_truth(u_read(props, "accessibilityElementsHidden")));
   access_field(out, props, zxv_string("aria-hidden"),
                hidden ? zxv_boolean(1) : zxv_undefined());
 }
