@@ -165,6 +165,23 @@ export type GestureResponderEvent = NativeSyntheticEvent & {
     touches: NativeTouchEvent[];
     changedTouches: NativeTouchEvent[];
   };
+  readonly touchHistory: {
+    readonly touchBank: readonly {
+      touchActive: boolean;
+      startPageX: number;
+      startPageY: number;
+      startTimeStamp: number;
+      currentPageX: number;
+      currentPageY: number;
+      currentTimeStamp: number;
+      previousPageX: number;
+      previousPageY: number;
+      previousTimeStamp: number;
+    }[];
+    readonly numberActiveTouches: number;
+    readonly indexOfSingleActiveTouch: number;
+    readonly mostRecentTimeStamp: number;
+  };
 };
 
 export interface NativeTouchEvent {
@@ -1573,7 +1590,7 @@ export type ListBase<T = any> = {
   windowSize?: number;
 };
 export type ViewInstance = HostInstance;
-export type ScrollHandler = (arg0: { nativeEvent: NativeScrollEvent }) => any;
+export type ScrollHandler = (arg0: NativeSyntheticEvent<NativeScrollEvent>) => any;
 
 export interface NativeScrollEvent {
   contentOffset: { x: number; y: number };

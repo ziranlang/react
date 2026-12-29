@@ -29,6 +29,8 @@ static zx_value responder_event(zx_value source, int finished) {
   return zxv_record("nativeEvent", event);
 }
 
+#include "native_responder_event.h"
+
 static zx_value call_responder(zx_value props, const char *name, zx_value event) {
   zx_value fn = u_get(props, name);
   return u_is_function(fn) ? zxv_call1(fn, event) : zxv_undefined();
@@ -99,7 +101,7 @@ static zx_value pan_packet(zx_value binding, zx_value args) {
            kind = u_get(binding, "kind"), event = u_at(args, 0),
            config = u_get(owner, "config"), touches = zxv_undefined(),
            result = zxv_undefined();
-  int seen = zxv_equal(u_get(owner, "moved"), event),
+  int seen = zxv_equal(u_get(owner, "moved"), u_get(event, "nativeEvent")),
       capture = u_is(kind, "onMoveShouldSetPanResponderCapture"),
       grant = u_is(kind, "onPanResponderGrant");
   touches = u_get(u_get(event, "nativeEvent"), "touches");
@@ -114,7 +116,7 @@ static zx_value pan_packet(zx_value binding, zx_value args) {
     if (seen) {
       return capture ? zxv_boolean(0) : zxv_undefined();
     }
-    u_set(owner, "moved", event);
+    u_set(owner, "moved", u_get(event, "nativeEvent"));
     pan_move(owner, state, event);
     pan_remember(owner, event);
   } else if (grant) {
@@ -328,6 +330,7 @@ static zx_value pressability_packet(zx_value binding, zx_value args) {
 }
 
 static zx_value pressing;
+static int responder_walks;
 
 static void end_capture(zx_value owner) {
   if (zxv_equal(pressing, owner)) {
@@ -432,7 +435,12 @@ static zx_value captured_packet(zx_value owner, zx_value event, CapturePhase pha
                      : start ? "onResponderGrant"
                      : move  ? "onResponderMove"
                              : "onResponderRelease";
-  return send_capture(owner, name, responder_event(event, ended));
+  zx_value packet = responder_event(event, ended);
+  /* The walk to the responder has already recorded a contact that it saw. */
+  if (!responder_walks) {
+    record_touches(packet, start, move && !ended);
+  }
+  return send_capture(owner, name, responder_told(packet, name));
 }
 
 /* Bind the owner directly. The callback identifies the phase without a
@@ -457,7 +465,8 @@ static void press_cancelled(zx_value event) {
   zx_value owner = pressing;
   if (u_is_object(owner)) {
     end_capture(owner);
-    send_capture(owner, "onResponderTerminate", event);
+    send_capture(owner, "onResponderTerminate",
+                 responder_told(event, "onResponderTerminate"));
   }
 }
 

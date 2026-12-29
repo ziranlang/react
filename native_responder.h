@@ -39,8 +39,10 @@ static int responder_own(int kind, const char *name) {
 }
 
 static zx_value responder_call(int kind, zx_value props, const char *name) {
-  return responder_own(kind, name) ? zxv_undefined()
-                                   : call_responder(props, name, responder_packet);
+  if (responder_own(kind, name) || !u_is_function(u_get(props, name))) {
+    return zxv_undefined();
+  }
+  return call_responder(props, name, responder_told(responder_packet, name));
 }
 
 static int responder_presses(int kind) {
@@ -120,11 +122,13 @@ static zx_value responds(int kind, zx_value props, zx_value args) {
       cancel = u_is(phase, "cancel"), rank = (int)u_num(source, "rank"),
       inwards = zxv_truth(u_get(source, "capture"));
   if (u_is(phase, "over")) {
-    press_lost = 0;
+    press_lost = responder_walks = 0;
     return zxv_boolean(0);
   }
   if (inwards && !rank) {
     responder_packet = responder_event(source, !start && !move);
+    responder_walks = 1;
+    record_touches(responder_packet, start, move);
     responder_updates = zxv_call0(react_updates);
     responder_asked = 0;
     if (start &&

@@ -1478,7 +1478,12 @@ static void zx_module_init(void) {
       "locationY: number; pageX: number; pageY: number; identifier: number; "
       "ctrlKey?: boolean; shiftKey?: boolean; "
       "timestamp: number; touches: NativeTouchEvent[]; changedTouches: "
-      "NativeTouchEvent[] }; }\n"
+      "NativeTouchEvent[] }; readonly touchHistory: { "
+      "readonly touchBank: ReadonlyArray<{ touchActive: boolean; startPageX: number; "
+      "startPageY: number; startTimeStamp: number; currentPageX: number; currentPageY: "
+      "number; currentTimeStamp: number; previousPageX: number; previousPageY: number; "
+      "previousTimeStamp: number }>; readonly numberActiveTouches: number; readonly "
+      "indexOfSingleActiveTouch: number; readonly mostRecentTimeStamp: number }; }\n"
       "export interface PanResponderGestureState { stateID: number; moveX: number; "
       "moveY: number; x0: number; y0: number; dx: number; dy: number; vx: number; "
       "vy: number; numberActiveTouches: number; }\n"
@@ -1733,7 +1738,7 @@ static void zx_module_init(void) {
       "export interface NativeScrollEvent { contentOffset: { x: number; y: number }; "
       "contentSize: { width: number; height: number }; layoutMeasurement: { width: "
       "number; height: number }; }\n"
-      "type ScrollHandler = (event: { nativeEvent: NativeScrollEvent }) => any;\n"
+      "type ScrollHandler = (event: NativeSyntheticEvent<NativeScrollEvent>) => any;\n"
       "export interface ScrollViewProps extends ViewProps { refreshControl?: any; "
       "innerViewRef?: { current: ViewInstance | null } | ((instance: ViewInstance | "
       "null) => void) | null; "
@@ -2158,6 +2163,7 @@ static void zx_module_init(void) {
   read_window = zxv_import("./window-state.c", "windowState");
   listen_window = zxv_import("./window-state.c", "onWindowState");
   install_event_methods();
+  install_touch_history();
   react_updates = zxv_import("./react.c", "react_update_count");
   react_paint = zxv_import("./react.c", "react_paint");
   anim_hosts =
