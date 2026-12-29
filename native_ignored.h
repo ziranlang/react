@@ -48,14 +48,13 @@
   "\"progressViewOffset\" | \"renderScrollComponent\" | \"scrollViewRef\" | "          \
   "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; "          \
   "Pressable: IgnoredView | \"android_disableSound\" | \"onClick\" | "                 \
-  "\"pressRetentionOffset\" | \"unstable_pressDelay\"; TouchableOpacity: "             \
-  "\"hostRef\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "              \
+  "\"pressRetentionOffset\"; TouchableOpacity: \"hostRef\" | "                         \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
   "\"touchSoundDisabled\"; TouchableHighlight: \"hostRef\" | "                         \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
   "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"pressRetentionOffset\" | "      \
   "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableNativeFeedback: "      \
-  "\"background\" | \"onLongPress\" | \"onPress\" | \"onPressIn\" | "                  \
-  "\"onPressOut\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "           \
+  "\"background\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "           \
   "\"style\" | \"touchSoundDisabled\" | \"useForeground\"; Button: "                   \
   "\"touchSoundDisabled\"; Switch: IgnoredView; ActivityIndicator: IgnoredView; "      \
   "ProgressBarAndroid: IgnoredView; Modal: \"modalRef\" | "                            \

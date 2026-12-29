@@ -3927,12 +3927,7 @@ export interface JSXIgnored {
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll"
     | "tabIndex";
-  Pressable:
-    | IgnoredView
-    | "android_disableSound"
-    | "onClick"
-    | "pressRetentionOffset"
-    | "unstable_pressDelay";
+  Pressable: IgnoredView | "android_disableSound" | "onClick" | "pressRetentionOffset";
   TouchableOpacity:
     "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableHighlight:
@@ -3941,10 +3936,6 @@ export interface JSXIgnored {
     "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableNativeFeedback:
     | "background"
-    | "onLongPress"
-    | "onPress"
-    | "onPressIn"
-    | "onPressOut"
     | "pressRetentionOffset"
     | "screenReaderFocusable"
     | "style"

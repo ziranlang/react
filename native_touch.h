@@ -21,11 +21,20 @@ static zx_value touch_attributes(zx_value props, int box) {
   return attributes(props, box);
 }
 
+/* Unlike Pressable, Touchable controls release their feedback immediately
+ * after a quick tap unless delayPressOut explicitly keeps it visible. */
+static zx_value touch_config(zx_value props) {
+  zx_value config = zxv_object();
+  merge(config, props);
+  u_number(config, "minPressDuration", 0);
+  return config;
+}
+
 static zx_value touch_feedback(zx_value props, int highlight) {
   zx_value state = zxv_call1(state_hook, zxv_boolean(0));
   zx_value out = touch_attributes(props, BOX_VIEW), children = content(props);
   press_handlers(out, props);
-  track_press(out, props, u_at(state, 1), highlight);
+  track_press(out, touch_config(props), u_at(state, 1), highlight);
   int active = zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"));
   zx_value alpha = u_read(props, "activeOpacity");
   if (!zxv_is_number(alpha)) {
@@ -216,7 +225,8 @@ static zx_value pressable(zx_value props) {
 }
 
 static int needs_capture(zx_value props) {
-  return u_is_function(u_get(props, "onPressIn")) ||
+  return u_is_function(u_get(props, "onPressMove")) ||
+         u_is_function(u_get(props, "onPressIn")) ||
          u_is_function(u_get(props, "onPressOut")) ||
          u_is_function(u_get(props, "onLongPress"));
 }
@@ -254,7 +264,8 @@ static zx_value component_child(zx_value props, zx_value child) {
                        "delayPressIn",
                        "delayPressOut",
                        "delayLongPress",
-                       "screenReaderFocusable"};
+                       "screenReaderFocusable",
+                       "minPressDuration"};
   zx_value names = zxv_keys(props);
   for (size_t i = 0; i < u_length(names); i++) {
     zx_value name = u_at(names, i), value = zxv_get(props, name);
@@ -288,10 +299,10 @@ static zx_value only_component(zx_value props) {
 static zx_value child_capture(zx_value props) {
   zx_value child = only_component(props);
   if (u_is_object(child)) {
-    return component_child(props, child);
+    return component_child(touch_config(props), child);
   }
   zx_value node = touch_without_feedback(props);
-  capture_press(u_get(node, "props"), props);
+  capture_press(u_get(node, "props"), touch_config(props));
   return node;
 }
 
@@ -300,6 +311,13 @@ static zx_value touch_button(zx_value props) {
 }
 
 static zx_value touch_pressable(zx_value props) {
+  zx_value delay = u_read(props, "unstable_pressDelay");
+  if (zxv_is_number(delay)) {
+    zx_value config = zxv_object();
+    merge(config, props);
+    u_set(config, "delayPressIn", delay);
+    props = config;
+  }
   if (!u_is_undefined(u_get(props, "className"))) {
     return touch_button(props);
   }

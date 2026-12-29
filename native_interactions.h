@@ -20,7 +20,8 @@ static zx_value ripple_view(zx_value props) {
   int component = u_is_object(child);
   zx_value node = component ? child : touch_without_feedback(props),
            attrs = u_get(node, "props"),
-           id = component ? view_id(props) : u_get(attrs, "id"), config = zxv_object();
+           id = component ? view_id(props) : u_get(attrs, "id"),
+           config = touch_config(props);
   if (component && !zxv_is_string(id)) {
     id = u_read(props, "testID");
   }
@@ -30,8 +31,10 @@ static zx_value ripple_view(zx_value props) {
   if (!zxv_is_string(id)) {
     id = own_id(slot);
   }
-  merge(config, props);
-  ripple_handlers(config, id, props, u_get(props, "background"));
+  /* Only Android drives a native ripple. Every host dispatches the press. */
+  if (zxv_truth(android_host)) {
+    ripple_handlers(config, id, props, u_get(props, "background"));
+  }
   if (component) {
     u_set(config, "id", id);
     return component_child(config, child);
