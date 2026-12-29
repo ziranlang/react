@@ -406,7 +406,8 @@ static zx_value activity_indicator(zx_value props) {
   merge(inner, props);
   u_set(inner, "size",
         zxv_is_number(size) ? size : zxv_number(u_is(size, "large") ? 36 : 20));
-  u_set(inner, "style", zxv_undefined());
+  u_set(inner, "style", u_get(props, "spinnerStyle"));
+  u_set(inner, "spinnerStyle", zxv_undefined());
   u_set(inner, "placeHandler", zxv_undefined());
   u_set(inner, "indeterminate", zxv_boolean(1));
   return view(zxv_record("style", style, "placeHandler", u_get(props, "placeHandler"),

@@ -352,10 +352,17 @@ static zx_value render_handle(zx_value entry, zx_value args) {
   }
   if (u_is_object(animated_props)) {
     merge(input, animated_props);
-    zx_value style = zxv_object();
-    merge(style, u_read(props, "style"));
-    merge(style, u_get(animated_props, "style"));
-    u_set(input, "style", style);
+    zx_value set = u_get(animated_props, "style"), own = u_read(props, "style");
+    if (u_is(kind, "RCTActivityIndicatorView")) {
+      /* The reference is the spinner. The program's style belongs to the box around. */
+      u_set(input, "style", own);
+      u_set(input, "spinnerStyle", set);
+    } else {
+      zx_value style = zxv_object();
+      merge(style, own);
+      merge(style, set);
+      u_set(input, "style", style);
+    }
   }
   watch_layout(input, handle);
   u_set(input, "ref", zxv_undefined());
