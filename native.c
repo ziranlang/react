@@ -215,11 +215,14 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   if (access_groups) {
     access_props(out, props, access_groups);
   }
-  zx_value tab = u_read(props, "tabIndex");
-  if (box == BOX_VIEW &&
-      (zxv_is_number(tab) ? u_value_number(tab) == 0
-                          : zxv_equal(u_read(props, "focusable"), zxv_boolean(1)))) {
-    u_number(out, "tabIndex", 0);
+  /* A tab index overrides focusable. Keep a negative index on fields and
+   * buttons too, since they otherwise participate in keyboard traversal. */
+  zx_value tab = u_read(props, "tabIndex"), focusable = u_read(props, "focusable");
+  if (zxv_is_number(tab)) {
+    u_number(out, "tabIndex", u_value_number(tab) == 0 ? 0 : -1);
+  } else if (zxv_equal(focusable, zxv_boolean(1)) ||
+             zxv_equal(focusable, zxv_boolean(0))) {
+    u_number(out, "tabIndex", zxv_truth(focusable) ? 0 : -1);
   }
   zx_value text = box_style(out, props, box, style);
   if (!u_is_undefined(column)) {
@@ -394,7 +397,7 @@ static zx_value press_key(zx_value binding, zx_value args) {
 static zx_value press_surface(zx_value attrs, zx_value props, zx_value children) {
   if (zxv_truth(u_get(attrs, "disabled"))) {
     u_set(attrs, "aria-disabled", zxv_boolean(1));
-  } else if (!zxv_equal(u_read(props, "focusable"), zxv_boolean(0))) {
+  } else if (!zxv_equal(u_get(attrs, "tabIndex"), zxv_number(-1))) {
     u_number(attrs, "tabIndex", 0);
     u_set(attrs, "onKeyDown",
           zxv_bind(press_key, zxv_list(attrs, u_get(attrs, "onKeyDown"))));

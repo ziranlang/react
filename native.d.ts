@@ -3700,20 +3700,12 @@ export interface JSXIgnored {
     | "screenReaderFocusable"
     | "selectionColor"
     | "textBreakStrategy";
-  Image: IgnoredView | "blurRadius" | "focusable" | "tabIndex" | "tintColor";
-  ImageBackground:
-    | IgnoredView
-    | "blurRadius"
-    | "focusable"
-    | "height"
-    | "tabIndex"
-    | "tintColor"
-    | "width";
+  Image: IgnoredView | "blurRadius" | "tintColor";
+  ImageBackground: IgnoredView | "blurRadius" | "height" | "tintColor" | "width";
   TextInput:
     | "contextMenuHidden"
     | "disableFullscreenUI"
     | "experimental_acceptDragAndDropTypes"
-    | "focusable"
     | "importantForAutofill"
     | "inlineImageLeft"
     | "inlineImagePadding"
@@ -3725,7 +3717,6 @@ export interface JSXIgnored {
     | "returnKeyLabel"
     | "screenReaderFocusable"
     | "selectionHandleColor"
-    | "tabIndex"
     | "textBreakStrategy";
   ScrollView:
     | "StickyHeaderComponent"
@@ -3733,7 +3724,6 @@ export interface JSXIgnored {
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
-    | "focusable"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "onResponderStart"
@@ -3741,8 +3731,7 @@ export interface JSXIgnored {
     | "screenReaderFocusable"
     | "scrollViewRef"
     | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll"
-    | "tabIndex";
+    | "stickyHeaderHiddenOnScroll";
   FlatList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
@@ -3824,14 +3813,13 @@ export interface JSXIgnored {
     | "android_disableSound"
     | "onClick"
     | "pressRetentionOffset"
-    | "tabIndex"
     | "unstable_pressDelay";
   TouchableOpacity:
     "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableHighlight:
     "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableWithoutFeedback:
-    "pressRetentionOffset" | "screenReaderFocusable" | "testID" | "touchSoundDisabled";
+    "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableNativeFeedback:
     | "background"
     | "onLongPress"
@@ -3844,7 +3832,7 @@ export interface JSXIgnored {
     | "touchSoundDisabled"
     | "useForeground";
   Button: "touchSoundDisabled";
-  Switch: IgnoredView | "tabIndex";
+  Switch: IgnoredView;
   ActivityIndicator: IgnoredView;
   ProgressBarAndroid: IgnoredView;
   Modal: "modalRef" | "navigationBarTranslucent" | "statusBarTranslucent";
