@@ -3,6 +3,8 @@
 static zx_value tell_program(zx_value handler, zx_value event);
 static zx_value responder_event(zx_value source, int finished);
 
+#include "native_pointer.h"
+
 /* The host tells of a contact on the way in to the touched element and on the way out.
  */
 static zx_value touch_told(zx_value props, zx_value args) {
@@ -106,7 +108,7 @@ static int responder_name(zx_value name, unsigned third) {
 static int attach_listeners(zx_value out, zx_value props, int box) {
   zx_value names = zxv_keys(props);
   size_t count = (size_t)zxv_length(names);
-  int responds = 0, groups = 0;
+  int responds = 0, groups = 0, pointer = 0;
   for (size_t i = 0; i < count; i++) {
     zx_value name = u_at(names, i);
     size_t length = (size_t)zxv_length(name);
@@ -137,6 +139,8 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
       u_set(out, "pressSlop", slop_sides(zxv_get(props, name)));
     } else if (first == 'f' && u_is(name, "focusHandler")) {
       u_set(out, "onFocusCapture", zxv_get(props, name));
+    } else if (third == 'P' && zxv_starts_with(name, zxv_string("onPointer"))) {
+      pointer = 1;
     } else if (third == 'T' && zxv_char_code(name, 3) == 'o' &&
                zxv_char_code(name, 6) == 'h') {
       u_set(out, "onTouch", zxv_bind(touch_told, props));
@@ -158,6 +162,9 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
       u_set(out, length == 9 ? "onPointerEnter" : "onPointerLeave",
             zxv_bind(hover_told, zxv_get(props, name)));
     }
+  }
+  if (pointer) {
+    pointer_listeners(out, props);
   }
   return groups;
 }

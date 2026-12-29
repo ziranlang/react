@@ -461,6 +461,12 @@ static void press_cancelled(zx_value event) {
   }
 }
 
+static zx_value drag_and_move(zx_value handlers, zx_value args) {
+  zx_value drag = zxv_call(u_at(handlers, 0), args);
+  zx_value move = zxv_call(u_at(handlers, 1), args);
+  return u_is_object(drag) || zxv_truth(drag) ? drag : move;
+}
+
 static zx_value capture_press(zx_value attrs, zx_value config) {
   int disabled = zxv_truth(u_get(config, "disabled"));
   zx_value owner = use_press_owner(disabled ? zxv_null() : config);
@@ -477,7 +483,9 @@ static zx_value capture_press(zx_value attrs, zx_value config) {
     u_set(owner, "onPointerCancel", zxv_bind(capture_cancel, owner));
   }
   u_set(attrs, "onPointerDown", u_get(owner, "onPointerDown"));
-  u_set(attrs, "onPointerMove", u_get(owner, "onPointerMove"));
+  zx_value move = u_get(attrs, "onPointerMove"), drag = u_get(owner, "onPointerMove");
+  u_set(attrs, "onPointerMove",
+        u_is_function(move) ? zxv_bind(drag_and_move, zxv_list(drag, move)) : drag);
   u_set(attrs, "onPointerUp", u_get(owner, "onPointerUp"));
   u_set(attrs, "onPointerCancel", u_get(owner, "onPointerCancel"));
   return owner;

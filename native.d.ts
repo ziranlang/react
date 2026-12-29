@@ -90,6 +90,16 @@ export interface ProgressBarAndroidProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -168,6 +178,38 @@ export interface LayoutRectangle {
 
 export type Insets =
   number | { top?: number; left?: number; bottom?: number; right?: number };
+export type PointerEvent = NativeSyntheticEvent<NativePointerEvent>;
+
+export interface NativePointerEvent {
+  readonly detail: number;
+  readonly screenX: number;
+  readonly screenY: number;
+  readonly pageX: number;
+  readonly pageY: number;
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly x: number;
+  readonly y: number;
+  readonly ctrlKey: boolean;
+  readonly shiftKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+  readonly button: number;
+  readonly buttons: number;
+  readonly relatedTarget: null | number | HostInstance;
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly pointerId: number;
+  readonly width: number;
+  readonly height: number;
+  readonly pressure: number;
+  readonly tangentialPressure: number;
+  readonly tiltX: number;
+  readonly tiltY: number;
+  readonly twist: number;
+  readonly pointerType: string;
+  readonly isPrimary: boolean;
+}
 
 export interface ViewStyle {
   [name: string]: any;
@@ -337,6 +379,87 @@ export type StyleProp<T> =
   | undefined
   | false
   | "";
+
+export interface HostInstance {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
+  parentNode: any;
+  parentElement: HostInstance | null;
+  ownerDocument: any;
+  nextSibling: any;
+  previousSibling: any;
+  nextElementSibling: HostInstance | null;
+  previousElementSibling: HostInstance | null;
+  childNodes: any[];
+  children: HostInstance[];
+  childElementCount: number;
+  firstChild: any;
+  lastChild: any;
+  firstElementChild: HostInstance | null;
+  lastElementChild: HostInstance | null;
+  id: string;
+  nodeName: string;
+  tagName: string;
+  nodeType: number;
+  nodeValue: string | null;
+  textContent: string;
+  isConnected: boolean;
+  offsetWidth: number;
+  offsetHeight: number;
+  offsetLeft: number;
+  offsetTop: number;
+  offsetParent: HostInstance | null;
+  clientLeft: number;
+  clientTop: number;
+  clientWidth: number;
+  clientHeight: number;
+  scrollLeft: number;
+  scrollTop: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  getBoundingClientRect: () => DOMRectReadOnly;
+  compareDocumentPosition: (arg0: any) => number;
+  contains: (arg0: any) => boolean;
+  getRootNode: () => any;
+  hasChildNodes: () => boolean;
+  hasPointerCapture: (arg0: number) => boolean;
+  setPointerCapture: (arg0: number) => void;
+  releasePointerCapture: (arg0: number) => void;
+}
+
+export interface DOMRectReadOnly {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export type MeasureInWindowOnSuccessCallback = (
+  arg0: number,
+  arg1: number,
+  arg2: number,
+  arg3: number
+) => void;
+export type MeasureOnSuccessCallback = (
+  arg0: number,
+  arg1: number,
+  arg2: number,
+  arg3: number,
+  arg4: number,
+  arg5: number
+) => void;
 export type NativeSyntheticEvent<T = any> = { nativeEvent: T };
 
 export interface ActivityIndicatorProps {
@@ -372,6 +495,16 @@ export interface ActivityIndicatorProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -437,6 +570,16 @@ export interface KeyboardAvoidingViewProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -502,6 +645,16 @@ export interface ViewProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -563,6 +716,16 @@ export interface ModalProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -635,6 +798,16 @@ export interface DrawerLayoutAndroidProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -721,6 +894,16 @@ export interface InputAccessoryViewProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -910,6 +1093,16 @@ export interface ImageBackgroundProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -1160,6 +1353,16 @@ export type ListBase<T = any> = {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -1247,62 +1450,6 @@ export type ListBase<T = any> = {
   windowSize?: number;
 };
 export type ViewInstance = HostInstance;
-
-export interface HostInstance {
-  focus: () => void;
-  blur: () => void;
-  measure: (arg0: MeasureOnSuccessCallback) => void;
-  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
-  measureLayout: (
-    arg0: HostInstance,
-    arg1: MeasureInWindowOnSuccessCallback,
-    arg2?: () => void
-  ) => void;
-  setNativeProps: (arg0: Record<string, unknown>) => void;
-  parentNode: any;
-  parentElement: HostInstance | null;
-  ownerDocument: any;
-  nextSibling: any;
-  previousSibling: any;
-  nextElementSibling: HostInstance | null;
-  previousElementSibling: HostInstance | null;
-  childNodes: any[];
-  children: HostInstance[];
-  childElementCount: number;
-  firstChild: any;
-  lastChild: any;
-  firstElementChild: HostInstance | null;
-  lastElementChild: HostInstance | null;
-  id: string;
-  nodeName: string;
-  tagName: string;
-  nodeType: number;
-  nodeValue: string | null;
-  textContent: string;
-  isConnected: boolean;
-  offsetWidth: number;
-  offsetHeight: number;
-  offsetLeft: number;
-  offsetTop: number;
-  offsetParent: HostInstance | null;
-  clientLeft: number;
-  clientTop: number;
-  clientWidth: number;
-  clientHeight: number;
-  scrollLeft: number;
-  scrollTop: number;
-  scrollWidth: number;
-  scrollHeight: number;
-  getBoundingClientRect: () => DOMRectReadOnly;
-  compareDocumentPosition: (arg0: any) => number;
-  contains: (arg0: any) => boolean;
-  getRootNode: () => any;
-  hasChildNodes: () => boolean;
-  hasPointerCapture: (arg0: number) => boolean;
-  setPointerCapture: (arg0: number) => void;
-  releasePointerCapture: (arg0: number) => void;
-}
-
 export type ScrollHandler = (arg0: { nativeEvent: NativeScrollEvent }) => any;
 
 export interface NativeScrollEvent {
@@ -1318,32 +1465,6 @@ export type ViewToken<T = any> = {
   isViewable: boolean;
   section?: any;
 };
-
-export interface DOMRectReadOnly {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
-}
-
-export type MeasureInWindowOnSuccessCallback = (
-  arg0: number,
-  arg1: number,
-  arg2: number,
-  arg3: number
-) => void;
-export type MeasureOnSuccessCallback = (
-  arg0: number,
-  arg1: number,
-  arg2: number,
-  arg3: number,
-  arg4: number,
-  arg5: number
-) => void;
 export type FlatListProps<T = any> = ListProps<T> & {
   data: readonly T[] | null | undefined;
   ListItemComponent?: any;
@@ -1576,6 +1697,16 @@ export interface ScrollViewProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -1670,6 +1801,16 @@ export interface RefreshControlProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -1741,6 +1882,16 @@ export interface SwitchProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -1809,6 +1960,16 @@ export interface TextInputProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2065,6 +2226,16 @@ export interface ButtonProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2149,6 +2320,16 @@ export interface PressableProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2237,6 +2418,16 @@ export interface TouchableProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2325,6 +2516,16 @@ export interface TextProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2441,6 +2642,16 @@ export interface PressabilityConfig {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -2754,38 +2965,6 @@ export interface NativeMouseEvent {
   readonly offsetY: number;
 }
 
-export interface NativePointerEvent {
-  readonly detail: number;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly pageX: number;
-  readonly pageY: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly x: number;
-  readonly y: number;
-  readonly ctrlKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-  readonly metaKey: boolean;
-  readonly button: number;
-  readonly buttons: number;
-  readonly relatedTarget: null | number | HostInstance;
-  readonly offsetX: number;
-  readonly offsetY: number;
-  readonly pointerId: number;
-  readonly width: number;
-  readonly height: number;
-  readonly pressure: number;
-  readonly tangentialPressure: number;
-  readonly tiltX: number;
-  readonly tiltY: number;
-  readonly twist: number;
-  readonly pointerType: string;
-  readonly isPrimary: boolean;
-}
-
-export type PointerEvent = NativeSyntheticEvent<NativePointerEvent>;
 export type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 export type SwitchChangeEvent = NativeSyntheticEvent<{
   readonly target: number;
@@ -3676,6 +3855,16 @@ export interface ViewBase {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -3740,6 +3929,16 @@ export interface PressProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -3830,6 +4029,16 @@ export interface TouchableNativeFeedbackProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
@@ -3920,6 +4129,16 @@ export interface ImageProps {
   onFocusCapture?: ((arg0: any) => void) | null;
   onBlurCapture?: ((arg0: any) => void) | null;
   onClick?: ((arg0: any) => void) | null;
+  onPointerEnterCapture?: (arg0: PointerEvent) => void;
+  onPointerEnter?: (arg0: PointerEvent) => void;
+  onPointerOverCapture?: (arg0: PointerEvent) => void;
+  onPointerOver?: (arg0: PointerEvent) => void;
+  onPointerMoveCapture?: (arg0: PointerEvent) => void;
+  onPointerMove?: (arg0: PointerEvent) => void;
+  onPointerOutCapture?: (arg0: PointerEvent) => void;
+  onPointerOut?: (arg0: PointerEvent) => void;
+  onPointerLeaveCapture?: (arg0: PointerEvent) => void;
+  onPointerLeave?: (arg0: PointerEvent) => void;
   onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
