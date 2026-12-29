@@ -36,6 +36,10 @@ static void push_children(zx_value out, zx_value content) {
 }
 
 static zx_value node_children(zx_value node) {
+  /* Paint primitives are not child hosts of these native controls. */
+  if (zxv_truth(u_get(u_get(node, "props"), "_rnLeaf"))) {
+    return zxv_array();
+  }
   zx_value out = zxv_array();
   push_children(out, u_get(node, "children"));
   return out;
@@ -208,12 +212,16 @@ static zx_value sibling(zx_value handle, int step, int elements) {
   if (!u_is_object(parent) || u_is_object(u_get(handle, "_frame"))) {
     return zxv_null();
   }
-  zx_value list = instance_children(parent, elements);
+  zx_value list = instance_children(parent, 0);
   for (size_t i = 0; i < u_length(list); i++) {
     if (zxv_equal(u_at(list, i), handle)) {
-      zx_value found =
-          step < 0 && !i ? zxv_null() : u_at(list, step < 0 ? i - 1 : i + 1);
-      return u_is_object(found) ? found : zxv_null();
+      for (int j = (int)i + step; j >= 0 && (size_t)j < u_length(list); j += step) {
+        zx_value found = u_at(list, j);
+        if (!elements || u_num(found, "nodeType") == 1) {
+          return found;
+        }
+      }
+      return zxv_null();
     }
   }
   return zxv_null();
@@ -488,6 +496,66 @@ static zx_value text_data(zx_value unused, zx_value args) {
   return zxv_is_string(text) ? text : zxv_string("");
 }
 
+static zx_value text_length(zx_value unused, zx_value args) {
+  return zxv_number(zxv_length(text_data(unused, args)));
+}
+
+static zx_value text_substring(zx_value unused, zx_value args) {
+  zx_value data = text_data(unused, args);
+  double offset = u_at_number(args, 1), count = u_at_number(args, 2);
+  double length = zxv_length(data);
+  if (offset < 0 || offset > length) {
+    zx_value message = zxv_concat(
+        zxv_string("Failed to execute 'substringData' on 'CharacterData': The offset "),
+        zxv_to_string(zxv_number(offset)));
+    if (offset < 0) {
+      message = u_suffix(message, " is negative.");
+    } else {
+      message = u_suffix(message, " is greater than the node's length (");
+      message = u_suffix(zxv_concat(message, zxv_to_string(zxv_number(length))), ").");
+    }
+    zxv_throw(zxv_type_error(message));
+  }
+  return zxv_method2(data, "slice", zxv_number(offset),
+                     zxv_number(count < 0 || count > length ? length : offset + count));
+}
+
+static zx_value text_connected(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value handle = u_at(args, 0), outer = element_trail(u_get(handle, "_parent"));
+  return zxv_boolean(
+      u_is_object(outer) &&
+      zxv_is_string(zxv_get(trail_children(outer), u_get(handle, "_place"))));
+}
+
+/* A pointer has at most one capture owner in its mounted surface. */
+static zx_value pointer_capture(zx_value action, zx_value args) {
+  zx_value handle = u_at(args, 0), trail = element_trail(handle);
+  int query = u_is(action, "hasPointerCapture");
+  if (!u_is_object(trail)) {
+    return query ? zxv_boolean(0) : zxv_undefined();
+  }
+  zx_value frame = u_get(u_get(trail, "root"), "frame");
+  zx_value owners = u_get(frame, "pointerCaptures"), id = zxv_to_string(u_at(args, 1));
+  if (u_is(action, "setPointerCapture")) {
+    if (!u_is_object(owners)) {
+      owners = zxv_object();
+      u_set(frame, "pointerCaptures", owners);
+    }
+    zxv_set(owners, id, handle);
+    u_set(handle, "_captures", owners);
+  } else {
+    int held = u_is_object(owners) && zxv_equal(zxv_get(owners, id), handle);
+    if (query) {
+      return zxv_boolean(held);
+    }
+    if (held) {
+      zxv_delete_property(owners, id);
+    }
+  }
+  return zxv_undefined();
+}
+
 static void define_getter(zx_value prototype, zx_value key, zx_value get) {
   zxv_define_property(prototype, key,
                       zxv_record("get", get, "enumerable", zxv_boolean(1),
@@ -543,11 +611,27 @@ static void install_elements(void) {
   element_method(element_prototype, "contains", element_contains);
   element_method(element_prototype, "getRootNode", element_root);
   element_method(element_prototype, "hasChildNodes", element_has_children);
+  static const char *const capture[] = {"hasPointerCapture", "setPointerCapture",
+                                        "releasePointerCapture"};
+  for (size_t i = 0; i < u_count(capture); i++) {
+    zx_value name = zxv_string(capture[i]);
+    zxv_set(element_prototype, name,
+            zxv_bind_receiver(pointer_capture, name, name, zxv_number(1)));
+  }
   u_set(element_prototype, "id", zxv_string(""));
   u_set(text_prototype, "nodeName", zxv_string("#text"));
   u_number(text_prototype, "nodeType", 3);
-  static const char *const near[] = {"parentNode", "parentElement", "ownerDocument",
-                                     "nextSibling", "previousSibling"};
+  static const char *const near[] = {
+      "parentNode",      "parentElement",      "ownerDocument",          "nextSibling",
+      "previousSibling", "nextElementSibling", "previousElementSibling", "childNodes",
+      "firstChild",      "lastChild"};
+  element_getter(text_prototype, "length", text_length);
+  element_getter(text_prototype, "isConnected", text_connected);
+  element_method(text_prototype, "substringData", text_substring);
+  element_method(text_prototype, "compareDocumentPosition", compare_position);
+  element_method(text_prototype, "contains", element_contains);
+  element_method(text_prototype, "getRootNode", element_root);
+  element_method(text_prototype, "hasChildNodes", element_has_children);
   for (size_t i = 0; i < u_count(near); i++) {
     element_getter(text_prototype, near[i], element_relation);
   }

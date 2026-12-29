@@ -72,7 +72,7 @@ static zx_value window_size(void) {
 }
 
 static double scale(void) {
-  return u_num(system_info(), "scale");
+  return u_num(window_size(), "scale");
 }
 
 /* What stays while the program runs, for Android restarts it for a new font size. A
@@ -85,6 +85,9 @@ static double fixed_info(const char *name, double *known) {
 }
 
 static double font_scale(void) {
+  if (u_is_object(fixed_dimensions)) {
+    return u_num(window_size(), "fontScale");
+  }
   static double known;
   return fixed_info("fontScale", &known);
 }

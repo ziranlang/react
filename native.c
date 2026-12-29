@@ -265,8 +265,12 @@ static zx_value view(zx_value props) {
 
 /* Keep the host click modifiers on both direct and captured desktop presses. */
 static void press_modifiers(zx_value event, zx_value source) {
-  if (zxv_truth(u_get(source, "ctrlKey"))) u_set(event, "ctrlKey", zxv_boolean(1));
-  if (zxv_truth(u_get(source, "shiftKey"))) u_set(event, "shiftKey", zxv_boolean(1));
+  if (zxv_truth(u_get(source, "ctrlKey"))) {
+    u_set(event, "ctrlKey", zxv_boolean(1));
+  }
+  if (zxv_truth(u_get(source, "shiftKey"))) {
+    u_set(event, "shiftKey", zxv_boolean(1));
+  }
 }
 
 static zx_value press(zx_value fn, zx_value args) {
@@ -468,15 +472,30 @@ static zx_value field_key(zx_value state, zx_value args) {
   return zxv_boolean(1);
 }
 
+/* Imperative focus changes are visible before the host sends its event. */
+static zx_value focused_input;
+
+static void set_input_focus(zx_value state, int focused) {
+  if (focused) {
+    if (u_is_object(focused_input) && !zxv_equal(focused_input, state)) {
+      u_set(focused_input, "focused", zxv_boolean(0));
+    }
+    focused_input = state;
+  } else if (zxv_equal(focused_input, state)) {
+    focused_input = zxv_undefined();
+  }
+  u_set(state, "focused", zxv_boolean(focused));
+}
+
 static zx_value field_focused(zx_value state, zx_value args) {
-  u_set(state, "focused", zxv_boolean(1));
+  set_input_focus(state, 1);
   text_event(state, "onFocus", u_at(args, 0));
   return zxv_undefined();
 }
 
 /* Android tells about the lost focus first and then about the finished text. */
 static zx_value field_blurred(zx_value state, zx_value args) {
-  u_set(state, "focused", zxv_boolean(0));
+  set_input_focus(state, 0);
   text_event(state, "onBlur", u_at(args, 0));
   text_event(state, "onEndEditing", u_at(args, 0));
   return zxv_undefined();
@@ -1486,7 +1505,9 @@ static void zx_module_init(void) {
       "scrollTop: number; scrollWidth: number; scrollHeight: number; "
       "getBoundingClientRect(): DOMRectReadOnly; compareDocumentPosition(other: "
       "any): number; contains(other: any): boolean; getRootNode(): any; "
-      "hasChildNodes(): boolean; }\n"
+      "hasChildNodes(): boolean; hasPointerCapture(pointerId: number): boolean; "
+      "setPointerCapture(pointerId: number): void; releasePointerCapture(pointerId: "
+      "number): void; }\n"
       "export type ViewInstance = HostInstance;\n"
       "export type TextInstance = HostInstance;\n"
       "export type ImageInstance = HostInstance;\n"
@@ -2114,7 +2135,10 @@ static void zx_module_init(void) {
   zxv_export("KeyboardAvoidingView",
              zxv_call1(wrap_component, zxv_callback(avoiding_view)));
   zx_value indicator = zxv_call1(wrap_component, zxv_callback(progress_indicator));
-  zxv_export("ActivityIndicator", register_view("RCTActivityIndicatorView", indicator));
+  zxv_export(
+      "ActivityIndicator",
+      register_view("RCTActivityIndicatorView",
+                    zxv_call1(wrap_component, zxv_callback(activity_indicator))));
   zxv_export("ProgressBarAndroid", register_view("AndroidProgressBar", indicator));
   zxv_export("Networking", networking(events));
 #include "native_system_exports.h"

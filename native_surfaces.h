@@ -313,6 +313,7 @@ static zx_value progress_indicator(zx_value props) {
   if (u_is_undefined(u_get(attrs, "role"))) {
     u_set(attrs, "role", zxv_string("progressbar"));
   }
+  u_set(attrs, "_rnLeaf", zxv_boolean(1));
   if (!spinning && u_is_undefined(u_get(attrs, "aria-valuenow"))) {
     u_number(attrs, "aria-valuenow", value * 100);
     u_number(attrs, "aria-valuemin", 0);
@@ -351,4 +352,21 @@ static zx_value progress_indicator(zx_value props) {
                      u_children(u_element(zxv_string("path"), ring, zxv_array()))));
   }
   return native_box("div", attrs, children);
+}
+
+/* ActivityIndicator forwards its ref to the progress host, while style and
+ * layout notifications belong to the enclosing view. */
+static zx_value activity_indicator(zx_value props) {
+  zx_value size = u_read(props, "size"), inner = zxv_object();
+  zx_value style = zxv_record("alignItems", zxv_string("center"), "justifyContent",
+                              zxv_string("center"));
+  merge(style, flatten(u_read(props, "style")));
+  merge(inner, props);
+  u_set(inner, "size",
+        zxv_is_number(size) ? size : zxv_number(u_is(size, "large") ? 36 : 20));
+  u_set(inner, "style", zxv_undefined());
+  u_set(inner, "placeHandler", zxv_undefined());
+  u_set(inner, "indeterminate", zxv_boolean(1));
+  return view(zxv_record("style", style, "placeHandler", u_get(props, "placeHandler"),
+                         "children", progress_indicator(inner)));
 }

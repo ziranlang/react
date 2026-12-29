@@ -91,13 +91,31 @@ static zx_value ref_relative(zx_value unused, zx_value args) {
 
 static zx_value ref_focus(zx_value unused, zx_value args) {
   (void)unused;
-  zxv_focus(u_get(u_at(args, 0), "_id"));
+  zx_value handle = u_at(args, 0), state = u_get(handle, "_field");
+  if (u_is_object(state)) {
+    zx_value props = u_get(state, "props"), only = u_read(props, "readOnly");
+    int disabled = u_is_undefined(only) || u_is_null(only)
+                       ? zxv_equal(u_read(props, "editable"), zxv_boolean(0))
+                       : zxv_truth(only);
+    if (disabled || zxv_equal(state, focused_input) ||
+        !u_is_object(mounted_handle(handle))) {
+      return zxv_undefined();
+    }
+    set_input_focus(state, 1);
+  }
+  zxv_focus(u_get(handle, "_id"));
   return zxv_undefined();
 }
 
 static zx_value ref_blur(zx_value unused, zx_value args) {
   (void)unused;
-  (void)args;
+  zx_value state = u_get(u_at(args, 0), "_field");
+  if (u_is_object(state)) {
+    if (!zxv_equal(state, focused_input)) {
+      return zxv_undefined();
+    }
+    set_input_focus(state, 0);
+  }
   zxv_focus(zxv_string(""));
   return zxv_undefined();
 }
@@ -198,6 +216,21 @@ static void assign_handle(zx_value ref, zx_value value) {
 static zx_value unmount_handle(zx_value binding, zx_value args) {
   (void)args;
   zx_value handle = u_get(binding, "handle");
+  zx_value field = u_get(handle, "_field");
+  if (u_is_object(field) && zxv_equal(field, focused_input)) {
+    set_input_focus(field, 0);
+  }
+  zx_value owners = u_get(handle, "_captures");
+  if (u_is_object(owners)) {
+    zx_value keys = zxv_keys(owners);
+    for (size_t i = 0; i < u_length(keys); i++) {
+      zx_value key = u_at(keys, i);
+      if (zxv_equal(zxv_get(owners, key), handle)) {
+        zxv_delete_property(owners, key);
+      }
+    }
+    u_set(handle, "_captures", zxv_undefined());
+  }
   zxv_set(mounted_views, zxv_to_string(u_get(handle, "_nativeTag")), zxv_undefined());
   if (zxv_equal(zxv_get(mounted_ids, u_get(handle, "_id")), handle)) {
     zxv_set(mounted_ids, u_get(handle, "_id"), zxv_undefined());

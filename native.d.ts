@@ -2649,6 +2649,9 @@ export interface HostInstance {
   contains: (arg0: any) => boolean;
   getRootNode: () => any;
   hasChildNodes: () => boolean;
+  hasPointerCapture: (arg0: number) => boolean;
+  setPointerCapture: (arg0: number) => void;
+  releasePointerCapture: (arg0: number) => void;
 }
 
 export interface DOMRectReadOnly {
@@ -3072,6 +3075,9 @@ export interface ScrollViewInstance {
   contains: (arg0: any) => boolean;
   getRootNode: () => any;
   hasChildNodes: () => boolean;
+  hasPointerCapture: (arg0: number) => boolean;
+  setPointerCapture: (arg0: number) => void;
+  releasePointerCapture: (arg0: number) => void;
   scrollTo: (
     arg0?: ScrollViewScrollToOptions | number,
     arg1?: number,
