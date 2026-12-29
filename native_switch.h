@@ -29,9 +29,11 @@ static zx_value switch_view(zx_value props) {
   if (disabled) {
     u_set(out, "disabled", zxv_boolean(1));
   } else {
-    u_set(out, "onClick",
-          zxv_bind(switch_toggle, zxv_record("props", props, "key", zxv_string("value"),
-                                             "on", zxv_boolean(on))));
+    click_handlers(
+        out, props,
+        zxv_bind(switch_toggle, zxv_record("props", props, "key", zxv_string("value"),
+                                           "on", zxv_boolean(on))),
+        0);
   }
   zx_value track =
       u_is_object(tracks) ? u_get(tracks, on ? "true" : "false") : zxv_undefined();

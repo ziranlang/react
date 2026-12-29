@@ -87,6 +87,10 @@ export interface ProgressBarAndroidProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -365,6 +369,10 @@ export interface ActivityIndicatorProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -426,6 +434,10 @@ export interface KeyboardAvoidingViewProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -487,6 +499,10 @@ export interface ViewProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -544,6 +560,10 @@ export interface ModalProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -612,6 +632,10 @@ export interface DrawerLayoutAndroidProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -694,6 +718,10 @@ export interface InputAccessoryViewProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -879,6 +907,10 @@ export interface ImageBackgroundProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1122,6 +1154,10 @@ export type ListBase<T = any> = {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1445,6 +1481,10 @@ export interface ScrollViewProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1529,6 +1569,10 @@ export interface RefreshControlProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1596,6 +1640,10 @@ export interface SwitchProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1660,6 +1708,10 @@ export interface TextInputProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1912,6 +1964,10 @@ export interface ButtonProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -1992,6 +2048,10 @@ export interface PressableProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -2076,6 +2136,10 @@ export interface TouchableProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -2160,6 +2224,10 @@ export interface TextProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -2287,6 +2355,10 @@ export interface PressabilityConfig {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -3315,8 +3387,6 @@ export type IgnoredView =
   | "nextFocusLeft"
   | "nextFocusRight"
   | "nextFocusUp"
-  | "onClick"
-  | "onClickCapture"
   | "screenReaderFocusable";
 
 export interface JSXIgnored {
@@ -3366,11 +3436,8 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onBlurCapture"
     | "onClick"
-    | "onClickCapture"
     | "onContentSizeChange"
-    | "onFocusCapture"
     | "onScroll"
     | "returnKeyLabel"
     | "screenReaderFocusable"
@@ -3392,8 +3459,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onClick"
-    | "onClickCapture"
     | "onKeyboardDidHide"
     | "onKeyboardDidShow"
     | "onResponderEnd"
@@ -3422,8 +3487,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onClick"
-    | "onClickCapture"
     | "onKeyboardDidHide"
     | "onKeyboardDidShow"
     | "onResponderEnd"
@@ -3454,8 +3517,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onClick"
-    | "onClickCapture"
     | "onKeyboardDidHide"
     | "onKeyboardDidShow"
     | "onResponderEnd"
@@ -3487,8 +3548,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onClick"
-    | "onClickCapture"
     | "onKeyboardDidHide"
     | "onKeyboardDidShow"
     | "onResponderEnd"
@@ -3507,6 +3566,7 @@ export interface JSXIgnored {
   Pressable:
     | IgnoredView
     | "android_disableSound"
+    | "onClick"
     | "pressRetentionOffset"
     | "tabIndex"
     | "unstable_pressDelay";
@@ -3627,6 +3687,10 @@ export interface ViewBase {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -3687,6 +3751,10 @@ export interface PressProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -3773,6 +3841,10 @@ export interface TouchableNativeFeedbackProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;
@@ -3859,6 +3931,10 @@ export interface ImageProps {
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
   onBlur?: ((arg0: any) => void) | null;
+  onFocusCapture?: ((arg0: any) => void) | null;
+  onBlurCapture?: ((arg0: any) => void) | null;
+  onClick?: ((arg0: any) => void) | null;
+  onClickCapture?: ((arg0: any) => void) | null;
   onTouchStart?: (arg0: GestureResponderEvent) => void;
   onTouchMove?: (arg0: GestureResponderEvent) => void;
   onTouchEnd?: (arg0: GestureResponderEvent) => void;

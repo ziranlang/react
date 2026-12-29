@@ -33,6 +33,34 @@ static zx_value focus_told(zx_value handlers, zx_value args) {
   return zxv_boolean(used);
 }
 
+/* ZX delivers one click to the target. A press action replaces the bubbling
+ * listener on Pressability controls, but still follows capture. */
+static zx_value click_told(zx_value handlers, zx_value args) {
+  zx_value event = u_get(responder_event(u_at(args, 0), 1), "nativeEvent");
+  int used = 0;
+  for (size_t i = 0; i < 2; i++) {
+    zx_value handler = u_at(handlers, i);
+    if (u_is_function(handler)) {
+      used |= zxv_truth(tell_program(handler, event));
+    }
+  }
+  zx_value action = u_at(handlers, 2);
+  return u_is_function(action) ? zxv_call(action, args) : zxv_boolean(used);
+}
+
+static void click_handlers(zx_value out, zx_value props, zx_value action,
+                           int replaces) {
+  zx_value capture = u_get(props, "onClickCapture"),
+           bubble = replaces ? zxv_undefined() : u_get(props, "onClick");
+  if (u_is_function(capture) || u_is_function(bubble)) {
+    u_set(out, "onClick", zxv_bind(click_told, zxv_list(capture, bubble, action)));
+  } else if (u_is_function(action)) {
+    u_set(out, "onClick", action);
+  } else if (replaces && u_is_function(u_get(props, "onClick"))) {
+    zxv_delete_property(out, zxv_string("onClick"));
+  }
+}
+
 /* Only a mouse hovers. */
 static zx_value hover_told(zx_value handler, zx_value args) {
   zx_value source = u_at(args, 0);
@@ -112,6 +140,9 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
     } else if (third == 'T' && zxv_char_code(name, 3) == 'o' &&
                zxv_char_code(name, 6) == 'h') {
       u_set(out, "onTouch", zxv_bind(touch_told, props));
+    } else if (third == 'C' &&
+               (u_is(name, "onClick") || u_is(name, "onClickCapture"))) {
+      click_handlers(out, props, zxv_undefined(), box == BOX_FIELD);
     } else if (third == 'F' && box != BOX_FIELD &&
                (u_is(name, "onFocus") || u_is(name, "onFocusCapture"))) {
       u_set(out, "onFocusCapture",

@@ -306,9 +306,8 @@ static void press_handlers(zx_value out, zx_value props) {
   if (u_is_function(hold)) {
     u_set(out, "onContextMenu", zxv_bind(press, hold));
   }
-  if (u_is_function(click)) {
-    u_set(out, "onClick", zxv_bind(press, click));
-  }
+  click_handlers(out, props,
+                 u_is_function(click) ? zxv_bind(press, click) : zxv_undefined(), 1);
 }
 
 /* A text answers to presses once it has one of these. */
@@ -488,6 +487,7 @@ static void set_input_focus(zx_value state, int focused) {
 }
 
 static zx_value field_focused(zx_value state, zx_value args) {
+  text_event(state, "onFocusCapture", u_at(args, 0));
   set_input_focus(state, 1);
   text_event(state, "onFocus", u_at(args, 0));
   return zxv_undefined();
@@ -495,6 +495,7 @@ static zx_value field_focused(zx_value state, zx_value args) {
 
 /* Android tells about the lost focus first and then about the finished text. */
 static zx_value field_blurred(zx_value state, zx_value args) {
+  text_event(state, "onBlurCapture", u_at(args, 0));
   set_input_focus(state, 0);
   text_event(state, "onBlur", u_at(args, 0));
   text_event(state, "onEndEditing", u_at(args, 0));
@@ -1535,7 +1536,11 @@ static void zx_module_init(void) {
       "Insets | null; pointerEvents?: \"auto\" | \"none\" | \"box-none\" | "
       "\"box-only\"; collapsable?: boolean; removeClippedSubviews?: boolean; "
       "focusable?: boolean; tabIndex?: number; onFocus?: ((event: any) => void) | "
-      "null; onBlur?: ((event: any) => void) | null; onTouchStart?: (event: "
+      "null; onBlur?: ((event: any) => void) | null; onFocusCapture?: ((event: any) => "
+      "void) | null; "
+      "onBlurCapture?: ((event: any) => void) | null; onClick?: ((event: any) => void) "
+      "| null; "
+      "onClickCapture?: ((event: any) => void) | null; onTouchStart?: (event: "
       "GestureResponderEvent) => void; onTouchMove?: (event: GestureResponderEvent) "
       "=> void; onTouchEnd?: (event: GestureResponderEvent) => void; onTouchCancel?: "
       "(event: GestureResponderEvent) => void; accessible?: boolean; "
