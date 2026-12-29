@@ -9,11 +9,9 @@
   "View: IgnoredView; Text: \"adjustsFontSizeToFit\" | "                               \
   "\"android_hyphenationFrequency\" | \"dataDetectorType\" | \"onTextLayout\" | "      \
   "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"selectionColor\" | "       \
-  "\"textBreakStrategy\"; Image: IgnoredView | \"blurRadius\" | \"crossOrigin\" "      \
-  "| \"focusable\" | \"referrerPolicy\" | \"srcSet\" | \"tabIndex\" | "                \
-  "\"tintColor\"; ImageBackground: IgnoredView | \"blurRadius\" | "                    \
-  "\"crossOrigin\" | \"focusable\" | \"height\" | \"imageRef\" | "                     \
-  "\"referrerPolicy\" | \"srcSet\" | \"tabIndex\" | \"tintColor\" | \"width\"; "       \
+  "\"textBreakStrategy\"; Image: IgnoredView | \"blurRadius\" | \"focusable\" | "      \
+  "\"tabIndex\" | \"tintColor\"; ImageBackground: IgnoredView | \"blurRadius\" | "     \
+  "\"focusable\" | \"height\" | \"tabIndex\" | \"tintColor\" | \"width\"; "            \
   "TextInput: \"contextMenuHidden\" | \"disableFullscreenUI\" | "                      \
   "\"experimental_acceptDragAndDropTypes\" | \"focusable\" | "                         \
   "\"importantForAutofill\" | \"inlineImageLeft\" | \"inlineImagePadding\" | "         \

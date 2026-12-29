@@ -935,6 +935,9 @@ export interface ImageBackgroundProps {
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   source?: ImageSourcePropType;
+  srcSet?: string;
+  crossOrigin?: string;
+  referrerPolicy?: string;
   src?: string;
   style?: StyleProp<ImageStyle>;
   ref?: any;
@@ -3410,24 +3413,12 @@ export interface JSXIgnored {
     | "screenReaderFocusable"
     | "selectionColor"
     | "textBreakStrategy";
-  Image:
-    | IgnoredView
-    | "blurRadius"
-    | "crossOrigin"
-    | "focusable"
-    | "referrerPolicy"
-    | "srcSet"
-    | "tabIndex"
-    | "tintColor";
+  Image: IgnoredView | "blurRadius" | "focusable" | "tabIndex" | "tintColor";
   ImageBackground:
     | IgnoredView
     | "blurRadius"
-    | "crossOrigin"
     | "focusable"
     | "height"
-    | "imageRef"
-    | "referrerPolicy"
-    | "srcSet"
     | "tabIndex"
     | "tintColor"
     | "width";
@@ -3948,6 +3939,9 @@ export interface ImageProps {
   accessibilityElementsHidden?: boolean;
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   source?: ImageSourcePropType;
+  srcSet?: string;
+  crossOrigin?: string;
+  referrerPolicy?: string;
   src?: string;
   style?: StyleProp<ImageStyle>;
   ref?: any;

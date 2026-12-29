@@ -614,13 +614,16 @@ static void image_dimension(zx_value style, zx_value source, zx_value props,
 /* The one of several sources whose size is nearest to the size of the image. */
 static zx_value nearest_source(zx_value sources, zx_value style) {
   zx_value best = u_at(sources, 0);
-  double wanted = u_num(style, "width") * u_num(style, "height") * scale() * scale(),
+  double wanted = u_is_object(style) ? u_num(style, "width") * u_num(style, "height") *
+                                           scale() * scale()
+                                     : 0,
          least = INFINITY;
   for (size_t i = 0; u_length(sources) > 1 && i < u_length(sources); i++) {
     zx_value source = u_at(sources, i), density = u_get(source, "scale");
     double own = zxv_is_number(density) ? u_value_number(density) : 1,
            area = u_num(source, "width") * u_num(source, "height") * own * own,
-           distance = fabs(1 - area / wanted);
+           distance =
+               wanted > 0 && area > 0 ? fabs(1 - area / wanted) : fabs(own - scale());
     if (distance < least) {
       least = distance;
       best = source;
@@ -629,11 +632,15 @@ static zx_value nearest_source(zx_value sources, zx_value style) {
   return best;
 }
 
-/* An address in `src` counts more than `source`. */
+#include "native_image_sources.h"
+
 static zx_value image_source(zx_value props) {
-  zx_value address = u_read(props, "src"),
-           source = zxv_is_string(address) ? zxv_record("uri", address)
-                                           : numbered_resource(u_read(props, "source"));
+  zx_value address = u_read(props, "src"), set = u_read(props, "srcSet"),
+           source = zxv_is_string(set) ? image_candidates(props, set, address)
+                    : zxv_is_string(address)
+                        ? zxv_record("uri", address)
+                        : numbered_resource(u_read(props, "source"));
+  int array_source = zxv_is_array(source) && !zxv_is_string(set);
   if (zxv_is_array(source)) {
     source = nearest_source(source, flatten(u_read(props, "style")));
   }
@@ -643,7 +650,7 @@ static zx_value image_source(zx_value props) {
       zxv_throw(zxv_error(zxv_string("Unregistered image asset")));
     }
   }
-  return source;
+  return array_source ? source : image_headers(props, source);
 }
 
 /* The file of the app or the picture of a service that a source stands for, or
@@ -735,6 +742,8 @@ static zx_value image(zx_value props) {
   return u_element(zxv_string("img"), out, zxv_array());
 }
 
+static zx_value require_component(zx_value name);
+
 static zx_value image_background(zx_value props) {
   zx_value style = zxv_record("position", zxv_string("absolute"), "top", zxv_number(0),
                               "left", zxv_number(0), "width", zxv_string("100%"),
@@ -746,7 +755,10 @@ static zx_value image_background(zx_value props) {
   merge(picture, props);
   u_set(picture, "style", style);
   u_set(picture, "key", zxv_undefined());
-  zx_value backdrop = image(picture);
+  u_set(picture, "ref", u_get(props, "imageRef"));
+  zxv_delete_property(picture, zxv_string("children"));
+  zx_value backdrop =
+      u_element(require_component(zxv_string("RCTImageView")), picture, zxv_array());
   zx_value children = content(props), layers = zxv_list(backdrop);
   for (size_t i = 0; i < u_length(children); i++) {
     u_push(layers, u_at(children, i));
@@ -756,7 +768,9 @@ static zx_value image_background(zx_value props) {
   zx_value wrapper = zxv_record("style", outer, "key", u_get(props, "key"),
                                 "importantForAccessibility",
                                 u_get(props, "importantForAccessibility"));
-  return native_box("div", attributes(wrapper, BOX_VIEW), layers);
+  /* ImageBackground retains a reference to its enclosing View. */
+  u_set(wrapper, "ref", zxv_object());
+  return u_element(require_component(zxv_string("RCTView")), wrapper, layers);
 }
 
 #include "native_scroll.h"
@@ -768,8 +782,6 @@ static zx_value scroll_reported(zx_value handler, zx_value node) {
 static zx_value view_scrolled(zx_value handler, zx_value args) {
   return scroll_reported(handler, u_get(u_at(args, 0), "currentTarget"));
 }
-
-static zx_value require_component(zx_value name);
 
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
   int horizontal = zxv_truth(u_read(props, "horizontal"));
@@ -1707,6 +1719,7 @@ static void zx_module_init(void) {
       "export type ImageSourcePropType = ImageRequireSource | ImageURISource | "
       "ReadonlyArray<ImageURISource>;\n"
       "export interface ImageProps extends ViewBase { source?: ImageSourcePropType; "
+      "srcSet?: string; crossOrigin?: string; referrerPolicy?: string; "
       "src?: string; style?: StyleProp<ImageStyle>; ref?: any; width?: number; "
       "height?: number; alt?: string; blurRadius?: number; defaultSource?: any; "
       "fadeDuration?: number; resizeMode?: \"cover\" | \"contain\" | \"stretch\" | "
