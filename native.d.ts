@@ -3860,7 +3860,6 @@ export interface JSXIgnored {
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
-    | "focusable"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3876,15 +3875,13 @@ export interface JSXIgnored {
     | "renderScrollComponent"
     | "scrollViewRef"
     | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll"
-    | "tabIndex";
+    | "stickyHeaderHiddenOnScroll";
   VirtualizedList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
-    | "focusable"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3900,8 +3897,7 @@ export interface JSXIgnored {
     | "renderScrollComponent"
     | "scrollViewRef"
     | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll"
-    | "tabIndex";
+    | "stickyHeaderHiddenOnScroll";
   SectionList:
     | "SectionSeparatorComponent"
     | "StickyHeaderComponent"
@@ -3909,7 +3905,6 @@ export interface JSXIgnored {
     | "endFillColor"
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
-    | "focusable"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3925,8 +3920,7 @@ export interface JSXIgnored {
     | "renderScrollComponent"
     | "scrollViewRef"
     | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll"
-    | "tabIndex";
+    | "stickyHeaderHiddenOnScroll";
   Pressable: IgnoredView | "android_disableSound" | "onClick" | "pressRetentionOffset";
   TouchableOpacity:
     "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
