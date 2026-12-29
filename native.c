@@ -788,7 +788,8 @@ static zx_value image_background(zx_value props) {
 #include "native_scroll.h"
 
 static zx_value scroll_reported(zx_value handler, zx_value node) {
-  return tell_program(handler, scroll_event(node));
+  return zxv_boolean(notify_target(
+      handler, target_event(zxv_string("onScroll"), scroll_event(node), EVENT_DIRECT)));
 }
 
 static zx_value view_scrolled(zx_value handler, zx_value args) {

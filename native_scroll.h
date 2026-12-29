@@ -40,7 +40,9 @@ static zx_value scroll_phase(zx_value props, zx_value args) {
   u_set(report, "velocity",
         zxv_record("x", zxv_number(released ? -x : x), "y",
                    zxv_number(released ? -y : y)));
-  return zxv_boolean(zxv_truth(tell_program(handler, report)) || dismissed);
+  return zxv_boolean(
+      notify_target(handler, target_event(zxv_string(name), report, EVENT_DIRECT)) ||
+      dismissed);
 }
 
 /* The app hears of the size of its contents as two numbers. */
