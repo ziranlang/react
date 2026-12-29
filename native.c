@@ -1698,6 +1698,10 @@ static void zx_module_init(void) {
       "decelerationRate?: \"fast\" | \"normal\" | number; "
       "showsHorizontalScrollIndicator?: boolean; showsVerticalScrollIndicator?: "
       "boolean; keyboardDismissMode?: \"none\" | \"on-drag\" | \"interactive\"; "
+      "onKeyboardWillShow?: (event: KeyboardEvent) => void; onKeyboardWillHide?: "
+      "(event: KeyboardEvent) => void; "
+      "onKeyboardDidShow?: (event: KeyboardEvent) => void; onKeyboardDidHide?: (event: "
+      "KeyboardEvent) => void; "
       "keyboardShouldPersistTaps?: \"always\" | \"never\" | \"handled\" | boolean; "
       "nestedScrollEnabled?: boolean; overScrollMode?: \"auto\" | \"always\" | "
       "\"never\"; persistentScrollbar?: boolean; snapToAlignment?: \"start\" | "
@@ -2097,8 +2101,9 @@ static void zx_module_init(void) {
   list_cell = pure_component(zxv_callback(render_cell));
   outer_list = zxv_import("./react.c", "react_read_context");
   list_context = zxv_call1(make_context, zxv_null());
+  keyboard_scroll = zxv_call1(wrap_component, zxv_callback(scroll_with_keyboard));
   zx_value scroll_component =
-      register_view("RCTScrollView", zxv_callback(scroll_entry));
+      register_view("RCTScrollView", zxv_callback(scroll_control));
   zxv_export("ScrollView", scroll_component);
   observers = zxv_array();
   watch_system = zxv_import("./react.c", "react_watch");

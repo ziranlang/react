@@ -147,7 +147,25 @@ static zx_value alert_prompt(void) {
   return zxv_undefined();
 }
 
+/* Device notifications carry the last reported keyboard position. The
+ * Android host also supplies a synchronous position before the first event. */
+static zx_value reported_keyboard;
+
+static zx_value keyboard_shown(zx_value event) {
+  reported_keyboard = u_get(event, "endCoordinates");
+  return zxv_undefined();
+}
+
+static zx_value keyboard_hidden(zx_value event) {
+  (void)event;
+  reported_keyboard = zxv_undefined();
+  return zxv_undefined();
+}
+
 static zx_value keyboard_metrics(void) {
+  if (u_is_object(reported_keyboard)) {
+    return reported_keyboard;
+  }
   zx_value metrics = host_sync(zxv_string("keyboard"), zxv_array());
   return u_is_null(metrics) ? zxv_undefined() : metrics;
 }
@@ -186,6 +204,11 @@ static zx_value observe_frame(zx_value time) {
 static zx_value end_observation(zx_value state, zx_value ignored) {
   (void)ignored;
   zx_value keep = zxv_array();
+  zx_value registration = u_get(state, "keyboardRegistration");
+  if (u_is_object(registration)) {
+    zxv_method0(registration, "remove");
+    u_set(state, "keyboardRegistration", zxv_undefined());
+  }
   u_set(state, "listener", zxv_undefined());
   for (size_t i = 0; i < u_length(observers); i++) {
     if (!zxv_equal(u_at(observers, i), state)) {
@@ -241,7 +264,7 @@ static zx_value sample_system(zx_value state) {
   if (u_is(op, "keyboard")) {
     int hide = u_is_null(value);
     if (hide != u_is_null(previous) &&
-        hide == u_is(u_get(state, "event"), "keyboardDidHide")) {
+        u_is(u_get(state, "event"), hide ? "keyboardDidHide" : "keyboardDidShow")) {
       zx_value end = value;
       if (hide) {
         end = zxv_record("screenX", zxv_number(0), "screenY",
@@ -267,6 +290,10 @@ static zx_value observe_system(zx_value op, zx_value args) {
       zxv_record("op", op, "event", event, "listener", listener, "previous",
                  host_sync(op, zxv_array()), "request",
                  zxv_json_stringify(zxv_record("op", op, "args", zxv_array())));
+  if (u_is(op, "keyboard")) {
+    u_set(state, "keyboardRegistration",
+          zxv_method2(system_events, "addListener", event, listener));
+  }
   return observe(state, zxv_callback(sample_system), u_is(op, "keyboard") ? 120 : 500);
 }
 
@@ -341,6 +368,9 @@ static zx_value keyboard_remove(zx_value event) {
         (!zxv_is_string(event) || zxv_equal(u_get(state, "event"), event))) {
       end_observation(state, zxv_undefined());
     }
+  }
+  if (zxv_is_string(event)) {
+    zxv_method1(system_events, "removeAllListeners", event);
   }
   return zxv_undefined();
 }

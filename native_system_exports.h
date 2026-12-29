@@ -29,6 +29,11 @@ zxv_export("Linking", linking);
 zxv_export("Share", zxv_record("share", optional_args(zxv_callback(share_content)),
                                "sharedAction", zxv_string("sharedAction"),
                                "dismissedAction", zxv_string("dismissedAction")));
+reported_keyboard = zxv_undefined();
+zxv_method2(system_events, "addListener", zxv_string("keyboardDidShow"),
+            zxv_callback(keyboard_shown));
+zxv_method2(system_events, "addListener", zxv_string("keyboardDidHide"),
+            zxv_callback(keyboard_hidden));
 zx_value keyboard = zxv_record(
     "dismiss", host_method("dismiss"), "metrics", zxv_callback(keyboard_metrics),
     "isVisible", zxv_callback(keyboard_visible), "addListener",

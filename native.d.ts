@@ -1204,6 +1204,10 @@ export type ListBase<T = any> = {
   showsHorizontalScrollIndicator?: boolean;
   showsVerticalScrollIndicator?: boolean;
   keyboardDismissMode?: "none" | "on-drag" | "interactive";
+  onKeyboardWillShow?: (arg0: KeyboardEvent) => void;
+  onKeyboardWillHide?: (arg0: KeyboardEvent) => void;
+  onKeyboardDidShow?: (arg0: KeyboardEvent) => void;
+  onKeyboardDidHide?: (arg0: KeyboardEvent) => void;
   keyboardShouldPersistTaps?: "always" | "never" | "handled" | boolean;
   nestedScrollEnabled?: boolean;
   overScrollMode?: "auto" | "always" | "never";
@@ -1617,6 +1621,10 @@ export interface ScrollViewProps {
   showsHorizontalScrollIndicator?: boolean;
   showsVerticalScrollIndicator?: boolean;
   keyboardDismissMode?: "none" | "on-drag" | "interactive";
+  onKeyboardWillShow?: (arg0: KeyboardEvent) => void;
+  onKeyboardWillHide?: (arg0: KeyboardEvent) => void;
+  onKeyboardDidShow?: (arg0: KeyboardEvent) => void;
+  onKeyboardDidHide?: (arg0: KeyboardEvent) => void;
   keyboardShouldPersistTaps?: "always" | "never" | "handled" | boolean;
   nestedScrollEnabled?: boolean;
   overScrollMode?: "auto" | "always" | "never";
@@ -3459,8 +3467,6 @@ export interface JSXIgnored {
     | "nextFocusLeft"
     | "nextFocusRight"
     | "nextFocusUp"
-    | "onKeyboardDidHide"
-    | "onKeyboardDidShow"
     | "onResponderStart"
     | "persistentScrollbar"
     | "screenReaderFocusable"

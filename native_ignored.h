@@ -24,11 +24,10 @@
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
   "\"focusable\" | \"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "       \
   "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"onKeyboardDidHide\" | "                    \
-  "\"onKeyboardDidShow\" | \"onResponderStart\" | \"persistentScrollbar\" | "          \
-  "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
-  "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; FlatList: "                          \
-  "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
+  "\"nextFocusRight\" | \"nextFocusUp\" | \"onResponderStart\" | "                     \
+  "\"persistentScrollbar\" | \"screenReaderFocusable\" | \"scrollViewRef\" | "         \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; "          \
+  "FlatList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "         \
   "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
   "\"fadingEdgeLength\" | \"focusable\" | \"nativeBackgroundAndroid\" | "              \
   "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \

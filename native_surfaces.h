@@ -203,6 +203,48 @@ static zx_value keyboard_unwatch(zx_value subscriptions, zx_value args) {
   return zxv_undefined();
 }
 
+static zx_value scroll_entry(zx_value props);
+
+static const char *const keyboard_callbacks[][2] = {
+    {"onKeyboardWillShow", "keyboardWillShow"},
+    {"onKeyboardWillHide", "keyboardWillHide"},
+    {"onKeyboardDidShow", "keyboardDidShow"},
+    {"onKeyboardDidHide", "keyboardDidHide"}};
+
+static zx_value scroll_subscribe(zx_value handlers, zx_value args) {
+  (void)args;
+  zx_value subscriptions = zxv_array();
+  for (size_t i = 0; i < u_count(keyboard_callbacks); i++) {
+    zx_value listener = u_at(handlers, i);
+    if (u_is_function(listener)) {
+      zx_value event = zxv_string(keyboard_callbacks[i][1]);
+      u_push(subscriptions,
+             observe_system(zxv_string("keyboard"), zxv_list(event, listener)));
+    }
+  }
+  return zxv_bind(keyboard_unwatch, subscriptions);
+}
+
+static zx_value scroll_with_keyboard(zx_value props) {
+  zx_value handlers = zxv_array();
+  for (size_t i = 0; i < u_count(keyboard_callbacks); i++) {
+    u_push(handlers, u_get(props, keyboard_callbacks[i][0]));
+  }
+  zxv_call2(system_effect, zxv_bind(scroll_subscribe, handlers), handlers);
+  return scroll_entry(props);
+}
+
+static zx_value keyboard_scroll;
+
+static zx_value scroll_control(zx_value props) {
+  for (size_t i = 0; i < u_count(keyboard_callbacks); i++) {
+    if (u_is_function(u_get(props, keyboard_callbacks[i][0]))) {
+      return zxv_call1(keyboard_scroll, props);
+    }
+  }
+  return scroll_entry(props);
+}
+
 static zx_value keyboard_watch(zx_value setter, zx_value args) {
   (void)args;
   if (!u_is_function(setter)) {
