@@ -2171,14 +2171,14 @@ static void zx_module_init(void) {
                                        "exitApp", host_method("exitApp")));
   drawer_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("DrawerLayoutAndroid",
-             zxv_call1(wrap_component, zxv_callback(drawer_view)));
+             with_layout(zxv_call1(wrap_component, zxv_callback(drawer_view))));
   zx_value dialog = zxv_callback(modal_box);
   u_push(anim_hosts, dialog);
   animated_dialog = anim_component(dialog);
   zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)));
   zxv_export("SafeAreaView", register_view("RCTSafeAreaView", zxv_callback(safe_area)));
   zxv_export("KeyboardAvoidingView",
-             zxv_call1(wrap_component, zxv_callback(avoiding_view)));
+             with_layout(zxv_call1(wrap_component, zxv_callback(avoiding_view))));
   zx_value indicator = zxv_call1(wrap_component, zxv_callback(progress_indicator));
   zxv_export(
       "ActivityIndicator",

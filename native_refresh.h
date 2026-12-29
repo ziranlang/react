@@ -210,8 +210,8 @@ static zx_value refresh_spins(zx_value state, double size, zx_value colors) {
   /* The first frame precedes the effect that starts the animation clock. */
   zx_value began = u_get(state, "began");
   double elapsed = zxv_is_number(began) ? zxv_now() - u_value_number(began) : 0;
-  double rounds = elapsed / REFRESH_ROUND,
-         round = floor(rounds), part = rounds - round, from = 0, length = 0;
+  double rounds = elapsed / REFRESH_ROUND, round = floor(rounds), part = rounds - round,
+         from = 0, length = 0;
   if (part < 0.5) {
     length = 0.79 * easing_curve(2 * part, 0.4, 0, 0.2, 1) + 0.01;
   } else {
@@ -386,6 +386,13 @@ static zx_value refresh_view(zx_value props) {
   /* The outer view is the control, with all that it has of a view. */
   zx_value whole = zxv_object();
   merge(whole, u_get(state, "config"));
+  if (u_is_function(u_get(whole, "onLayout"))) {
+    if (!zxv_is_number(u_get(state, "_nativeTag"))) {
+      last_handle = zxv_number(u_value_number(last_handle) + 1);
+      u_set(state, "_nativeTag", last_handle);
+    }
+    watch_layout(whole, state);
+  }
   u_set(whole, "style", outer);
   u_set(whole, "className", zxv_string("rn-view rn-refreshes"));
   u_set(

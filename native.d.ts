@@ -3833,9 +3833,9 @@ export interface JSXIgnored {
   ActivityIndicator: IgnoredView;
   ProgressBarAndroid: IgnoredView;
   Modal: "modalRef" | "navigationBarTranslucent" | "statusBarTranslucent";
-  RefreshControl: IgnoredView | "onLayout" | "style";
-  KeyboardAvoidingView: IgnoredView | "onLayout";
-  DrawerLayoutAndroid: IgnoredView | "onLayout" | "statusBarBackgroundColor";
+  RefreshControl: IgnoredView | "style";
+  KeyboardAvoidingView: IgnoredView;
+  DrawerLayoutAndroid: IgnoredView | "statusBarBackgroundColor";
 }
 
 export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";
