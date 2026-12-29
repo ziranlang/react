@@ -377,15 +377,15 @@ static zx_value text(zx_value props) {
 }
 
 /* Return and Space press the focused view, as they do for a platform button. */
-static zx_value press_key(zx_value attrs, zx_value args) {
+static zx_value press_key(zx_value binding, zx_value args) {
+  zx_value attrs = u_at(binding, 0), prior = u_at(binding, 1);
   zx_value event = u_at(args, 0), key = u_get(event, "key"),
            click = u_get(attrs, "onClick");
   if ((u_is(key, "Enter") || u_is(key, " ")) && u_is_function(click)) {
     zxv_call1(click, event);
     return zxv_boolean(1);
   }
-  return u_is_function(back_callback) ? zxv_call1(back_callback, event)
-                                      : zxv_boolean(0);
+  return u_is_function(prior) ? zxv_call1(prior, event) : zxv_boolean(0);
 }
 
 /* A press surface is an ordinary view. A button element would impose its own
@@ -395,7 +395,8 @@ static zx_value press_surface(zx_value attrs, zx_value props, zx_value children)
     u_set(attrs, "aria-disabled", zxv_boolean(1));
   } else if (!zxv_equal(u_read(props, "focusable"), zxv_boolean(0))) {
     u_number(attrs, "tabIndex", 0);
-    u_set(attrs, "onKeyDown", zxv_bind(press_key, attrs));
+    u_set(attrs, "onKeyDown",
+          zxv_bind(press_key, zxv_list(attrs, u_get(attrs, "onKeyDown"))));
   }
   return native_box("div", attrs, children);
 }
@@ -455,6 +456,9 @@ static int is_multiline(zx_value props) {
 static zx_value field_key(zx_value state, zx_value args) {
   zx_value props = u_get(state, "props"), key = u_get(u_at(args, 0), "key"),
            press = u_get(props, "onKeyPress");
+  if (move_focus(props, u_at(args, 0))) {
+    return zxv_boolean(1);
+  }
   int typed = u_is(key, "Enter") || u_is(key, "Backspace") ||
               (zxv_length(key) == 1 && !zxv_truth(u_get(u_at(args, 0), "ctrlKey")));
   if (typed && u_is_function(press)) {
@@ -1550,6 +1554,9 @@ static void zx_module_init(void) {
       "LayoutChangeEvent) => any; hitSlop?: "
       "Insets | null; pointerEvents?: \"auto\" | \"none\" | \"box-none\" | "
       "\"box-only\"; collapsable?: boolean; removeClippedSubviews?: boolean; "
+      "nextFocusLeft?: number | null; nextFocusRight?: number | null; nextFocusUp?: "
+      "number | null; "
+      "nextFocusDown?: number | null; nextFocusForward?: number | null; "
       "focusable?: boolean; tabIndex?: number; onFocus?: ((event: any) => void) | "
       "null; onBlur?: ((event: any) => void) | null; onFocusCapture?: ((event: any) => "
       "void) | null; "

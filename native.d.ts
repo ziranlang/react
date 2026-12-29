@@ -83,6 +83,11 @@ export interface ProgressBarAndroidProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -488,6 +493,11 @@ export interface ActivityIndicatorProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -563,6 +573,11 @@ export interface KeyboardAvoidingViewProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -638,6 +653,11 @@ export interface ViewProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -709,6 +729,11 @@ export interface ModalProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -791,6 +816,11 @@ export interface DrawerLayoutAndroidProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -887,6 +917,11 @@ export interface InputAccessoryViewProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1086,6 +1121,11 @@ export interface ImageBackgroundProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1346,6 +1386,11 @@ export type ListBase<T = any> = {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1690,6 +1735,11 @@ export interface ScrollViewProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1794,6 +1844,11 @@ export interface RefreshControlProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1875,6 +1930,11 @@ export interface SwitchProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -1953,6 +2013,11 @@ export interface TextInputProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -2219,6 +2284,11 @@ export interface ButtonProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -2313,6 +2383,11 @@ export interface PressableProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -2411,6 +2486,11 @@ export interface TouchableProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -2509,6 +2589,11 @@ export interface TextProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -2635,6 +2720,11 @@ export interface PressabilityConfig {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -3582,11 +3672,6 @@ export type IgnoredView =
   | "experimental_accessibilityOrder"
   | "nativeBackgroundAndroid"
   | "nativeForegroundAndroid"
-  | "nextFocusDown"
-  | "nextFocusForward"
-  | "nextFocusLeft"
-  | "nextFocusRight"
-  | "nextFocusUp"
   | "screenReaderFocusable";
 
 export interface JSXIgnored {
@@ -3619,11 +3704,6 @@ export interface JSXIgnored {
     | "inlineImagePadding"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
     | "onClick"
     | "onContentSizeChange"
     | "onScroll"
@@ -3641,11 +3721,6 @@ export interface JSXIgnored {
     | "focusable"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
     | "onResponderStart"
     | "persistentScrollbar"
     | "screenReaderFocusable"
@@ -3737,34 +3812,13 @@ export interface JSXIgnored {
     | "tabIndex"
     | "unstable_pressDelay";
   TouchableOpacity:
-    | "hostRef"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "pressRetentionOffset"
-    | "screenReaderFocusable"
-    | "touchSoundDisabled";
+    "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableHighlight:
-    | "hostRef"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "pressRetentionOffset"
-    | "screenReaderFocusable"
-    | "touchSoundDisabled";
+    "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
   TouchableWithoutFeedback:
     "pressRetentionOffset" | "screenReaderFocusable" | "testID" | "touchSoundDisabled";
   TouchableNativeFeedback:
     | "background"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
     | "onLongPress"
     | "onPress"
     | "onPressIn"
@@ -3774,13 +3828,7 @@ export interface JSXIgnored {
     | "style"
     | "touchSoundDisabled"
     | "useForeground";
-  Button:
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "touchSoundDisabled";
+  Button: "touchSoundDisabled";
   Switch: IgnoredView | "tabIndex";
   ActivityIndicator: IgnoredView;
   ProgressBarAndroid: IgnoredView;
@@ -3848,6 +3896,11 @@ export interface ViewBase {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -3922,6 +3975,11 @@ export interface PressProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -4022,6 +4080,11 @@ export interface TouchableNativeFeedbackProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;
@@ -4122,6 +4185,11 @@ export interface ImageProps {
   pointerEvents?: "auto" | "none" | "box-none" | "box-only";
   collapsable?: boolean;
   removeClippedSubviews?: boolean;
+  nextFocusLeft?: number | null;
+  nextFocusRight?: number | null;
+  nextFocusUp?: number | null;
+  nextFocusDown?: number | null;
+  nextFocusForward?: number | null;
   focusable?: boolean;
   tabIndex?: number;
   onFocus?: ((arg0: any) => void) | null;

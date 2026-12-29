@@ -103,12 +103,48 @@ static int responder_name(zx_value name, unsigned third) {
                         : third == 'M' && zxv_char_code(name, 6) == 'S';
 }
 
+static zx_value mounted_handle(zx_value ref);
+static zx_value ref_focus(zx_value unused, zx_value args);
+
+/* Resolve the tag on every key press. A previous destination may have been
+ * removed since the source was rendered. Reverse traversal stays with ZX. */
+static int move_focus(zx_value props, zx_value event) {
+  zx_value key = u_get(event, "key");
+  const char *name = u_is(key, "ArrowUp")      ? "nextFocusUp"
+                     : u_is(key, "ArrowDown")  ? "nextFocusDown"
+                     : u_is(key, "ArrowRight") ? "nextFocusRight"
+                     : u_is(key, "ArrowLeft")  ? "nextFocusLeft"
+                     : u_is(key, "Tab") && !zxv_truth(u_get(event, "shiftKey"))
+                         ? "nextFocusForward"
+                         : NULL;
+  if (!name) {
+    return 0;
+  }
+  zx_value tag = u_read(props, name);
+  if (!zxv_is_number(tag)) {
+    return 0;
+  }
+  zx_value target = mounted_handle(tag);
+  if (!u_is_object(target)) {
+    return 0;
+  }
+  ref_focus(zxv_undefined(), zxv_list(target));
+  return 1;
+}
+
+static zx_value navigation_key(zx_value props, zx_value args) {
+  if (move_focus(props, u_at(args, 0))) {
+    return zxv_boolean(1);
+  }
+  return u_is_function(back_callback) ? zxv_call(back_callback, args) : zxv_boolean(0);
+}
+
 /* Return the accessibility groups to apply, so we only enumerate a
  * view's keys once. The caller applies them after the class name. */
 static int attach_listeners(zx_value out, zx_value props, int box) {
   zx_value names = zxv_keys(props);
   size_t count = (size_t)zxv_length(names);
-  int responds = 0, groups = 0, pointer = 0;
+  int responds = 0, groups = 0, pointer = 0, navigation = 0;
   for (size_t i = 0; i < count; i++) {
     zx_value name = u_at(names, i);
     size_t length = (size_t)zxv_length(name);
@@ -120,6 +156,11 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
       continue;
     }
     unsigned first = (unsigned)zxv_char_code(name, 0);
+    if (!navigation && first == 'n' && box != BOX_FIELD &&
+        zxv_starts_with(name, zxv_string("nextFocus"))) {
+      navigation = 1;
+      u_set(out, "onKeyDown", zxv_bind(navigation_key, props));
+    }
     if (first == 'a' || (first == 'i' && u_is(name, "importantForAccessibility"))) {
       groups |= access_group(name);
       continue;

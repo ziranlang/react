@@ -3,38 +3,35 @@
  * tests/coverage/react-native, which tries every property. */
 #define IGNORED_TYPES                                                                  \
   "type IgnoredView = \"experimental_accessibilityOrder\" | "                          \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | \"nextFocusDown\" "     \
-  "| \"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                 \
-  "\"nextFocusUp\" | \"screenReaderFocusable\";\nexport interface JSXIgnored { "       \
-  "View: IgnoredView; Text: \"adjustsFontSizeToFit\" | "                               \
-  "\"android_hyphenationFrequency\" | \"dataDetectorType\" | \"onTextLayout\" | "      \
-  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"selectionColor\" | "       \
-  "\"textBreakStrategy\"; Image: IgnoredView | \"blurRadius\" | \"focusable\" | "      \
-  "\"tabIndex\" | \"tintColor\"; ImageBackground: IgnoredView | \"blurRadius\" | "     \
-  "\"focusable\" | \"height\" | \"tabIndex\" | \"tintColor\" | \"width\"; "            \
-  "TextInput: \"contextMenuHidden\" | \"disableFullscreenUI\" | "                      \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "                       \
+  "\"screenReaderFocusable\";\nexport interface JSXIgnored { View: IgnoredView; "      \
+  "Text: \"adjustsFontSizeToFit\" | \"android_hyphenationFrequency\" | "               \
+  "\"dataDetectorType\" | \"onTextLayout\" | \"pressRetentionOffset\" | "              \
+  "\"screenReaderFocusable\" | \"selectionColor\" | \"textBreakStrategy\"; "           \
+  "Image: IgnoredView | \"blurRadius\" | \"focusable\" | \"tabIndex\" | "              \
+  "\"tintColor\"; ImageBackground: IgnoredView | \"blurRadius\" | \"focusable\" "      \
+  "| \"height\" | \"tabIndex\" | \"tintColor\" | \"width\"; TextInput: "               \
+  "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
   "\"experimental_acceptDragAndDropTypes\" | \"focusable\" | "                         \
   "\"importantForAutofill\" | \"inlineImageLeft\" | \"inlineImagePadding\" | "         \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | \"nextFocusDown\" "     \
-  "| \"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                 \
-  "\"nextFocusUp\" | \"onClick\" | \"onContentSizeChange\" | \"onScroll\" | "          \
-  "\"returnKeyLabel\" | \"screenReaderFocusable\" | \"selectionHandleColor\" | "       \
-  "\"tabIndex\" | \"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | "     \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | \"onClick\" | "         \
+  "\"onContentSizeChange\" | \"onScroll\" | \"returnKeyLabel\" | "                     \
+  "\"screenReaderFocusable\" | \"selectionHandleColor\" | \"tabIndex\" | "             \
+  "\"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | "                    \
+  "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
+  "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
+  "\"focusable\" | \"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "       \
+  "\"onResponderStart\" | \"persistentScrollbar\" | \"screenReaderFocusable\" | "      \
+  "\"scrollViewRef\" | \"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" "      \
+  "| \"tabIndex\"; FlatList: \"StickyHeaderComponent\" | "                             \
   "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
   "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
   "\"focusable\" | \"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "       \
   "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"onResponderStart\" | "                     \
-  "\"persistentScrollbar\" | \"screenReaderFocusable\" | \"scrollViewRef\" | "         \
-  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; "          \
-  "FlatList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "         \
-  "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
-  "\"fadingEdgeLength\" | \"focusable\" | \"nativeBackgroundAndroid\" | "              \
-  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
-  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
-  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderStart\" | "            \
-  "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
-  "| \"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "       \
+  "\"nextFocusRight\" | \"nextFocusUp\" | \"onKeyboardDidHide\" | "                    \
+  "\"onKeyboardDidShow\" | \"onResponderStart\" | \"persistentScrollbar\" | "          \
+  "\"progressViewOffset\" | \"renderScrollComponent\" | "                              \
+  "\"screenReaderFocusable\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; VirtualizedList: "                   \
   "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
   "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
@@ -57,23 +54,18 @@
   "\"stickyHeaderHiddenOnScroll\" | \"tabIndex\"; Pressable: IgnoredView | "           \
   "\"android_disableSound\" | \"onClick\" | \"pressRetentionOffset\" | "               \
   "\"tabIndex\" | \"unstable_pressDelay\"; TouchableOpacity: \"hostRef\" | "           \
-  "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"pressRetentionOffset\" | "                 \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableHighlight: "           \
-  "\"hostRef\" | \"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "      \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"pressRetentionOffset\" | "                 \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableWithoutFeedback: "     \
-  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | \"testID\" | "               \
-  "\"touchSoundDisabled\"; TouchableNativeFeedback: \"background\" | "                 \
-  "\"nextFocusDown\" | \"nextFocusForward\" | \"nextFocusLeft\" | "                    \
-  "\"nextFocusRight\" | \"nextFocusUp\" | \"onLongPress\" | \"onPress\" | "            \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
+  "\"touchSoundDisabled\"; TouchableHighlight: \"hostRef\" | "                         \
+  "\"pressRetentionOffset\" | \"screenReaderFocusable\" | "                            \
+  "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"pressRetentionOffset\" | "      \
+  "\"screenReaderFocusable\" | \"testID\" | \"touchSoundDisabled\"; "                  \
+  "TouchableNativeFeedback: \"background\" | \"onLongPress\" | \"onPress\" | "         \
   "\"onPressIn\" | \"onPressOut\" | \"pressRetentionOffset\" | "                       \
   "\"screenReaderFocusable\" | \"style\" | \"touchSoundDisabled\" | "                  \
-  "\"useForeground\"; Button: \"nextFocusDown\" | \"nextFocusForward\" | "             \
-  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
-  "\"touchSoundDisabled\"; Switch: IgnoredView | \"tabIndex\"; "                       \
-  "ActivityIndicator: IgnoredView; ProgressBarAndroid: IgnoredView; Modal: "           \
-  "\"modalRef\" | \"navigationBarTranslucent\" | \"statusBarTranslucent\"; "           \
-  "RefreshControl: IgnoredView | \"onLayout\" | \"style\"; KeyboardAvoidingView: "     \
-  "IgnoredView | \"onLayout\"; DrawerLayoutAndroid: IgnoredView | \"onLayout\" | "     \
+  "\"useForeground\"; Button: \"touchSoundDisabled\"; Switch: IgnoredView | "          \
+  "\"tabIndex\"; ActivityIndicator: IgnoredView; ProgressBarAndroid: "                 \
+  "IgnoredView; Modal: \"modalRef\" | \"navigationBarTranslucent\" | "                 \
+  "\"statusBarTranslucent\"; RefreshControl: IgnoredView | \"onLayout\" | "            \
+  "\"style\"; KeyboardAvoidingView: IgnoredView | \"onLayout\"; "                      \
+  "DrawerLayoutAndroid: IgnoredView | \"onLayout\" | "                                 \
   "\"statusBarBackgroundColor\"; }\n"
