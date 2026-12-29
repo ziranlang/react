@@ -715,7 +715,11 @@ static zx_value image(zx_value props) {
   if (u_is_undefined(mode)) {
     mode = u_get(style, "resizeMode");
   }
-  if (u_is_undefined(u_get(style, "objectFit"))) {
+  zx_value fit = u_get(style, "objectFit");
+  if (u_is(fit, "scale-down")) {
+    /* React Native maps scale-down to the contain resize mode. */
+    u_set(style, "objectFit", zxv_string("contain"));
+  } else if (u_is_undefined(fit)) {
     u_set(style, "objectFit",
           u_is(mode, "contain")   ? zxv_string("contain")
           : u_is(mode, "stretch") ? zxv_string("fill")
@@ -739,8 +743,11 @@ static zx_value image(zx_value props) {
                                                                zxv_to_string(fades)),
                                                     "ms")));
   }
-  if (zxv_is_string(alt) && u_is_undefined(u_get(out, "aria-label"))) {
-    u_set(out, "aria-label", alt);
+  if (zxv_is_string(alt)) {
+    u_set(out, "accessible", zxv_boolean(1));
+    if (u_is_undefined(u_get(out, "aria-label"))) {
+      u_set(out, "aria-label", alt);
+    }
   }
   if (!u_is_object(picture)) {
     /* Until there is a picture, the box shows its background and border. It is a
