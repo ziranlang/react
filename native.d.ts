@@ -3840,8 +3840,8 @@ export interface JSXIgnored {
     | "onTextLayout"
     | "selectionColor"
     | "textBreakStrategy";
-  Image: IgnoredView | "blurRadius" | "tintColor";
-  ImageBackground: IgnoredView | "blurRadius" | "tintColor";
+  Image: IgnoredView | "blurRadius";
+  ImageBackground: IgnoredView | "blurRadius";
   TextInput:
     | "contextMenuHidden"
     | "disableFullscreenUI"

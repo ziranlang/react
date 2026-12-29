@@ -1,5 +1,31 @@
 /* Properties of a TextInput that the element below it knows by another name. */
 
+/* A form filler knows a field by the name of the web, not by that of Android. */
+static zx_value completion(zx_value name) {
+  static const char *const names[][2] = {{"password", "current-password"},
+                                         {"password-new", "new-password"},
+                                         {"sms-otp", "one-time-code"},
+                                         {"name-given", "given-name"},
+                                         {"name-middle", "additional-name"},
+                                         {"name-family", "family-name"},
+                                         {"name-prefix", "honorific-prefix"},
+                                         {"name-suffix", "honorific-suffix"},
+                                         {"birthdate-full", "bday"},
+                                         {"birthdate-day", "bday-day"},
+                                         {"birthdate-month", "bday-month"},
+                                         {"birthdate-year", "bday-year"},
+                                         {"gender", "sex"},
+                                         {"postal-address-region", "address-line1"},
+                                         {"postal-address-locality", "address-line2"},
+                                         {"postal-address-country", "country"}};
+  for (size_t i = 0; i < u_count(names); i++) {
+    if (u_is(name, names[i][0])) {
+      return zxv_string(names[i][1]);
+    }
+  }
+  return name;
+}
+
 /* React Native's keyboard types and the input modes of the web. A mode wins. */
 static zx_value input_mode(zx_value props) {
   static const char *const modes[][2] = {
@@ -8,7 +34,8 @@ static zx_value input_mode(zx_value props) {
       {"web-search", "search"}};
   zx_value mode = u_read(props, "inputMode"), keyboard = u_read(props, "keyboardType");
   if (zxv_is_string(mode)) {
-    return mode;
+    /* A search has the usual keyboard. Only its return key differs, by enterKeyHint. */
+    return u_is(mode, "search") ? zxv_string("text") : mode;
   }
   if (zxv_equal(u_read(props, "showSoftInputOnFocus"), zxv_boolean(0))) {
     return zxv_string("none");
@@ -174,11 +201,7 @@ static void field_props(zx_value out, zx_value props) {
     u_set(out, "autoFocus", zxv_boolean(1));
   }
   if (zxv_is_string(complete)) {
-    u_set(out, "autoComplete",
-          u_is(complete, "password")       ? zxv_string("current-password")
-          : u_is(complete, "password-new") ? zxv_string("new-password")
-          : u_is(complete, "sms-otp")      ? zxv_string("one-time-code")
-                                           : complete);
+    u_set(out, "autoComplete", completion(complete));
   }
   u_set(out, "inputMode", input_mode(props));
   zx_value capitals = u_read(props, "autoCapitalize"),

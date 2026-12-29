@@ -72,6 +72,17 @@ const asked = async () => {
 const pages: Record<string, () => any> = {
   shown: () => (
     <View>
+      <View style={{ position: "absolute", left: 100, top: 0 }}>
+        <Image style={box} source={yellow} tintColor="#00ff00" />
+        <Image style={[box, { tintColor: "#0000ff" }]} source={yellow} />
+        <Image style={box} source={yellow} tintColor="rgba(0, 0, 255, 0.5)" />
+        <Image
+          style={[box, { tintColor: "red" }]}
+          source={{ uri: DOT }}
+          tintColor="#ff00ff"
+          fadeDuration={0}
+        />
+      </View>
       <Told name="web" source={{ uri: SERVER + "/red.png" }} fadeDuration={0} />
       <Told name="moved" source={{ uri: SERVER + "/moved.png" }} fadeDuration={0} />
       <Told

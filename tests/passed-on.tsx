@@ -31,6 +31,7 @@ const all = (node: any): any[] =>
       : [];
 
 let root = 0;
+
 function elements(name: string, props: any, child?: string): any[] {
   const app = "App" + ++root;
   AppRegistry.registerComponent(
@@ -42,6 +43,7 @@ function elements(name: string, props: any, child?: string): any[] {
 }
 
 const names = ["id", "tabIndex", "role", "aria-label", "aria-valuenow", "src"];
+
 function show(name: string, props: any) {
   const found = elements(name, props)
     .map((node) =>
@@ -49,6 +51,8 @@ function show(name: string, props: any) {
         node.tag,
         ...names
           .filter((key) => node.props[key] !== undefined)
+          // The module names an element by itself when it keeps a reference to it.
+          .filter((key) => !/^rn-/.test(node.props[key]))
           .map((key) => key + "=" + node.props[key])
       ].join(" ")
     )
@@ -145,4 +149,5 @@ async function touches() {
   );
   console.log("done");
 }
+
 touches();

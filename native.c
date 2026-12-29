@@ -731,6 +731,15 @@ static zx_value image(zx_value props) {
   image_dimension(style, source, props, zxv_string("width"));
   image_dimension(style, source, props, zxv_string("height"));
   stretch_image(style);
+  /* A tint paints the opaque parts of the picture in the text color, which can be half
+   * transparent. A picture has no text of its own. */
+  zx_value tint = color_css(u_get(style, "tintColor"));
+  if (is_nothing(tint)) {
+    tint = color_css(u_read(props, "tintColor"));
+  }
+  if (zxv_is_string(tint)) {
+    u_set(style, "color", tint);
+  }
   zx_value out = styled_attributes(props, BOX_OTHER, style);
   /* A file of the app keeps its own size, which only its picture tells. */
   if (!own) {
@@ -761,6 +770,9 @@ static zx_value image(zx_value props) {
     return u_element(zxv_string("div"), out, zxv_array());
   }
   u_set(out, "src", picture);
+  if (zxv_is_string(tint)) {
+    u_set(out, "imageColor", zxv_string("currentColor"));
+  }
   if (!zxv_is_number(fades)) {
     u_number(out, "fadeDuration", image_fade(props, picture));
   }
@@ -2170,7 +2182,7 @@ static void zx_module_init(void) {
   zxv_export("TouchableWithoutFeedback", with_layout(zxv_callback(touch_child)));
   feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));
   zxv_export("Pressable", touch_view(zxv_callback(touch_pressable)));
-  zxv_export("Button", zxv_callback(touch_button));
+  zxv_export("Button", zxv_callback(titled_button));
   zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)));
   zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(switch_view)));
   zxv_export("AssetRegistry", asset_registry());
@@ -2179,7 +2191,8 @@ static void zx_module_init(void) {
   refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
   refresh_disc_view = zxv_call1(wrap_component, zxv_callback(refresh_disc));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
-  zxv_export("TouchableNativeFeedback", touch_native());
+  ripple_button = touch_native();
+  zxv_export("TouchableNativeFeedback", ripple_button);
   scroll_place = zxv_import("ziran/scroll", "scrollTo");
   scroll_glide = zxv_import("ziran/scroll", "glideTo");
   list_imperative = zxv_import("./react.c", "react_imperative");

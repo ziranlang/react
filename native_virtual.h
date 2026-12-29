@@ -5,7 +5,7 @@
  * The scroll view must offer itself to its children for this. That costs a
  * component per scroll view, so it starts with the first virtual view. */
 static zx_value scroll_context, text_context, read_context, begin_transition,
-    virtual_scroll, virtual_component, virtual_spacer, plain_view, plain_text;
+    virtual_scroll, virtual_component, virtual_spacer;
 static int scroll_shared, text_shared;
 
 enum { VIRTUAL_VISIBLE, VIRTUAL_PRERENDER, VIRTUAL_HIDDEN };
@@ -238,10 +238,10 @@ static zx_value render_virtual(zx_value props, zx_value initial) {
   zxv_call2(manager_layout, zxv_bind(enter_scroll, entry), zxv_list(scroll));
   int hidden = !u_is_null(state);
   zx_value style = u_read(props, "style");
-  zx_value input = zxv_record(
-      "ref", u_get(entry, "ref"), "nativeID", view_id(props), "testID",
-      u_read(props, "testID"), "style", hidden ? compose(style, state) : style,
-      "children", hidden ? zxv_array() : content(props));
+  zx_value input = zxv_record("ref", u_get(entry, "ref"), "nativeID", view_id(props),
+                              "testID", u_read(props, "testID"), "style",
+                              hidden ? compose(style, state) : style, "children",
+                              hidden ? zxv_array() : content(props));
   return zxv_call1(plain_view, input);
 }
 
