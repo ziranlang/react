@@ -1,14 +1,42 @@
 /* The host reports entry and exit once per boundary. At the target, over
  * precedes enter and out precedes leave. Preserve any installed hover or
  * drag handler alongside these notifications. */
-static zx_value pointer_told(zx_value binding, zx_value args) {
-  zx_value packet = u_at(args, 0), event = zxv_object();
+static zx_value pointer_data(zx_value packet) {
+  zx_value event = zxv_object();
   merge(event, packet);
   zx_value x = u_get(packet, "clientX"), y = u_get(packet, "clientY");
   u_set(event, "x", x);
   u_set(event, "pageX", x);
   u_set(event, "y", y);
   u_set(event, "pageY", y);
+  return event;
+}
+
+/* A contact follows the capture and bubble walk of the host's touch packet.
+ * Its pointer event has independent cancellation state. Do not take the
+ * host's drag handler, which would also capture ordinary button presses. */
+static int pointer_contact(zx_value props, zx_value source, int kind, int capture) {
+  static const char *const names[2][4] = {
+      {"onPointerDown", NULL, "onPointerUp", "onPointerCancel"},
+      {"onPointerDownCapture", NULL, "onPointerUpCapture", "onPointerCancelCapture"}};
+  if (kind == 1) {
+    return 0;
+  }
+  zx_value handler = u_get(props, names[capture][kind]);
+  if (!u_is_function(handler)) {
+    return 0;
+  }
+  zx_value event = u_get(source, "rnPointerEvent");
+  if (u_is_undefined(event)) {
+    event =
+        target_event(zxv_string(names[0][kind]), pointer_data(source), EVENT_PHASED);
+    u_set(source, "rnPointerEvent", event);
+  }
+  return notify_target(handler, event);
+}
+
+static zx_value pointer_told(zx_value binding, zx_value args) {
+  zx_value event = pointer_data(u_at(args, 0));
   zx_value handlers = u_get(binding, "handlers"), prior = u_get(binding, "prior");
   int changed = 0;
   for (size_t i = 0; i < u_length(handlers); i++) {

@@ -17,13 +17,16 @@ static zx_value touch_told(zx_value props, zx_value args) {
              : u_is(phase, "move") ? 1
              : u_is(phase, "end")  ? 2
                                    : 3;
-  zx_value handler = u_get(props, names[zxv_truth(u_get(source, "capture"))][kind]);
+  int capture = zxv_truth(u_get(source, "capture"));
+  int changed = pointer_contact(props, source, kind, capture);
+  zx_value handler = u_get(props, names[capture][kind]);
   if (!u_is_function(handler)) {
-    return zxv_boolean(0);
+    return zxv_boolean(changed);
   }
   zx_value data = u_get(responder_event(source, kind > 1), "nativeEvent");
-  return zxv_boolean(notify_target(
-      handler, target_event(zxv_string(names[0][kind]), data, EVENT_PHASED)));
+  changed |= notify_target(
+      handler, target_event(zxv_string(names[0][kind]), data, EVENT_PHASED));
+  return zxv_boolean(changed);
 }
 
 static zx_value focus_told(zx_value handlers, zx_value args) {
@@ -177,7 +180,13 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
     } else if (first == 'f' && u_is(name, "focusHandler")) {
       u_set(out, "onFocusCapture", zxv_get(props, name));
     } else if (third == 'P' && zxv_starts_with(name, zxv_string("onPointer"))) {
-      pointer = 1;
+      if (zxv_starts_with(name, zxv_string("onPointerDown")) ||
+          zxv_starts_with(name, zxv_string("onPointerUp")) ||
+          zxv_starts_with(name, zxv_string("onPointerCancel"))) {
+        u_set(out, "onTouch", zxv_bind(touch_told, props));
+      } else {
+        pointer = 1;
+      }
     } else if (third == 'T' && zxv_char_code(name, 3) == 'o' &&
                zxv_char_code(name, 6) == 'h') {
       u_set(out, "onTouch", zxv_bind(touch_told, props));
