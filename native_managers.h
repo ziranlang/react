@@ -145,9 +145,38 @@ static zx_value ref_native_props(zx_value unused, zx_value args) {
   return zxv_call1(apply, next);
 }
 
+/* The responder is distinct from its native host. Both expose the same
+ * imperative methods and address the same scroll container. */
+static zx_value responder_prototype;
+
+static zx_value scroll_host(zx_value args) {
+  zx_value self = u_at(args, 0), host = u_get(self, "_scrollHost");
+  return u_is_object(host) ? host : self;
+}
+
+static zx_value scroll_responder(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value host = scroll_host(args), responder = u_get(host, "_responder");
+  if (!u_is_object(responder)) {
+    responder = with_prototype(zxv_record("_scrollHost", host), responder_prototype);
+    u_set(host, "_responder", responder);
+  }
+  return responder;
+}
+
+static zx_value scroll_inner(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value inner = u_get(scroll_host(args), "_inner");
+  return u_is_object(inner) ? inner : zxv_null();
+}
+
+static zx_value scroll_inner_tag(zx_value unused, zx_value args) {
+  return node_handle(scroll_inner(unused, args));
+}
+
 static zx_value scroll_ref_to(zx_value unused, zx_value args) {
   (void)unused;
-  zx_value id = u_get(u_at(args, 0), "_id"), place = u_at(args, 1);
+  zx_value id = u_get(scroll_host(args), "_id"), place = u_at(args, 1);
   int options = u_is_object(place);
   double x = options ? u_num(place, "x") : u_at_number(args, 2),
          y = options ? u_num(place, "y") : u_at_number(args, 1);
@@ -160,7 +189,7 @@ static zx_value scroll_ref_to(zx_value unused, zx_value args) {
 
 static zx_value scroll_ref_end(zx_value unused, zx_value args) {
   (void)unused;
-  zx_value handle = u_at(args, 0);
+  zx_value handle = scroll_host(args);
   scroll_view_to(u_get(handle, "_id"), zxv_truth(u_get(handle, "_horizontal")),
                  2147483647, animated_command(u_at(args, 1)));
   return zxv_undefined();
@@ -175,12 +204,12 @@ static zx_value scroll_ref_flash(zx_value unused, zx_value args) {
 
 static zx_value scroll_ref_self(zx_value unused, zx_value args) {
   (void)unused;
-  return u_at(args, 0);
+  return scroll_host(args);
 }
 
 static zx_value scroll_ref_tag(zx_value unused, zx_value args) {
   (void)unused;
-  return u_get(u_at(args, 0), "_nativeTag");
+  return node_handle(scroll_host(args));
 }
 
 static void install_handles(void) {
@@ -191,13 +220,17 @@ static void install_handles(void) {
   element_method(element_prototype, "focus", ref_focus);
   element_method(element_prototype, "blur", ref_blur);
   element_method(element_prototype, "setNativeProps", ref_native_props);
+  responder_prototype = zxv_object();
+  element_method(responder_prototype, "scrollTo", scroll_ref_to);
+  element_method(responder_prototype, "scrollToEnd", scroll_ref_end);
+  element_method(responder_prototype, "flashScrollIndicators", scroll_ref_flash);
+  element_method(responder_prototype, "getScrollResponder", scroll_responder);
+  element_method(responder_prototype, "getNativeScrollRef", scroll_ref_self);
+  element_method(responder_prototype, "getScrollableNode", scroll_ref_tag);
+  element_method(responder_prototype, "getInnerViewRef", scroll_inner);
+  element_method(responder_prototype, "getInnerViewNode", scroll_inner_tag);
   scroll_prototype = with_prototype(zxv_object(), element_prototype);
-  element_method(scroll_prototype, "scrollTo", scroll_ref_to);
-  element_method(scroll_prototype, "scrollToEnd", scroll_ref_end);
-  element_method(scroll_prototype, "flashScrollIndicators", scroll_ref_flash);
-  element_method(scroll_prototype, "getScrollResponder", scroll_ref_self);
-  element_method(scroll_prototype, "getNativeScrollRef", scroll_ref_self);
-  element_method(scroll_prototype, "getScrollableNode", scroll_ref_tag);
+  merge(scroll_prototype, responder_prototype);
   field_prototype = with_prototype(zxv_object(), element_prototype);
   element_method(field_prototype, "clear", ref_clear);
   element_method(field_prototype, "isFocused", ref_focused);
@@ -211,6 +244,13 @@ static void assign_handle(zx_value ref, zx_value value) {
   } else if (u_is_object(ref)) {
     u_set(ref, "current", value);
   }
+}
+
+static zx_value forward_inner(zx_value binding, zx_value args) {
+  zx_value inner = u_at(args, 0);
+  u_set(u_get(binding, "host"), "_inner", inner);
+  assign_handle(u_get(binding, "ref"), inner);
+  return zxv_undefined();
 }
 
 static zx_value unmount_handle(zx_value binding, zx_value args) {
@@ -288,6 +328,16 @@ static zx_value render_handle(zx_value entry, zx_value args) {
   }
   zx_value input = zxv_object();
   merge(input, props);
+  if (scrolls) {
+    zx_value inner = u_get(props, "innerViewRef");
+    if (!u_is_function(u_get(handle, "_forwardInner")) ||
+        !zxv_equal(inner, u_get(handle, "_innerRef"))) {
+      u_set(handle, "_innerRef", inner);
+      u_set(handle, "_forwardInner",
+            zxv_bind(forward_inner, zxv_record("host", handle, "ref", inner)));
+    }
+    u_set(input, "innerViewRef", u_get(handle, "_forwardInner"));
+  }
   zx_value state = zxv_call1(state_hook, zxv_null()), animated_props = u_at(state, 0);
   u_set(handle, "applyAnimated", u_at(state, 1));
   zx_value events = u_get(handle, "events"), names = zxv_keys(events);

@@ -1183,6 +1183,8 @@ export type ListBase<T = any> = {
   importantForAccessibility?: "auto" | "yes" | "no" | "no-hide-descendants";
   style?: StyleProp<ViewStyle>;
   refreshControl?: any;
+  innerViewRef?:
+    { current: ViewInstance | null } | ((arg0: ViewInstance | null) => void) | null;
   horizontal?: boolean | null;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentOffset?: { x: number; y: number };
@@ -1237,6 +1239,63 @@ export type ListBase<T = any> = {
   updateCellsBatchingPeriod?: number;
   windowSize?: number;
 };
+export type ViewInstance = HostInstance;
+
+export interface HostInstance {
+  focus: () => void;
+  blur: () => void;
+  measure: (arg0: MeasureOnSuccessCallback) => void;
+  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
+  measureLayout: (
+    arg0: HostInstance,
+    arg1: MeasureInWindowOnSuccessCallback,
+    arg2?: () => void
+  ) => void;
+  setNativeProps: (arg0: Record<string, unknown>) => void;
+  parentNode: any;
+  parentElement: HostInstance | null;
+  ownerDocument: any;
+  nextSibling: any;
+  previousSibling: any;
+  nextElementSibling: HostInstance | null;
+  previousElementSibling: HostInstance | null;
+  childNodes: any[];
+  children: HostInstance[];
+  childElementCount: number;
+  firstChild: any;
+  lastChild: any;
+  firstElementChild: HostInstance | null;
+  lastElementChild: HostInstance | null;
+  id: string;
+  nodeName: string;
+  tagName: string;
+  nodeType: number;
+  nodeValue: string | null;
+  textContent: string;
+  isConnected: boolean;
+  offsetWidth: number;
+  offsetHeight: number;
+  offsetLeft: number;
+  offsetTop: number;
+  offsetParent: HostInstance | null;
+  clientLeft: number;
+  clientTop: number;
+  clientWidth: number;
+  clientHeight: number;
+  scrollLeft: number;
+  scrollTop: number;
+  scrollWidth: number;
+  scrollHeight: number;
+  getBoundingClientRect: () => DOMRectReadOnly;
+  compareDocumentPosition: (arg0: any) => number;
+  contains: (arg0: any) => boolean;
+  getRootNode: () => any;
+  hasChildNodes: () => boolean;
+  hasPointerCapture: (arg0: number) => boolean;
+  setPointerCapture: (arg0: number) => void;
+  releasePointerCapture: (arg0: number) => void;
+}
+
 export type ScrollHandler = (arg0: { nativeEvent: NativeScrollEvent }) => any;
 
 export interface NativeScrollEvent {
@@ -1252,6 +1311,32 @@ export type ViewToken<T = any> = {
   isViewable: boolean;
   section?: any;
 };
+
+export interface DOMRectReadOnly {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export type MeasureInWindowOnSuccessCallback = (
+  arg0: number,
+  arg1: number,
+  arg2: number,
+  arg3: number
+) => void;
+export type MeasureOnSuccessCallback = (
+  arg0: number,
+  arg1: number,
+  arg2: number,
+  arg3: number,
+  arg4: number,
+  arg5: number
+) => void;
 export type FlatListProps<T = any> = ListProps<T> & {
   data: readonly T[] | null | undefined;
   ListItemComponent?: any;
@@ -1511,6 +1596,8 @@ export interface ScrollViewProps {
   style?: StyleProp<ViewStyle>;
   ref?: { current: any } | ((arg0: any) => any) | null;
   refreshControl?: any;
+  innerViewRef?:
+    { current: ViewInstance | null } | ((arg0: ViewInstance | null) => void) | null;
   horizontal?: boolean | null;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentOffset?: { x: number; y: number };
@@ -2304,21 +2391,6 @@ export interface UIManagerStatic {
   ) => void;
 }
 
-export type MeasureOnSuccessCallback = (
-  arg0: number,
-  arg1: number,
-  arg2: number,
-  arg3: number,
-  arg4: number,
-  arg5: number
-) => void;
-export type MeasureInWindowOnSuccessCallback = (
-  arg0: number,
-  arg1: number,
-  arg2: number,
-  arg3: number
-) => void;
-
 export interface ViewManagerConfig {
   uiViewClassName: string;
   Commands: Record<string, number | string>;
@@ -2669,72 +2741,6 @@ export interface NativeMouseEvent {
   readonly relatedTarget: null | number | HostInstance;
   readonly offsetX: number;
   readonly offsetY: number;
-}
-
-export interface HostInstance {
-  focus: () => void;
-  blur: () => void;
-  measure: (arg0: MeasureOnSuccessCallback) => void;
-  measureInWindow: (arg0: MeasureInWindowOnSuccessCallback) => void;
-  measureLayout: (
-    arg0: HostInstance,
-    arg1: MeasureInWindowOnSuccessCallback,
-    arg2?: () => void
-  ) => void;
-  setNativeProps: (arg0: Record<string, unknown>) => void;
-  parentNode: any;
-  parentElement: HostInstance | null;
-  ownerDocument: any;
-  nextSibling: any;
-  previousSibling: any;
-  nextElementSibling: HostInstance | null;
-  previousElementSibling: HostInstance | null;
-  childNodes: any[];
-  children: HostInstance[];
-  childElementCount: number;
-  firstChild: any;
-  lastChild: any;
-  firstElementChild: HostInstance | null;
-  lastElementChild: HostInstance | null;
-  id: string;
-  nodeName: string;
-  tagName: string;
-  nodeType: number;
-  nodeValue: string | null;
-  textContent: string;
-  isConnected: boolean;
-  offsetWidth: number;
-  offsetHeight: number;
-  offsetLeft: number;
-  offsetTop: number;
-  offsetParent: HostInstance | null;
-  clientLeft: number;
-  clientTop: number;
-  clientWidth: number;
-  clientHeight: number;
-  scrollLeft: number;
-  scrollTop: number;
-  scrollWidth: number;
-  scrollHeight: number;
-  getBoundingClientRect: () => DOMRectReadOnly;
-  compareDocumentPosition: (arg0: any) => number;
-  contains: (arg0: any) => boolean;
-  getRootNode: () => any;
-  hasChildNodes: () => boolean;
-  hasPointerCapture: (arg0: number) => boolean;
-  setPointerCapture: (arg0: number) => void;
-  releasePointerCapture: (arg0: number) => void;
-}
-
-export interface DOMRectReadOnly {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
 }
 
 export interface NativePointerEvent {
@@ -3094,7 +3100,9 @@ export interface ScrollViewImperativeMethods {
   flashScrollIndicators: () => void;
   getScrollResponder: () => ScrollResponderType;
   getNativeScrollRef: () => ScrollViewInstance | null;
-  getScrollableNode: () => number | undefined;
+  getScrollableNode: () => number | null;
+  getInnerViewRef: () => ViewInstance | null;
+  getInnerViewNode: () => number | null;
 }
 
 export interface ScrollViewInstance {
@@ -3159,7 +3167,9 @@ export interface ScrollViewInstance {
   flashScrollIndicators: () => void;
   getScrollResponder: () => ScrollResponderType;
   getNativeScrollRef: () => ScrollViewInstance | null;
-  getScrollableNode: () => number | undefined;
+  getScrollableNode: () => number | null;
+  getInnerViewRef: () => ViewInstance | null;
+  getInnerViewNode: () => number | null;
 }
 
 export type ScrollResponderType = ScrollViewImperativeMethods;
@@ -3451,7 +3461,6 @@ export interface JSXIgnored {
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "focusable"
-    | "innerViewRef"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3479,7 +3488,6 @@ export interface JSXIgnored {
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "focusable"
-    | "innerViewRef"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3509,7 +3517,6 @@ export interface JSXIgnored {
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "focusable"
-    | "innerViewRef"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3540,7 +3547,6 @@ export interface JSXIgnored {
     | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "focusable"
-    | "innerViewRef"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "nextFocusDown"
@@ -3648,7 +3654,6 @@ export interface NetworkPart {
   base64?: string;
 }
 
-export type ViewInstance = HostInstance;
 export type TextInstance = HostInstance;
 export type ImageInstance = HostInstance;
 export type PressableInstance = HostInstance;

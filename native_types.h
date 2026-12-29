@@ -192,7 +192,8 @@
   "deprecatedAnimated?: boolean): void; scrollToEnd(options?: "                        \
   "ScrollViewScrollToOptions): void; flashScrollIndicators(): void; "                  \
   "getScrollResponder(): ScrollResponderType; getNativeScrollRef(): "                  \
-  "ScrollViewInstance | null; getScrollableNode(): number | undefined; "               \
+  "ScrollViewInstance | null; getScrollableNode(): number | null; "                    \
+  "getInnerViewRef(): ViewInstance | null; getInnerViewNode(): number | null; "        \
   "}\n"                                                                                \
   "export type ScrollResponderType = ScrollViewImperativeMethods;\n"                   \
   "export interface ScrollViewInstance extends HostInstance, "                         \

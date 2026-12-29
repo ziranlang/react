@@ -797,11 +797,14 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
   zx_value placed = u_get(out, "contentPlaced");
   zxv_delete_property(out, zxv_string("contentPlaced"));
   zx_value resized = u_get(props, "onContentSizeChange"), container;
-  if (u_is_function(resized) && u_is_undefined(placed)) {
-    container = u_element(
-        require_component(zxv_string("RCTView")),
-        zxv_record("style", inner, "onLayout", zxv_bind(content_resized, resized)),
-        children);
+  zx_value ref = u_get(props, "innerViewRef");
+  int watch = u_is_function(resized) && u_is_undefined(placed);
+  if (watch || u_is_function(ref) || u_is_object(ref)) {
+    zx_value config = zxv_record("style", inner, "ref", ref, "placeHandler", placed);
+    if (watch) {
+      u_set(config, "onLayout", zxv_bind(content_resized, resized));
+    }
+    container = u_element(require_component(zxv_string("RCTView")), config, children);
   } else {
     container =
         view(zxv_record("style", inner, "children", children, "placeHandler", placed));
@@ -1672,6 +1675,8 @@ static void zx_module_init(void) {
       "number; height: number }; }\n"
       "type ScrollHandler = (event: { nativeEvent: NativeScrollEvent }) => any;\n"
       "export interface ScrollViewProps extends ViewProps { refreshControl?: any; "
+      "innerViewRef?: { current: ViewInstance | null } | ((instance: ViewInstance | "
+      "null) => void) | null; "
       "horizontal?: boolean | null; contentContainerStyle?: StyleProp<ViewStyle>; "
       "contentOffset?: { x: number; y: number }; onScroll?: ScrollHandler; "
       "onScrollBeginDrag?: ScrollHandler; onScrollEndDrag?: ScrollHandler; "
