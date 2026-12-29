@@ -37,7 +37,8 @@ static void access_field(zx_value out, zx_value props, zx_value aria,
 
 static zx_value access_action(zx_value handler, zx_value args) {
   zx_value event = zxv_record("actionName", u_at(args, 0));
-  return zxv_call1(handler, zxv_record("nativeEvent", event));
+  return zxv_call1(
+      handler, target_event(zxv_string("onAccessibilityAction"), event, EVENT_DIRECT));
 }
 
 /* Each view already visits its keys to install listeners. Remember which

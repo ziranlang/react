@@ -17,8 +17,9 @@ static zx_value laid_out(zx_value handle, zx_value args) {
     u_set(layout, sides[i], u_get(place, sides[i]));
   }
   u_set(handle, "layout", place);
-  zxv_call1(fn, zxv_record("nativeEvent", zxv_record("layout", layout, "target",
-                                                     u_get(handle, "_nativeTag"))));
+  zx_value payload =
+      zxv_record("layout", layout, "target", u_get(handle, "_nativeTag"));
+  zxv_call1(fn, target_event(zxv_string("onLayout"), payload, EVENT_DIRECT));
   return zxv_boolean(1);
 }
 

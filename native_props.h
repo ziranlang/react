@@ -18,36 +18,32 @@ static zx_value touch_told(zx_value props, zx_value args) {
              : u_is(phase, "end")  ? 2
                                    : 3;
   zx_value handler = u_get(props, names[zxv_truth(u_get(source, "capture"))][kind]);
-  return u_is_function(handler)
-             ? tell_program(handler,
-                            u_get(responder_event(source, kind > 1), "nativeEvent"))
-             : zxv_boolean(0);
+  if (!u_is_function(handler)) {
+    return zxv_boolean(0);
+  }
+  zx_value data = u_get(responder_event(source, kind > 1), "nativeEvent");
+  return zxv_boolean(notify_target(
+      handler, target_event(zxv_string(names[0][kind]), data, EVENT_PHASED)));
 }
 
 static zx_value focus_told(zx_value handlers, zx_value args) {
   (void)args;
-  int used = 0;
-  for (size_t i = 0; i < u_length(handlers); i++) {
-    if (u_is_function(u_at(handlers, i))) {
-      used |= zxv_truth(tell_program(u_at(handlers, i), zxv_object()));
-    }
-  }
+  zx_value event = target_event(u_at(handlers, 2), zxv_object(), EVENT_PHASED);
+  int used = notify_target(u_at(handlers, 0), event);
+  used |= notify_target(u_at(handlers, 1), event);
   return zxv_boolean(used);
 }
 
-/* ZX delivers one click to the target. A press action replaces the bubbling
- * listener on Pressability controls, but still follows capture. */
+/* A press action replaces the bubbling click listener on Pressability controls. */
 static zx_value click_told(zx_value handlers, zx_value args) {
-  zx_value event = u_get(responder_event(u_at(args, 0), 1), "nativeEvent");
-  int used = 0;
-  for (size_t i = 0; i < 2; i++) {
-    zx_value handler = u_at(handlers, i);
-    if (u_is_function(handler)) {
-      used |= zxv_truth(tell_program(handler, event));
-    }
-  }
+  zx_value data = u_get(responder_event(u_at(args, 0), 1), "nativeEvent");
+  zx_value event = target_event(zxv_string("onClick"), data, EVENT_PHASED);
+  int used = notify_target(u_at(handlers, 0), event);
+  used |= notify_target(u_at(handlers, 1), event);
   zx_value action = u_at(handlers, 2);
-  return u_is_function(action) ? zxv_call(action, args) : zxv_boolean(used);
+  return u_is_function(action) && !zxv_truth(u_get(event, "cancelBubble"))
+             ? zxv_call(action, args)
+             : zxv_boolean(used);
 }
 
 static void click_handlers(zx_value out, zx_value props, zx_value action,
@@ -191,13 +187,15 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
     } else if (third == 'F' && box != BOX_FIELD &&
                (u_is(name, "onFocus") || u_is(name, "onFocusCapture"))) {
       u_set(out, "onFocusCapture",
-            zxv_bind(focus_told, zxv_list(u_get(props, "onFocusCapture"),
-                                          u_get(props, "onFocus"))));
+            zxv_bind(focus_told,
+                     zxv_list(u_get(props, "onFocusCapture"), u_get(props, "onFocus"),
+                              zxv_string("onFocus"))));
     } else if (third == 'B' && box != BOX_FIELD &&
                (u_is(name, "onBlur") || u_is(name, "onBlurCapture"))) {
-      u_set(out, "onBlurCapture",
-            zxv_bind(focus_told,
-                     zxv_list(u_get(props, "onBlurCapture"), u_get(props, "onBlur"))));
+      u_set(
+          out, "onBlurCapture",
+          zxv_bind(focus_told, zxv_list(u_get(props, "onBlurCapture"),
+                                        u_get(props, "onBlur"), zxv_string("onBlur"))));
     } else if (third == 'H' && u_is_function(zxv_get(props, name)) &&
                (u_is(name, "onHoverIn") || u_is(name, "onHoverOut"))) {
       u_set(out, length == 9 ? "onPointerEnter" : "onPointerLeave",

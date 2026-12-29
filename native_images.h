@@ -146,7 +146,7 @@ static void image_ask_for(zx_value loader) {
 static void tell_image(zx_value loader, const char *name, zx_value event) {
   zx_value handler = u_get(u_get(u_get(loader, "props"), "current"), name);
   if (u_is_function(handler)) {
-    zxv_call1(handler, zxv_record("nativeEvent", event));
+    zxv_call1(handler, target_event(zxv_string(name), event, EVENT_DIRECT));
   }
 }
 

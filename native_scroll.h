@@ -1,8 +1,6 @@
 /* How a scroll view moves and what it tells about it, by React Native's rules for
  * Android. The host does the motion. */
 
-static zx_value react_updates;
-
 /* Returns whether the handler changed a component. Otherwise the page stays, however
  * often the program hears of a scroll. */
 static zx_value tell_program(zx_value handler, zx_value event) {

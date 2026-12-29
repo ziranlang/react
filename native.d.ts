@@ -145,7 +145,7 @@ export interface ProgressBarAndroidProps {
     | "Horizontal";
 }
 
-export interface GestureResponderEvent {
+export type GestureResponderEvent = NativeSyntheticEvent & {
   nativeEvent: {
     locationX: number;
     locationY: number;
@@ -158,7 +158,7 @@ export interface GestureResponderEvent {
     touches: NativeTouchEvent[];
     changedTouches: NativeTouchEvent[];
   };
-}
+};
 
 export interface NativeTouchEvent {
   locationX: number;
@@ -465,7 +465,22 @@ export type MeasureOnSuccessCallback = (
   arg4: number,
   arg5: number
 ) => void;
-export type NativeSyntheticEvent<T = any> = { nativeEvent: T };
+export type NativeSyntheticEvent<T = any> = {
+  nativeEvent: T;
+  type: string;
+  bubbles: boolean;
+  cancelable: boolean;
+  defaultPrevented: boolean;
+  eventPhase: number;
+  isTrusted: boolean;
+  dispatchConfig: any;
+  timeStamp: number;
+  persist: () => void;
+  preventDefault: () => void;
+  stopPropagation: () => void;
+  isDefaultPrevented: () => boolean;
+  isPropagationStopped: () => boolean;
+};
 
 export interface ActivityIndicatorProps {
   onStartShouldSetResponderCapture?: (arg0: GestureResponderEvent) => boolean;

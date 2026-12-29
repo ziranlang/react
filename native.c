@@ -78,6 +78,7 @@ static zx_value stylesheet(void) {
 static zx_value android_host;
 
 #include "native_styles.h"
+#include "native_synthetic.h"
 #include "native_access.h"
 
 static int is_nothing(zx_value value) {
@@ -417,7 +418,7 @@ static zx_value input_event(zx_value state, zx_value args) {
   if (u_is_function(change)) {
     zx_value event = zxv_object();
     zxv_set(event, u_get(state, "key"), value);
-    zxv_call1(change, zxv_record("nativeEvent", event));
+    zxv_call1(change, target_event(zxv_string("onChange"), event, EVENT_PHASED));
   }
   zx_value set = toggle ? u_get(props, "onValueChange") : u_get(props, "onChangeText");
   return u_is_function(set) ? zxv_call1(set, value) : zxv_undefined();
@@ -426,7 +427,8 @@ static zx_value input_event(zx_value state, zx_value args) {
 static void text_event(zx_value state, const char *name, zx_value text) {
   zx_value handler = u_get(u_get(state, "props"), name);
   if (u_is_function(handler)) {
-    zxv_call1(handler, zxv_record("nativeEvent", zxv_record("text", text)));
+    zxv_call1(handler,
+              target_event(zxv_string(name), zxv_record("text", text), EVENT_PHASED));
   }
 }
 
@@ -462,7 +464,8 @@ static zx_value field_key(zx_value state, zx_value args) {
   int typed = u_is(key, "Enter") || u_is(key, "Backspace") ||
               (zxv_length(key) == 1 && !zxv_truth(u_get(u_at(args, 0), "ctrlKey")));
   if (typed && u_is_function(press)) {
-    zxv_call1(press, zxv_record("nativeEvent", zxv_record("key", key)));
+    zxv_call1(press, target_event(zxv_string("onKeyPress"), zxv_record("key", key),
+                                  EVENT_PHASED));
   }
   int action = return_key(props, is_multiline(props));
   if (!u_is(key, "Enter") || action == RETURN_NEWLINE) {
@@ -490,18 +493,23 @@ static void set_input_focus(zx_value state, int focused) {
   u_set(state, "focused", zxv_boolean(focused));
 }
 
+static void field_focus_event(zx_value state, zx_value text, int focused) {
+  zx_value props = u_get(state, "props"),
+           name = zxv_string(focused ? "onFocus" : "onBlur");
+  zx_value event = target_event(name, zxv_record("text", text), EVENT_PHASED);
+  notify_target(zxv_get(props, u_suffix(name, "Capture")), event);
+  set_input_focus(state, focused);
+  notify_target(zxv_get(props, name), event);
+}
+
 static zx_value field_focused(zx_value state, zx_value args) {
-  text_event(state, "onFocusCapture", u_at(args, 0));
-  set_input_focus(state, 1);
-  text_event(state, "onFocus", u_at(args, 0));
+  field_focus_event(state, u_at(args, 0), 1);
   return zxv_undefined();
 }
 
 /* Android tells about the lost focus first and then about the finished text. */
 static zx_value field_blurred(zx_value state, zx_value args) {
-  text_event(state, "onBlurCapture", u_at(args, 0));
-  set_input_focus(state, 0);
-  text_event(state, "onBlur", u_at(args, 0));
+  field_focus_event(state, u_at(args, 0), 0);
   text_event(state, "onEndEditing", u_at(args, 0));
   return zxv_undefined();
 }
@@ -1454,7 +1462,8 @@ static void zx_module_init(void) {
       "objectFit?: string; tintColor?: ColorValue; overlayColor?: ColorValue; }\n"
       "export interface NativeTouchEvent { locationX: number; locationY: number; "
       "pageX: number; pageY: number; identifier: number; timestamp: number; }\n"
-      "export interface GestureResponderEvent { nativeEvent: { locationX: number; "
+      "export interface GestureResponderEvent extends NativeSyntheticEvent { "
+      "nativeEvent: { locationX: number; "
       "locationY: number; pageX: number; pageY: number; identifier: number; "
       "ctrlKey?: boolean; shiftKey?: boolean; "
       "timestamp: number; touches: NativeTouchEvent[]; changedTouches: "
@@ -1698,7 +1707,11 @@ static void zx_module_init(void) {
       "tintColor?: ColorValue; progressBackgroundColor?: ColorValue; "
       "progressViewOffset?: number; size?: \"default\" | \"large\"; title?: string; "
       "titleColor?: ColorValue; }\n"
-      "export interface NativeSyntheticEvent<T = any> { nativeEvent: T; }\n"
+      "export interface NativeSyntheticEvent<T = any> { nativeEvent: T; type:string; "
+      "bubbles:boolean; cancelable:boolean; defaultPrevented:boolean; "
+      "eventPhase:number; isTrusted:boolean; dispatchConfig:any; timeStamp:number; "
+      "persist():void; preventDefault():void; stopPropagation():void; "
+      "isDefaultPrevented():boolean; isPropagationStopped():boolean; }\n"
       "export interface NativeScrollEvent { contentOffset: { x: number; y: number }; "
       "contentSize: { width: number; height: number }; layoutMeasurement: { width: "
       "number; height: number }; }\n"
@@ -2126,6 +2139,7 @@ static void zx_module_init(void) {
   watch_system = zxv_import("./react.c", "react_watch");
   read_window = zxv_import("./window-state.c", "windowState");
   listen_window = zxv_import("./window-state.c", "onWindowState");
+  install_event_methods();
   react_updates = zxv_import("./react.c", "react_update_count");
   react_paint = zxv_import("./react.c", "react_paint");
   anim_hosts =
