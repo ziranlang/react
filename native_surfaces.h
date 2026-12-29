@@ -69,13 +69,40 @@ static double slide_curve(double t) {
   return .5 - cos(t * 3.141592653589793) / 2;
 }
 
+static zx_value flat_style(zx_value props) {
+  zx_value style = zxv_object();
+  merge(style, u_read(props, "style"));
+  return style;
+}
+
+/* React Native's Modal is no view: it hands on what it names and drops the rest. The
+ * name for a screen reader stays here, where React Native loses it. */
+static zx_value modal_input(zx_value props, int open) {
+  static const char *const names[] = {
+      "transparent", "backdropColor", "onRequestClose",     "style",      "testID",
+      "children",    "className",     "accessibilityLabel", "aria-label", "ref"};
+  zx_value input = zxv_object();
+  for (size_t i = 0; i < u_count(names); i++) {
+    zx_value value = u_get(props, names[i]);
+    if (!u_is_undefined(value)) {
+      u_set(input, names[i], value);
+    }
+  }
+  if (!open) {
+    u_set(input, "pointerEvents", zxv_string("none"));
+  }
+  return input;
+}
+
 static zx_value modal_box(zx_value props) {
   zx_value attrs = attributes(props, BOX_MODAL), screen = window_size(),
            color = u_read(props, "backdropColor");
   if (zxv_truth(u_get(props, "transparent"))) {
     color = zxv_string("transparent");
-  } else if (u_is_undefined(color) || u_is_null(color)) {
-    color = zxv_string("white");
+  } else if (is_nothing(color)) {
+    /* The style of the program comes before the usual white. */
+    color = u_get(flat_style(props), "backgroundColor");
+    color = is_nothing(color) ? zxv_string("white") : color;
   }
   /* A native dialog keeps a margin around it unless its limits say otherwise. */
   add_style(attrs,
@@ -116,7 +143,6 @@ static zx_value modal_leaving(zx_value state) {
   zx_value last = zxv_object();
   merge(last, u_get(state, "props"));
   u_set(last, "onRequestClose", zxv_undefined());
-  u_set(last, "pointerEvents", zxv_string("none"));
   return last;
 }
 
@@ -148,8 +174,7 @@ static zx_value modal(zx_value props) {
   } else {
     props = modal_leaving(state);
   }
-  zx_value input = zxv_object();
-  merge(input, props);
+  zx_value input = modal_input(props, open);
   if (moving) {
     zx_value value = u_get(state, "value"), style = zxv_object();
     merge(style, u_read(props, "style"));
@@ -236,13 +261,18 @@ static zx_value scroll_with_keyboard(zx_value props) {
 
 static zx_value keyboard_scroll;
 
-static zx_value scroll_control(zx_value props) {
+static int hears_keyboard(zx_value props) {
   for (size_t i = 0; i < u_count(keyboard_callbacks); i++) {
     if (u_is_function(u_get(props, keyboard_callbacks[i][0]))) {
-      return zxv_call1(keyboard_scroll, props);
+      return 1;
     }
   }
-  return scroll_entry(props);
+  return 0;
+}
+
+static zx_value scroll_control(zx_value props) {
+  return hears_keyboard(props) ? zxv_call1(keyboard_scroll, props)
+                               : scroll_entry(props);
 }
 
 static zx_value keyboard_watch(zx_value setter, zx_value args) {

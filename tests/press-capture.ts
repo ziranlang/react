@@ -35,8 +35,12 @@ function Screen() {
         ? ({ pressed }: any) => ({ width: pressed ? 20 : 10 })
         : { width: 10 },
     onPress: ({ nativeEvent }: GestureResponderEvent) => {
-      if (nativeEvent.ctrlKey) events.push("control");
-      if (nativeEvent.shiftKey) events.push("shift");
+      if (nativeEvent.ctrlKey) {
+        events.push("control");
+      }
+      if (nativeEvent.shiftKey) {
+        events.push("shift");
+      }
       events.push(`tap${revision}`);
     },
     onLongPress: () => events.push(`hold${revision}`),
@@ -117,9 +121,14 @@ if (handlers !== originalHandlers || !handlers.onStartShouldSetResponder()) {
 handlers.onResponderGrant({ nativeEvent: {} });
 handlers.onResponderRelease({ nativeEvent: {} });
 expect("hook in,hook out,hook1");
-pressed.onPointerDown(finger);
+const boxed = { ...finger, box: { x: 0, y: 0, width: 10, height: 10 } };
+pressed.onPointerDown(boxed);
 pressed.onPointerMove({ ...finger, clientY: 30 });
-pressed.onPointerUp(finger);
+pressed.onPointerUp({ ...finger, clientY: 30 });
+expect("in1,out1,tap1");
+pressed.onPointerDown(boxed);
+pressed.onPointerMove({ ...finger, clientY: 41 });
+pressed.onPointerUp({ ...finger, clientY: 41 });
 expect("in1,out1");
 pressed.onPointerDown(finger);
 pressed.onPointerMove({ ...finger, clientX: 8 });

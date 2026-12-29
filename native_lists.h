@@ -668,6 +668,33 @@ static void list_component(zx_value rows, zx_value component, const char *key,
   }
 }
 
+static zx_value refresh_control(zx_value props);
+static zx_value scroll_control(zx_value props);
+static int hears_keyboard(zx_value props);
+
+/* The list itself tells the program of a scroll. */
+static zx_value list_told(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
+  return zxv_boolean(0);
+}
+
+/* The control that a list makes from its own properties, or the one of the program. */
+static zx_value list_refresh(zx_value props) {
+  zx_value control = u_read(props, "refreshControl"),
+           refresh = u_get(props, "onRefresh"), running = u_get(props, "refreshing");
+  if (!zxv_truth(refresh)) {
+    return control;
+  }
+  require(zxv_equal(running, zxv_boolean(1)) || zxv_equal(running, zxv_boolean(0)),
+          "`refreshing` prop must be set as a boolean in order to use `onRefresh`");
+  return is_nothing(control)
+             ? refresh_control(zxv_record("refreshing", running, "onRefresh", refresh,
+                                          "progressViewOffset",
+                                          u_get(props, "progressViewOffset")))
+             : control;
+}
+
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
   zx_value state = list_state(props, items, getter, count), rows = zxv_array(),
@@ -707,11 +734,30 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
       zxv_record("id", u_get(state, "id"), "onScroll", zxv_bind(list_scrolled, state),
                  "onScrollLayout", zxv_bind(list_resized, state), "contentPlaced",
                  zxv_bind(content_placed, state));
-  if (u_is_object(turned)) {
+  zx_value control = list_refresh(props), make = u_get(props, "renderScrollComponent");
+  int whole = u_is_function(make) || zxv_truth(control) || hears_keyboard(props);
+  if (u_is_object(turned) || whole) {
     zx_value own = zxv_object();
     merge(own, props);
-    u_set(own, "style", zxv_list(turned, u_read(props, "style")));
+    u_set(own, "style",
+          u_is_object(turned) ? zxv_list(turned, u_read(props, "style"))
+                              : u_read(props, "style"));
     props = own;
   }
-  return scroll_element(props, rows, extra);
+  if (!whole) {
+    return scroll_element(props, rows, extra);
+  }
+  /* What a scroll view does beyond moving its contents takes a whole one. */
+  zx_value told = zxv_bind(list_told, zxv_undefined());
+  u_set(props, "ref", zxv_undefined());
+  u_set(props, "nativeID", u_get(state, "id"));
+  u_set(props, "refreshControl", control);
+  u_set(props, "onScroll", told);
+  u_set(props, "listParts", zxv_record("extra", extra, "told", told));
+  if (u_is_function(make)) {
+    return zxv_call3(clone_element, u_eval(zxv_call1(make, props)),
+                     zxv_record("children", rows), zxv_undefined());
+  }
+  u_set(props, "children", rows);
+  return scroll_control(props);
 }

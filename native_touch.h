@@ -228,7 +228,8 @@ static int needs_capture(zx_value props) {
   return u_is_function(u_get(props, "onPressMove")) ||
          u_is_function(u_get(props, "onPressIn")) ||
          u_is_function(u_get(props, "onPressOut")) ||
-         u_is_function(u_get(props, "onLongPress"));
+         u_is_function(u_get(props, "onLongPress")) ||
+         !is_nothing(u_read(props, "pressRetentionOffset"));
 }
 
 static zx_value pressable_capture(zx_value props) {

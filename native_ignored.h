@@ -6,56 +6,36 @@
   "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\";\nexport interface "      \
   "JSXIgnored { View: IgnoredView; Text: \"adjustsFontSizeToFit\" | "                  \
   "\"android_hyphenationFrequency\" | \"dataDetectorType\" | \"onTextLayout\" | "      \
-  "\"pressRetentionOffset\" | \"selectionColor\" | \"textBreakStrategy\"; Image: "     \
-  "IgnoredView | \"blurRadius\" | \"tintColor\"; ImageBackground: IgnoredView | "      \
-  "\"blurRadius\" | \"height\" | \"tintColor\" | \"width\"; TextInput: "               \
-  "\"contextMenuHidden\" | \"disableFullscreenUI\" | "                                 \
+  "\"selectionColor\" | \"textBreakStrategy\"; Image: IgnoredView | "                  \
+  "\"blurRadius\" | \"tintColor\"; ImageBackground: IgnoredView | \"blurRadius\" "     \
+  "| \"tintColor\"; TextInput: \"contextMenuHidden\" | \"disableFullscreenUI\" | "     \
   "\"experimental_acceptDragAndDropTypes\" | \"importantForAutofill\" | "              \
   "\"inlineImageLeft\" | \"inlineImagePadding\" | \"nativeBackgroundAndroid\" | "      \
-  "\"nativeForegroundAndroid\" | \"onClick\" | \"onContentSizeChange\" | "             \
-  "\"onScroll\" | \"returnKeyLabel\" | \"selectionHandleColor\" | "                    \
-  "\"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | "                    \
-  "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
-  "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "                       \
-  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollViewRef\" | "              \
-  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; FlatList: "               \
+  "\"nativeForegroundAndroid\" | \"onContentSizeChange\" | \"onScroll\" | "            \
+  "\"returnKeyLabel\" | \"selectionHandleColor\" | \"textBreakStrategy\"; "            \
+  "ScrollView: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "       \
+  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "           \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" "      \
+  "| \"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; FlatList: "             \
   "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
-  "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
-  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "                              \
-  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
-  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
-  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderStart\" | "            \
-  "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
-  "| \"scrollViewRef\" | \"scrollsChildToFocus\" | "                                   \
+  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "           \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" "      \
+  "| \"progressViewOffset\" | \"scrollsChildToFocus\" | "                              \
   "\"stickyHeaderHiddenOnScroll\"; VirtualizedList: \"StickyHeaderComponent\" | "      \
-  "\"disableScrollViewPanResponder\" | \"endFillColor\" | "                            \
-  "\"experimental_endDraggingSensitivityMultiplier\" | \"fadingEdgeLength\" | "        \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | \"nextFocusDown\" "     \
-  "| \"nextFocusForward\" | \"nextFocusLeft\" | \"nextFocusRight\" | "                 \
-  "\"nextFocusUp\" | \"onKeyboardDidHide\" | \"onKeyboardDidShow\" | "                 \
+  "\"disableScrollViewPanResponder\" | \"endFillColor\" | \"fadingEdgeLength\" | "     \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | "                       \
   "\"onResponderStart\" | \"persistentScrollbar\" | \"progressViewOffset\" | "         \
-  "\"renderScrollComponent\" | \"scrollViewRef\" | \"scrollsChildToFocus\" | "         \
-  "\"stickyHeaderHiddenOnScroll\"; SectionList: \"SectionSeparatorComponent\" | "      \
+  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; SectionList: "            \
   "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | "                   \
-  "\"endFillColor\" | \"experimental_endDraggingSensitivityMultiplier\" | "            \
-  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "                              \
-  "\"nativeForegroundAndroid\" | \"nextFocusDown\" | \"nextFocusForward\" | "          \
-  "\"nextFocusLeft\" | \"nextFocusRight\" | \"nextFocusUp\" | "                        \
-  "\"onKeyboardDidHide\" | \"onKeyboardDidShow\" | \"onResponderStart\" | "            \
-  "\"persistentScrollbar\" | \"progressViewOffset\" | \"renderScrollComponent\" "      \
-  "| \"scrollViewRef\" | \"scrollsChildToFocus\" | "                                   \
+  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | "           \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" "      \
+  "| \"progressViewOffset\" | \"scrollsChildToFocus\" | "                              \
   "\"stickyHeaderHiddenOnScroll\"; Pressable: IgnoredView | "                          \
-  "\"android_disableSound\" | \"onClick\" | \"pressRetentionOffset\"; "                \
-  "TouchableOpacity: \"hostRef\" | \"pressRetentionOffset\" | "                        \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableHighlight: "           \
-  "\"hostRef\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "              \
-  "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"pressRetentionOffset\" | "      \
-  "\"screenReaderFocusable\" | \"touchSoundDisabled\"; TouchableNativeFeedback: "      \
-  "\"background\" | \"pressRetentionOffset\" | \"screenReaderFocusable\" | "           \
-  "\"style\" | \"touchSoundDisabled\" | \"useForeground\"; Button: "                   \
-  "\"touchSoundDisabled\"; Switch: IgnoredView; ActivityIndicator: IgnoredView; "      \
-  "ProgressBarAndroid: IgnoredView; Modal: \"modalRef\" | "                            \
-  "\"navigationBarTranslucent\" | \"statusBarTranslucent\"; RefreshControl: "          \
-  "IgnoredView | \"style\"; KeyboardAvoidingView: IgnoredView; "                       \
+  "\"android_disableSound\"; TouchableOpacity: \"touchSoundDisabled\"; "               \
+  "TouchableHighlight: \"touchSoundDisabled\"; TouchableWithoutFeedback: "             \
+  "\"touchSoundDisabled\"; TouchableNativeFeedback: \"background\" | "                 \
+  "\"touchSoundDisabled\" | \"useForeground\"; Button: \"touchSoundDisabled\"; "       \
+  "Switch: IgnoredView; ActivityIndicator: IgnoredView; ProgressBarAndroid: "          \
+  "IgnoredView; Modal: \"navigationBarTranslucent\" | \"statusBarTranslucent\"; "      \
+  "RefreshControl: IgnoredView; KeyboardAvoidingView: IgnoredView; "                   \
   "DrawerLayoutAndroid: IgnoredView | \"statusBarBackgroundColor\"; }\n"

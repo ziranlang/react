@@ -223,20 +223,39 @@ static void notify_press(zx_value owner, zx_value config, zx_value event, int do
 static zx_value press_out(zx_value token, zx_value ignored) {
   (void)ignored;
   zx_value owner = u_get(token, "owner");
-  if (zxv_equal(u_get(owner, "leaving"), token)) {
-    u_set(owner, "leaving", zxv_undefined());
+  /* As in React Native, a finger that comes back doesn't take the release back. */
+  if (!zxv_truth(u_get(token, "dropped")) && u_is_object(u_get(owner, "current"))) {
     notify_press(owner, u_get(token, "config"), u_get(token, "event"), 0);
   }
   return zxv_undefined();
 }
 
+static void press_forgets(zx_value owner) {
+  zx_value leaving = u_get(owner, "leaving");
+  if (u_is_object(leaving)) {
+    u_set(leaving, "dropped", zxv_boolean(1));
+    u_set(owner, "leaving", zxv_undefined());
+  }
+}
+
+static void press_enter(zx_value token, zx_value event) {
+  zx_value owner = u_get(token, "owner");
+  if (zxv_truth(u_get(token, "shown"))) {
+    return;
+  }
+  u_set(token, "shown", zxv_boolean(1));
+  u_number(token, "time", zxv_now());
+  notify_press(owner, u_get(owner, "current"), event, 1);
+}
+
+/* The delay before a press shows is over. A finger that left shows it on its return. */
 static zx_value press_in(zx_value token, zx_value ignored) {
   (void)ignored;
-  zx_value owner = u_get(token, "owner");
-  if (zxv_equal(u_get(owner, "active"), token) && !zxv_truth(u_get(token, "shown"))) {
-    u_set(token, "shown", zxv_boolean(1));
-    u_number(token, "time", zxv_now());
-    notify_press(owner, u_get(owner, "current"), u_get(token, "event"), 1);
+  if (zxv_equal(u_get(u_get(token, "owner"), "active"), token)) {
+    u_set(token, "ready", zxv_boolean(1));
+    if (!zxv_truth(u_get(token, "outside"))) {
+      press_enter(token, u_get(token, "event"));
+    }
   }
   return zxv_undefined();
 }
@@ -246,13 +265,67 @@ static void press_leave(zx_value token, zx_value event) {
   double shown = zxv_now() - u_num(token, "time"),
          delay = fmax(press_delay(config, "minPressDuration", 0, 130) - shown,
                       press_delay(config, "delayPressOut", 0, 0));
-  u_set(token, "config", config);
-  u_set(token, "event", event);
-  u_set(owner, "leaving", token);
+  zx_value leaving = zxv_record("owner", owner, "config", config, "event", event);
+  u_set(token, "shown", zxv_boolean(0));
+  u_set(owner, "leaving", leaving);
   if (delay > 0) {
-    after_delay(delay, press_out, token);
+    after_delay(delay, press_out, leaving);
   } else {
-    press_out(token, zxv_undefined());
+    press_out(leaving, zxv_undefined());
+  }
+}
+
+/* The box of the view that hears of a new contact. */
+static zx_value press_box;
+
+static double press_side(zx_value rect, const char *side, double usual) {
+  zx_value value = u_is_object(rect) ? u_get(rect, side) : rect;
+  return zxv_is_number(value) ? u_value_number(value) : usual;
+}
+
+/* How far the finger may go. React Native adds the slop of the view and a margin that
+ * the program can choose. Without a known box a press never leaves. */
+static int press_holds(zx_value owner, zx_value config, zx_value data) {
+  zx_value box = u_get(owner, "box"), slop = u_read(config, "hitSlop"),
+           margin = u_read(config, "pressRetentionOffset"),
+           touches = u_get(data, "touches"), point = data;
+  if (!u_is_object(box)) {
+    return 1;
+  }
+  if (is_nothing(margin)) {
+    margin = u_read(config, "pressRectOffset");
+  }
+  if (u_length(touches)) {
+    point = u_at(touches, 0);
+  }
+  double x = u_num(point, "pageX") - u_num(box, "x"),
+         y = u_num(point, "pageY") - u_num(box, "y");
+  return x > -press_side(slop, "left", 0) - press_side(margin, "left", 20) &&
+         y > -press_side(slop, "top", 0) - press_side(margin, "top", 20) &&
+         x < u_num(box, "width") + press_side(slop, "right", 0) +
+                 press_side(margin, "right", 20) &&
+         y < u_num(box, "height") + press_side(slop, "bottom", 0) +
+                 press_side(margin, "bottom", 30);
+}
+
+static void press_moves(zx_value token, zx_value config, zx_value event) {
+  zx_value owner = u_get(token, "owner"),
+           from = u_get(u_get(token, "event"), "nativeEvent"),
+           to = u_get(event, "nativeEvent");
+  if (!u_is_object(from) || !u_is_object(to)) {
+    return;
+  }
+  int outside = !press_holds(owner, config, to);
+  if (outside || hypot(u_num(to, "pageX") - u_num(from, "pageX"),
+                       u_num(to, "pageY") - u_num(from, "pageY")) > 10) {
+    /* It can't become a long press any more. */
+    u_set(token, "moved", zxv_boolean(1));
+  }
+  u_set(token, "outside", zxv_boolean(outside));
+  if (outside && zxv_truth(u_get(token, "shown"))) {
+    press_leave(token, event);
+  } else if (!outside && zxv_truth(u_get(token, "ready"))) {
+    press_enter(token, event);
   }
 }
 
@@ -282,7 +355,8 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
     zx_value token = zxv_record("event", event, "owner", owner);
     u_set(owner, "active", token);
     u_set(owner, "long", zxv_boolean(0));
-    u_set(owner, "leaving", zxv_undefined());
+    u_set(owner, "box", press_box);
+    press_forgets(owner);
     double in = press_delay(config, "delayPressIn", 0, 0);
     if (in > 0) {
       after_delay(in, press_in, token);
@@ -300,18 +374,13 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
   if (u_is(kind, "onResponderMove")) {
     call_responder(config, "onPressMove", event);
     if (u_is_object(token)) {
-      zx_value from = u_get(u_get(token, "event"), "nativeEvent"),
-               to = u_get(event, "nativeEvent");
-      if (u_is_object(from) && u_is_object(to) &&
-          hypot(u_num(to, "pageX") - u_num(from, "pageX"),
-                u_num(to, "pageY") - u_num(from, "pageY")) > 10) {
-        u_set(token, "moved", zxv_boolean(1));
-      }
+      press_moves(token, config, event);
     }
   } else if (u_is_object(token)) {
-    int release = u_is(kind, "onResponderRelease");
+    int release =
+        u_is(kind, "onResponderRelease") && !zxv_truth(u_get(token, "outside"));
     if (release) {
-      press_in(token, zxv_undefined());
+      press_enter(token, event);
     }
     u_set(owner, "active", zxv_undefined());
     if (zxv_truth(u_get(token, "shown"))) {
@@ -344,7 +413,7 @@ static zx_value clear_press(zx_value owner, zx_value ignored) {
   end_capture(owner);
   u_set(owner, "current", zxv_undefined());
   u_set(owner, "active", zxv_undefined());
-  u_set(owner, "leaving", zxv_undefined());
+  press_forgets(owner);
   return zxv_undefined();
 }
 
@@ -418,16 +487,15 @@ static zx_value captured_packet(zx_value owner, zx_value event, CapturePhase pha
       return zxv_boolean(0);
     }
     u_set(owner, "start", event);
+    press_box = u_get(event, "box");
     pressing = owner;
   }
   zx_value origin = u_get(owner, "start");
   if (!u_is_object(origin)) {
     return zxv_boolean(0);
   }
-  int cancel = phase == CAPTURE_CANCEL ||
-               fabs(u_num(event, "clientY") - u_num(origin, "clientY")) > 8 ||
-               fabs(u_num(event, "clientX") - u_num(origin, "clientX")) > 8;
-  int ended = cancel || phase == CAPTURE_UP;
+  /* The renderer cancels a press whose finger a list takes for scrolling. */
+  int cancel = phase == CAPTURE_CANCEL, ended = cancel || phase == CAPTURE_UP;
   if (ended) {
     end_capture(owner);
   }

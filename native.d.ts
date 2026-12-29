@@ -3838,11 +3838,10 @@ export interface JSXIgnored {
     | "android_hyphenationFrequency"
     | "dataDetectorType"
     | "onTextLayout"
-    | "pressRetentionOffset"
     | "selectionColor"
     | "textBreakStrategy";
   Image: IgnoredView | "blurRadius" | "tintColor";
-  ImageBackground: IgnoredView | "blurRadius" | "height" | "tintColor" | "width";
+  ImageBackground: IgnoredView | "blurRadius" | "tintColor";
   TextInput:
     | "contextMenuHidden"
     | "disableFullscreenUI"
@@ -3852,7 +3851,6 @@ export interface JSXIgnored {
     | "inlineImagePadding"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "onClick"
     | "onContentSizeChange"
     | "onScroll"
     | "returnKeyLabel"
@@ -3862,102 +3860,60 @@ export interface JSXIgnored {
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
     | "endFillColor"
-    | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll";
   FlatList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
     | "endFillColor"
-    | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "onKeyboardDidHide"
-    | "onKeyboardDidShow"
     | "onResponderStart"
     | "persistentScrollbar"
     | "progressViewOffset"
-    | "renderScrollComponent"
-    | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll";
   VirtualizedList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
     | "endFillColor"
-    | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "onKeyboardDidHide"
-    | "onKeyboardDidShow"
     | "onResponderStart"
     | "persistentScrollbar"
     | "progressViewOffset"
-    | "renderScrollComponent"
-    | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll";
   SectionList:
-    | "SectionSeparatorComponent"
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
     | "endFillColor"
-    | "experimental_endDraggingSensitivityMultiplier"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "nextFocusDown"
-    | "nextFocusForward"
-    | "nextFocusLeft"
-    | "nextFocusRight"
-    | "nextFocusUp"
-    | "onKeyboardDidHide"
-    | "onKeyboardDidShow"
     | "onResponderStart"
     | "persistentScrollbar"
     | "progressViewOffset"
-    | "renderScrollComponent"
-    | "scrollViewRef"
     | "scrollsChildToFocus"
     | "stickyHeaderHiddenOnScroll";
-  Pressable: IgnoredView | "android_disableSound" | "onClick" | "pressRetentionOffset";
-  TouchableOpacity:
-    "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
-  TouchableHighlight:
-    "hostRef" | "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
-  TouchableWithoutFeedback:
-    "pressRetentionOffset" | "screenReaderFocusable" | "touchSoundDisabled";
-  TouchableNativeFeedback:
-    | "background"
-    | "pressRetentionOffset"
-    | "screenReaderFocusable"
-    | "style"
-    | "touchSoundDisabled"
-    | "useForeground";
+  Pressable: IgnoredView | "android_disableSound";
+  TouchableOpacity: "touchSoundDisabled";
+  TouchableHighlight: "touchSoundDisabled";
+  TouchableWithoutFeedback: "touchSoundDisabled";
+  TouchableNativeFeedback: "background" | "touchSoundDisabled" | "useForeground";
   Button: "touchSoundDisabled";
   Switch: IgnoredView;
   ActivityIndicator: IgnoredView;
   ProgressBarAndroid: IgnoredView;
-  Modal: "modalRef" | "navigationBarTranslucent" | "statusBarTranslucent";
-  RefreshControl: IgnoredView | "style";
+  Modal: "navigationBarTranslucent" | "statusBarTranslucent";
+  RefreshControl: IgnoredView;
   KeyboardAvoidingView: IgnoredView;
   DrawerLayoutAndroid: IgnoredView | "statusBarBackgroundColor";
 }

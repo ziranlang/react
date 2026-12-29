@@ -137,6 +137,9 @@ static zx_value responds(int kind, zx_value props, zx_value args) {
       responder_blocks = press_lost = 0;
     }
   }
+  if (start) {
+    press_box = u_get(source, "box");
+  }
   int taken = u_is_object(responder_props);
   if (taken && responder.rank == rank) {
     responder_props = props;

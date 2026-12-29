@@ -364,6 +364,9 @@ static zx_value text(zx_value props) {
                         "onResponderGrant",   "onResponderMove",
                         "onResponderRelease", "onResponderTerminate"};
   if (text_presses(props)) {
+    if (!is_nothing(u_read(props, "pressRetentionOffset"))) {
+      return zxv_call1(captured_text, props);
+    }
     for (size_t i = 0; i < u_count(more); i++) {
       if (u_is_function(u_get(props, more[i]))) {
         return zxv_call1(captured_text, props);
@@ -779,6 +782,9 @@ static zx_value image_background(zx_value props) {
   u_set(picture, "key", zxv_undefined());
   u_set(picture, "ref", u_get(props, "imageRef"));
   zxv_delete_property(picture, zxv_string("children"));
+  /* The box decides the size of the picture. */
+  zxv_delete_property(picture, zxv_string("width"));
+  zxv_delete_property(picture, zxv_string("height"));
   zx_value backdrop =
       u_element(require_component(zxv_string("RCTImageView")), picture, zxv_array());
   zx_value children = content(props), layers = zxv_list(backdrop);
@@ -881,8 +887,33 @@ static void sticky_children(zx_value out, zx_value children, zx_value indices,
   }
 }
 
+/* A component around the scroll view of a list may want to hear of a scroll, too. */
+static zx_value both_scrolled(zx_value handlers, zx_value args) {
+  zx_value own = zxv_call(u_at(handlers, 0), args);
+  return zxv_boolean(zxv_truth(view_scrolled(u_at(handlers, 1), args)) ||
+                     zxv_truth(own));
+}
+
+/* A list has its rows, their headers and its own listeners ready. */
+static zx_value list_scroll_view(zx_value props, zx_value list) {
+  zx_value extra = zxv_object(), told = u_get(props, "onScroll");
+  if (u_is_object(u_get(props, "refreshMouse"))) {
+    merge(extra, u_get(props, "refreshMouse"));
+  }
+  merge(extra, u_get(list, "extra"));
+  if (u_is_function(told) && !zxv_equal(told, u_get(list, "told"))) {
+    u_set(extra, "onScroll",
+          zxv_bind(both_scrolled, zxv_list(u_get(extra, "onScroll"), told)));
+  }
+  return scroll_element(props, u_get(props, "children"), extra);
+}
+
 static zx_value scroll_view(zx_value props) {
-  zx_value forward = u_get(props, "onScroll"), extra = u_get(props, "refreshMouse");
+  zx_value forward = u_get(props, "onScroll"), extra = u_get(props, "refreshMouse"),
+           list = u_get(props, "listParts");
+  if (u_is_object(list)) {
+    return list_scroll_view(props, list);
+  }
   if (u_is_function(forward)) {
     extra = u_is_object(extra) ? extra : zxv_object();
     u_set(extra, "onScroll", zxv_bind(view_scrolled, forward));
@@ -2090,6 +2121,7 @@ static void zx_module_init(void) {
   zxv_export("ReactNativeVersion", rn_version());
   zxv_export("UTFSequence", utf_sequences());
   zxv_export("VirtualViewMode", view_modes());
+  section_row_view = zxv_call1(wrap_component, zxv_callback(section_row));
   zx_value sections = pure_list(section_list);
   zxv_export("SectionList", sections);
   zxv_export("VirtualizedSectionList", pure_list(virtual_sections));
@@ -2211,7 +2243,8 @@ static void zx_module_init(void) {
   drawer_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("DrawerLayoutAndroid",
              with_layout(zxv_call1(wrap_component, zxv_callback(drawer_view))));
-  zx_value dialog = zxv_callback(modal_box);
+  zx_value dialog =
+      u_get(handle_view("RCTModalHostView", zxv_callback(modal_box)), "component");
   u_push(anim_hosts, dialog);
   animated_dialog = anim_component(dialog);
   zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)));
