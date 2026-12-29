@@ -121,13 +121,13 @@ export declare const forwardRef: <T = any, P = any>(
 export declare function use(arg0: any): any;
 
 export declare const useContext: <T>(arg0: {
-  Provider: (arg0: { value: T; children: (() => any)[] }) => any;
+  Provider: (arg0: { value: T; children: (() => any)[] | {} | null }) => any;
   Consumer: (arg0: { children: (arg0: T) => any }) => any;
 }) => T;
 export declare const createContext: <T = any>(
   arg0: any
 ) => {
-  Provider: (arg0: { value: T; children: (() => any)[] }) => any;
+  Provider: (arg0: { value: T; children: (() => any)[] | {} | null }) => any;
   Consumer: (arg0: { children: (arg0: T) => any }) => any;
 };
 export declare const Children: ChildrenAPI;
