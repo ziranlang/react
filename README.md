@@ -344,5 +344,5 @@ for keyed children and Material UI.
   component lifetime. Store notifications are observed on the next host refresh.
 - `StrictMode`, `Profiler`, `cache`, `cacheSignal` and `useDebugValue` follow
   production client behavior. There is no development instrumentation, server
-  rendering or concurrent scheduler. Use ZX event props for view bindings. The [coverage report](https://ziran-lang.org/coverage#react) records the
+  rendering or concurrent scheduler. Use ZX event props for view bindings. The [coverage report](https://ziran.run/coverage#react) records the
   specific behaviors compared with upstream React.
