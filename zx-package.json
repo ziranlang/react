@@ -90,14 +90,14 @@
     }
   },
   "dependencies": {
-    "ziran/host": "698ba8d876e65051f6256eae79feebbe4aec81e8",
-    "ziran/audio": "d307596c442cd85a7a4585d47aa79949297674e2",
-    "ziran/image-folders": "2a7ec81df650eaf19290c43eaabc1fadeb2929e4",
+    "ziran/host": "bfcf9fed4a898c50f3cc25f411642e868f57c030",
+    "ziran/audio": "5bb8c0a8fbc432b50a7df5ab4bd0dc0d04319a46",
+    "ziran/image-folders": "3b8ca2d53fc0a89a6a217ce691c8304160d2c2d5",
     "ziran/json": "af6c2265c0bd88f08877d4dc8c01ed2efaab0a3e",
     "ziran/bytes": "c4f58ca2c8ae17dc8f2f0b802d8868a25685c79c",
-    "ziran/websocket": "ff51769f1f81ae3b1c43c95b9af6cc3f2fd16f21",
-    "ziran/scroll": "6763631a6815ac8377dd84749af1a61f6c68d46d",
-    "ziran/ui": "05f0c87c6ef50ac788fde0d4e97193c8cc82fd79"
+    "ziran/websocket": "98dbd587cddb1eacaa676c8418717438099d6bbf",
+    "ziran/scroll": "a6af8d942fda42b66ef6c5722b79e8a61c791039",
+    "ziran/ui": "45a4521f6cc24d3769f29a5f8191341b952f2f7a"
   },
   "assets": [
     "LICENSE",
