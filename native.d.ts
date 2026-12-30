@@ -3914,13 +3914,12 @@ export type FontVariant =
 
 export interface JSXIgnored {
   Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
-  Image: "blurRadius";
-  ImageBackground: "blurRadius";
   TextInput: "inlineImageLeft" | "inlineImagePadding" | "textBreakStrategy";
   ScrollView: "fadingEdgeLength";
   FlatList: "fadingEdgeLength";
   VirtualizedList: "fadingEdgeLength";
   SectionList: "fadingEdgeLength";
+  Pressable: "screenReaderFocusable";
   TouchableNativeFeedback: "useForeground";
   Modal: "navigationBarTranslucent" | "statusBarTranslucent";
 }

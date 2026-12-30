@@ -3,10 +3,9 @@
  * tests/coverage/react-native, which tries every property. */
 #define IGNORED_TYPES \
   "export interface JSXIgnored { Text: \"android_hyphenationFrequency\" | " \
-  "\"dataDetectorType\" | \"textBreakStrategy\"; Image: \"blurRadius\"; " \
-  "ImageBackground: \"blurRadius\"; TextInput: \"inlineImageLeft\" | " \
-  "\"inlineImagePadding\" | \"textBreakStrategy\"; ScrollView: " \
+  "\"dataDetectorType\" | \"textBreakStrategy\"; TextInput: \"inlineImageLeft\" " \
+  "| \"inlineImagePadding\" | \"textBreakStrategy\"; ScrollView: " \
   "\"fadingEdgeLength\"; FlatList: \"fadingEdgeLength\"; VirtualizedList: " \
-  "\"fadingEdgeLength\"; SectionList: \"fadingEdgeLength\"; " \
-  "TouchableNativeFeedback: \"useForeground\"; Modal: " \
+  "\"fadingEdgeLength\"; SectionList: \"fadingEdgeLength\"; Pressable: " \
+  "\"screenReaderFocusable\"; TouchableNativeFeedback: \"useForeground\"; Modal: " \
   "\"navigationBarTranslucent\" | \"statusBarTranslucent\"; }\n"

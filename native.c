@@ -876,6 +876,10 @@ static zx_value image(zx_value props) {
       u_set(out, "aria-label", alt);
     }
   }
+  zx_value blur = u_read(props, "blurRadius");
+  if (zxv_is_number(blur)) {
+    u_set(out, "imageBlur", blur);
+  }
   if (!u_is_object(picture)) {
     /* Until there is a picture, the box shows its background and border. It is a
      * picture for a screen reader all the same. */
