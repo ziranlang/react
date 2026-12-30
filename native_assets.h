@@ -46,7 +46,16 @@ static zx_value packager_asset(zx_value asset) {
   if (u_is_undefined(asset)) {
     return zxv_null();
   }
-  zx_value result = zxv_object(), scales = u_get(asset, "scales");
+  zx_value result = zxv_object(), scales = u_get(asset, "scales"),
+           resolver = u_get(asset, "resolver");
+  if (!is_nothing(resolver) && !u_is(resolver, "android") &&
+      !u_is(resolver, "generic")) {
+    zx_value text = zxv_string("Don't know how to get asset via provided resolver: ");
+    text =
+        zxv_concat(zxv_concat(text, zxv_to_string(resolver)), zxv_string("\nAsset: "));
+    zxv_throw(zxv_error(zxv_concat(text, zxv_json_stringify(asset))));
+    return zxv_undefined();
+  }
   merge(result, asset);
   double picked = 1;
   for (size_t i = 0; i < u_length(scales); i++) {

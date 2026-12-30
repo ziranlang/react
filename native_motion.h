@@ -250,6 +250,68 @@ static zx_value new_node(void) {
   return derived_node(zxv_object());
 }
 
+/* Collects the values in MAPPING with the way to each inside a native event. */
+static void motion_paths(zx_value mapping, zx_value path, zx_value found) {
+  if (!u_is_object(mapping)) {
+    return;
+  }
+  int pair = u_is_object(u_get(mapping, "x")) && u_is_object(u_get(mapping, "y"));
+  if (!pair && u_is_function(u_get(mapping, "setValue"))) {
+    u_push(found, zxv_record("path", path, "channel", mapping));
+    return;
+  }
+  int both = pair && u_is_function(u_get(mapping, "setValue"));
+  zx_value keys = both ? zxv_list(zxv_string("x"), zxv_string("y")) : zxv_keys(mapping);
+  for (size_t i = 0; i < u_length(keys); i++) {
+    zx_value key = u_at(keys, i);
+    motion_paths(zxv_get(mapping, key), zxv_method1(path, "concat", key), found);
+  }
+}
+
+/* Puts ENTRIES among the values that the event NAME of a mounted view drives, or takes
+ * them away. The listener of the view stays as it is. */
+static void motion_drives(zx_value view, zx_value name, zx_value entries, int add) {
+  if (!u_is_object(view)) {
+    return;
+  }
+  zx_value events = u_get(view, "events"), before = zxv_get(events, name),
+           kept = zxv_array();
+  for (size_t i = 0; i < u_length(before); i++) {
+    if (!zxv_truth(zxv_method1(entries, "includes", u_at(before, i)))) {
+      u_push(kept, u_at(before, i));
+    }
+  }
+  for (size_t i = 0; add && i < u_length(entries); i++) {
+    u_push(kept, u_at(entries, i));
+  }
+  zxv_set(events, name, kept);
+  if ((u_length(kept) > 0) != (u_length(before) > 0)) {
+    zxv_call1(u_get(view, "refreshEvents"), zxv_object());
+  }
+}
+
+static zx_value mounted_handle(zx_value ref);
+
+static zx_value motion_detach(zx_value link) {
+  motion_drives(u_get(link, "view"), u_get(link, "name"), u_get(link, "entries"), 0);
+  return zxv_undefined();
+}
+
+/* Lets the event NAME of a mounted view set the values of MAPPING. */
+static zx_value motion_attach(zx_value view, zx_value name, zx_value mapping) {
+  zx_value event = u_get(u_at(mapping, 0), "nativeEvent"), entries = zxv_array();
+  if (!u_is_object(event)) {
+    zxv_throw(zxv_error(
+        zxv_string("Native driven events only support animated values contained inside "
+                   "`nativeEvent`.")));
+  }
+  motion_paths(event, zxv_array(), entries);
+  zx_value link =
+      zxv_record("view", mounted_handle(view), "name", name, "entries", entries);
+  motion_drives(u_get(link, "view"), name, entries, 1);
+  return zxv_record("detach", zxv_bind(motion_detach, link));
+}
+
 static zx_value motion_event(zx_value mapping, zx_value options) {
   zx_value listener =
                u_is_object(options) ? u_get(options, "listener") : zxv_undefined(),
@@ -263,6 +325,65 @@ static zx_value motion_event(zx_value mapping, zx_value options) {
   return event;
 }
 
+static zx_value event_handler(zx_value event) {
+  return u_get(event, "_handler");
+}
+
+static zx_value event_listen(zx_value event, zx_value args) {
+  u_push(u_get(event, "_listeners"), u_at(args, 0));
+  return zxv_undefined();
+}
+
+static zx_value event_forget(zx_value event, zx_value args) {
+  zx_value listeners = u_get(event, "_listeners");
+  zx_value at = zxv_method1(listeners, "indexOf", u_at(args, 0));
+  if (u_value_number(at) >= 0) {
+    zxv_method2(listeners, "splice", at, zxv_number(1));
+  }
+  return zxv_undefined();
+}
+
+static zx_value event_native(zx_value event, const char *message) {
+  if (!zxv_truth(u_get(event, "__isNative"))) {
+    zxv_throw(zxv_error(zxv_string(message)));
+  }
+  return zxv_undefined();
+}
+
+static zx_value event_attach(zx_value event, zx_value args) {
+  event_native(event, "Only native driven events need to be attached.");
+  u_set(event, "_attachedEvent",
+        motion_attach(u_at(args, 0), u_at(args, 1), u_get(event, "_argMapping")));
+  return zxv_undefined();
+}
+
+static zx_value event_detach(zx_value event, zx_value args) {
+  (void)args;
+  event_native(event, "Only native driven events need to be detached.");
+  zx_value attached = u_get(event, "_attachedEvent");
+  return u_is_object(attached) ? zxv_method0(attached, "detach") : zxv_undefined();
+}
+
+/* The object behind Animated.event. Its handler sets the values itself, unless the
+ * event is native; then an attached view does. */
+static zx_value event_object(zx_value mapping, zx_value options) {
+  int native = u_is_object(options) && zxv_truth(u_get(options, "useNativeDriver"));
+  zx_value listener =
+               u_is_object(options) ? u_get(options, "listener") : zxv_undefined(),
+           listeners = u_is_function(listener) ? zxv_list(listener) : zxv_array(),
+           state = zxv_record("map", native ? zxv_array() : mapping, "listeners",
+                              listeners),
+           event = zxv_record("_argMapping", mapping, "_listeners", listeners,
+                              "__isNative", zxv_boolean(native), "_handler",
+                              zxv_bind(motion_packet, state));
+  u_set(event, "__getHandler", zxv_bind(event_handler, event));
+  u_set(event, "__addListener", zxv_bind(event_listen, event));
+  u_set(event, "__removeListener", zxv_bind(event_forget, event));
+  u_set(event, "__attach", zxv_bind(event_attach, event));
+  u_set(event, "__detach", zxv_bind(event_detach, event));
+  return event;
+}
+
 static zx_value motion_api(void) {
   zx_value api = animated();
   const char *groups[] = {"sequence", "parallel", "loop"};
@@ -273,10 +394,12 @@ static zx_value motion_api(void) {
   u_set(api, "delay", zxv_callback(motion_delay));
   zx_value event = optional_args(zxv_callback(motion_event));
   u_set(api, "event", event);
-  u_set(api, "Event", event);
+  u_set(api, "Event", optional_args(zxv_callback(event_object)));
+  u_set(api, "attachNativeEvent", zxv_callback(motion_attach));
   u_set(api, "forkEvent", zxv_callback(motion_fork));
   u_set(api, "unforkEvent", zxv_callback(motion_unfork));
   u_set(api, "Interpolation", zxv_callback(new_interpolation));
   u_set(api, "Node", zxv_callback(new_node));
+  name_classes(api);
   return api;
 }

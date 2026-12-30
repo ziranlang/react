@@ -5,6 +5,9 @@ static zx_value drawer_imperative, drawer_base;
 static zx_value drawer_progress(zx_value state, zx_value args) {
   zx_value offset = u_get(u_at(args, 0), "value");
   zxv_call1(u_get(state, "set"), offset);
+  if (u_is(u_get(u_get(state, "props"), "keyboardDismissMode"), "on-drag")) {
+    leave_field();
+  }
   zx_value host = u_get(state, "host"),
            payload = zxv_record("offset", offset, "target", u_get(host, "_nativeTag")),
            event = target_event(zxv_string("onDrawerSlide"), payload, EVENT_DIRECT);
@@ -122,7 +125,7 @@ static zx_value drawer_drag(zx_value binding, zx_value args) {
     if (!zxv_truth(u_get(state, "dragging")) && fabs(dx) > 8 && fabs(dx) > fabs(dy)) {
       u_set(state, "dragging", zxv_boolean(1));
       if (u_is(u_get(props, "keyboardDismissMode"), "on-drag")) {
-        host_sync(zxv_string("dismiss"), zxv_array());
+        leave_field();
       }
       call_responder(props, "onDrawerStateChanged", zxv_string("Dragging"));
     }

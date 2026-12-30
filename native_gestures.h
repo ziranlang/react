@@ -453,8 +453,34 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
   return zxv_undefined();
 }
 
+static int responder_walks;
+
+static zx_value press_measured(zx_value owner, zx_value args) {
+  double sum = 0;
+  for (size_t i = 0; i < 6; i++) {
+    sum += fabs(u_at_number(args, i));
+  }
+  /* Nothing but zeros comes from a view that is not laid out. */
+  if (sum) {
+    u_set(owner, "box",
+          zxv_record("x", u_at(args, 4), "y", u_at(args, 5), "width", u_at(args, 2),
+                     "height", u_at(args, 3)));
+  }
+  return zxv_undefined();
+}
+
 static zx_value pressability_packet(zx_value binding, zx_value args) {
-  return press_event(u_get(binding, "owner"), u_get(binding, "kind"), u_at(args, 0));
+  zx_value owner = u_get(binding, "owner"), kind = u_get(binding, "kind"),
+           result = press_event(owner, kind, u_at(args, 0));
+  if (!responder_walks && u_is(kind, "onResponderGrant")) {
+    /* A program passes its own event on, so the box is that of its view. */
+    zx_value view = u_get(u_at(args, 0), "currentTarget");
+    u_set(owner, "box", zxv_undefined());
+    if (u_is_object(view) && u_is_function(u_get(view, "measure"))) {
+      zxv_method1(view, "measure", zxv_bind(press_measured, owner));
+    }
+  }
+  return result;
 }
 
 /* A screen reader clicks without a pointer, which is a press. A click of a pointer has
@@ -482,7 +508,6 @@ static zx_value pressability_told(zx_value binding, zx_value args) {
 }
 
 static zx_value pressing;
-static int responder_walks;
 
 static void end_capture(zx_value owner) {
   if (zxv_equal(pressing, owner)) {

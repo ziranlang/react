@@ -2,9 +2,10 @@ zx_value permissions = zxv_record(
     "PERMISSIONS", permission_names(), "RESULTS",
     zxv_record("GRANTED", zxv_string("granted"), "DENIED", zxv_string("denied"),
                "NEVER_ASK_AGAIN", zxv_string("never_ask_again")),
-    "check", async_method("check"), "checkPermission", async_method("check"), "request",
-    async_method("request"), "requestPermission", zxv_callback(permission_asked),
-    "requestMultiple", async_method("requestMultiple"));
+    "check", zxv_callback(permission_check), "checkPermission",
+    zxv_callback(permission_check), "request", zxv_callback(permission_request),
+    "requestPermission", zxv_callback(permission_asked), "requestMultiple",
+    zxv_callback(permission_list));
 zxv_export("PermissionsAndroid", permissions);
 zxv_export("Alert", zxv_record("alert", zxv_bind(show_alert, zxv_undefined()), "prompt",
                                zxv_callback(alert_prompt)));
@@ -19,7 +20,7 @@ zxv_export("Vibration", zxv_record("vibrate", optional_args(zxv_callback(vibrate
 zx_value clipboard = zxv_record("getString", async_method("getString"), "setString",
                                 host_method("setString"));
 zxv_export("Clipboard", clipboard);
-desktop_services(toast, clipboard, permissions);
+desktop_services(toast, clipboard);
 zx_value linking =
     zxv_record("getInitialURL", async_method("getInitialURL"), "canOpenURL",
                zxv_bind(link_url, zxv_string("canOpenURL")), "openURL",
@@ -75,7 +76,6 @@ for (size_t i = 0; i < u_count(apple_settings); i++) {
 }
 zxv_export("AccessibilityInfo", accessibility);
 if (zxv_truth(android_host)) {
-  u_set(native_modules, "PermissionsAndroid", permissions);
   u_set(native_modules, "Clipboard", clipboard);
   u_set(native_modules, "ToastAndroid", toast);
   u_set(native_modules, "Appearance", appearance);

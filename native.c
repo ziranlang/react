@@ -308,8 +308,11 @@ static zx_value native_box(const char *tag, zx_value attrs, zx_value children) {
   return box;
 }
 
+static zx_value rippled(zx_value out, zx_value props, zx_value children);
+
 static zx_value view(zx_value props) {
-  return native_box("div", attributes(props, BOX_VIEW), content(props));
+  zx_value out = attributes(props, BOX_VIEW);
+  return native_box("div", out, rippled(out, props, content(props)));
 }
 
 static zx_value responder_told(zx_value packet, const char *name);
@@ -644,7 +647,7 @@ static zx_value text_input(zx_value props) {
     u_set(u_get(props, "fieldHandle"), "_field", state);
     u_set(state, "handle", u_get(props, "fieldHandle"));
   }
-  field_text(out, props, state, first);
+  field_text(out, props, state, field_children(props, state, first));
   field_selection(out, props, state);
   if (u_is_function(u_get(props, "onSelectionChange")) ||
       u_is_object(u_read(props, "selection"))) {
@@ -948,10 +951,12 @@ static zx_value view_scrolled(zx_value handler, zx_value args) {
 }
 
 static zx_value placed_content(int horizontal, zx_value children);
+static zx_value around_views(zx_value props, zx_value children);
 
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
   int horizontal = zxv_truth(u_read(props, "horizontal"));
-  children = placed_content(horizontal, children);
+  /* After the sticky headers were found among the children themselves. */
+  children = placed_content(horizontal, around_views(props, children));
   zx_value out = attributes(props, BOX_SCROLL);
   add_style(out, zxv_record("overflowX", zxv_string(horizontal ? "auto" : "hidden"),
                             "overflowY", zxv_string(horizontal ? "hidden" : "auto")));
@@ -1191,9 +1196,6 @@ static zx_value virtualized_list(zx_value props) {
  * Its inset is independent of padding. Shift a full-width strip right by 4dp
  * and leave its last 8dp clear to inset both ends without resizing the field. */
 static void field_underline(zx_value out, zx_value props) {
-  if (!zxv_truth(android_host)) {
-    return;
-  }
   zx_value rgba = color_rgba(u_read(props, "underlineColorAndroid"));
   if (!zxv_is_number(rgba)) {
     return;
@@ -1231,6 +1233,7 @@ static void field_underline(zx_value out, zx_value props) {
 #include "native_sections.h"
 #include "native_gestures.h"
 #include "native_responder.h"
+#include "native_ripple.h"
 #include "native_touch.h"
 #include "native_switch.h"
 #include "native_animated.h"
@@ -1522,6 +1525,9 @@ typedef struct AnimatedAPI {
       ZX_OPTIONAL zx_value config);
   zx_value (*forkEvent)(zx_value event, zx_value listener);
   void (*unforkEvent)(zx_value event, zx_value listener);
+  zx_value (*attachNativeEvent)(
+      zx_value view, const char *event,
+      ZX_ARRAY zx_value mapping);
 } AnimatedAPI;
 
 // clang-format on
@@ -1948,8 +1954,8 @@ static void zx_module_init(void) {
       "GestureResponderEvent) => any) | null; onHoverIn?: ((event: any) => any) | "
       "null; onHoverOut?: ((event: any) => any) | null; pressRetentionOffset?: "
       "Insets | null; android_disableSound?: boolean | null; android_ripple?: { "
-      "color?: ColorValue; borderless?: boolean; radius?: number; foreground?: "
-      "boolean } | null; unstable_pressDelay?: number | null; }\n"
+      "color?: ColorValue; borderless?: boolean; radius?: number; alpha?: number; "
+      "foreground?: boolean } | null; unstable_pressDelay?: number | null; }\n"
       "export interface PressableStateCallbackType { readonly pressed: boolean; "
       "}\n"
       "export interface PressableProps extends PressProps { style?: "
@@ -2370,7 +2376,8 @@ static void zx_module_init(void) {
       "void; getConstants(): { isRTL: boolean; doLeftAndRightSwapInRTL: boolean; "
       "localeIdentifier?: string | null }; };\n"
       "export declare const processColor: (color: any) => any;\n"
-      "export declare const PlatformColor: (...names: string[]) => string;\n"
+      "export declare const PlatformColor: (...names: (string | { fallback: string "
+      "})[]) => string;\n"
       "export declare const Dimensions: { get(name: \"window\" | \"screen\"): "
       "ScaledSize; set(dims: any): void; addEventListener(event: \"change\", "
       "listener: (dims: { window: ScaledSize; screen: ScaledSize }) => any): "
@@ -2459,6 +2466,8 @@ static void zx_module_init(void) {
   refreshing_scroll = taken_over(zxv_callback(refresh_view));
   refresh_disc_view = zxv_call1(wrap_component, zxv_callback(refresh_disc));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
+  ripples = zxv_object();
+  ripple_layer_view = zxv_call1(wrap_component, zxv_callback(ripple_layer));
   ripple_button = touch_native();
   zxv_export("TouchableNativeFeedback", ripple_button);
   scroll_place = zxv_import("ziran/scroll", "scrollTo");
@@ -2530,8 +2539,7 @@ static void zx_module_init(void) {
   drawer_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("DrawerLayoutAndroid",
              with_layout(zxv_call1(wrap_component, zxv_callback(drawer_view))));
-  zx_value dialog =
-      u_get(handle_view("RCTModalHostView", zxv_callback(modal_box)), "component");
+  zx_value dialog = register_view("RCTModalHostView", zxv_callback(modal_box));
   u_push(anim_hosts, dialog);
   animated_dialog = anim_component(dialog);
   zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)));

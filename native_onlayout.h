@@ -75,6 +75,8 @@ static int told_contents(zx_value handle, zx_value place) {
           zxv_record("width", u_get(place, "width"), "height", u_get(place, "height")));
     u_set(payload, "velocity", zxv_record("x", none, "y", none));
     u_set(payload, "target", u_get(handle, "_nativeTag"));
+    u_number(payload, "timestamp", zxv_now());
+    u_set(payload, "responderIgnoreScroll", zxv_boolean(1));
     notify_target(
         scrolled,
         event_from(target_event(zxv_string("onScroll"), payload, EVENT_DIRECT), place));

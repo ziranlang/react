@@ -12,7 +12,7 @@ static zx_value selectable(zx_value borderless, zx_value args) {
 }
 
 static zx_value foreground_available(void) {
-  return zxv_boolean(zxv_truth(android_host) && system_version() >= 23);
+  return zxv_boolean(1);
 }
 
 static zx_value ripple_view(zx_value props) {
@@ -21,7 +21,7 @@ static zx_value ripple_view(zx_value props) {
   zx_value node = component ? child : touch_without_feedback(props),
            attrs = u_get(node, "props"),
            id = component ? view_id(props) : u_get(attrs, "id"),
-           config = touch_config(props);
+           config = touch_config(props), spec = u_read(props, "background");
   if (component && !zxv_is_string(id)) {
     id = u_read(props, "testID");
   }
@@ -31,16 +31,25 @@ static zx_value ripple_view(zx_value props) {
   if (!zxv_is_string(id)) {
     id = own_id(slot);
   }
-  /* Only Android drives a native ripple. Every host dispatches the press. */
-  if (zxv_truth(android_host)) {
-    ripple_handlers(config, id, props, u_get(props, "background"));
+  if (u_is_undefined(spec)) {
+    spec = selectable(zxv_boolean(0), zxv_array());
+  }
+  const char *place = zxv_equal(u_read(props, "useForeground"), zxv_boolean(1))
+                          ? "nativeForegroundAndroid"
+                          : "nativeBackgroundAndroid";
+  if (u_is_object(spec)) {
+    ripple_handlers(config, id, props);
   }
   if (component) {
     u_set(config, "id", id);
+    u_set(config, place, spec);
     return component_child(config, child);
   }
   u_set(attrs, "id", id);
   capture_press(attrs, config);
+  zx_value view = zxv_object();
+  u_set(view, place, spec);
+  u_set(node, "children", rippled(attrs, view, u_get(node, "children")));
   return node;
 }
 

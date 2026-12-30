@@ -34,13 +34,22 @@ static zx_value handle_bounds(zx_value ref) {
   return u_is_object(mounted) ? zxv_bounds(u_get(mounted, "_id")) : zxv_undefined();
 }
 
-/* The first pair is relative to the parent, the last one to the window. */
+static int is_dialog(zx_value ref) {
+  zx_value trail = element_trail(mounted_handle(ref));
+  return u_is_object(trail) &&
+         u_is(u_get(u_at(u_get(trail, "nodes"), 0), "tag"), "dialog");
+}
+
+/* The first pair is relative to the parent, the last one to the window. A dialog has a
+ * window of its own and starts there. */
 static zx_value measure_view(zx_value ref, zx_value fn) {
   zx_value bounds = handle_bounds(ref);
   if (!u_is_object(bounds)) {
     return zxv_call0(fn);
   }
-  return zxv_call(fn, zxv_list(u_get(bounds, "offsetX"), u_get(bounds, "offsetY"),
+  int apart = is_dialog(ref);
+  return zxv_call(fn, zxv_list(apart ? zxv_number(0) : u_get(bounds, "offsetX"),
+                               apart ? zxv_number(0) : u_get(bounds, "offsetY"),
                                u_get(bounds, "width"), u_get(bounds, "height"),
                                u_get(bounds, "x"), u_get(bounds, "y")));
 }
@@ -510,8 +519,20 @@ static zx_value require_component(zx_value name) {
 }
 
 static zx_value codegen_view(zx_value name, zx_value options) {
-  zx_value paper =
-      u_is_object(options) ? u_get(options, "paperComponentName") : zxv_undefined();
+  zx_value paper = zxv_undefined(), older = zxv_undefined();
+  if (u_is_object(options)) {
+    paper = u_get(options, "paperComponentName");
+    older = u_get(options, "paperComponentNameDeprecated");
+  }
+  /* The older name is only for a host without the new one. */
+  if (!is_nothing(older)) {
+    paper = u_is_object(zxv_get(managers, name)) ? name : older;
+    if (!u_is_object(zxv_get(managers, paper))) {
+      zx_value text =
+          zxv_concat(zxv_string("Failed to find native component for either "), name);
+      zxv_throw(zxv_error(zxv_concat(u_suffix(text, " or "), older)));
+    }
+  }
   return require_component(zxv_is_string(paper) ? paper : name);
 }
 
@@ -642,14 +663,7 @@ static zx_value view_at(zx_value tag, zx_value point, zx_value done) {
                                  u_get(bounds, "height")));
 }
 
-static zx_value accessibility_code(zx_value tag, zx_value code) {
-  enum { VIEW_FOCUSED = 8 };
-
-  zx_value view = mounted_handle(tag);
-  return u_is_object(view) && u_value_number(code) == VIEW_FOCUSED
-             ? ref_focus(zxv_undefined(), zxv_list(view))
-             : zxv_undefined();
-}
+static zx_value accessibility_code(zx_value tag, zx_value code);
 
 static zx_value manager_nothing(void) {
   return zxv_undefined();

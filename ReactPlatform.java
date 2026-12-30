@@ -10,14 +10,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.Rect;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Trace;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -27,11 +25,12 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.AccessibilityNodeProvider;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.util.HashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -47,7 +46,6 @@ public final class ReactPlatform {
     public ReactPictures pictureReader() {
         return pictures;
     }
-    private final HashMap<String, RippleDrawable> ripples = new HashMap<>();
     private final AtomicReference<Activity> window;
     private final AtomicInteger next = new AtomicInteger();
     private final ConcurrentHashMap<Integer, JSONObject> replies =
@@ -65,31 +63,76 @@ public final class ReactPlatform {
         return (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)
             != 0;
     }
-    private TextView logBanner;
-    private void updateLog(Activity current, String text, boolean error) {
-        if (logBanner != null && logBanner.getParent() instanceof ViewGroup) {
-            ((ViewGroup) logBanner.getParent()).removeView(logBanner);
-        }
-        logBanner = null;
-        if (text == null || closed || !debuggable())
+    /** Asks the scene inside VIEW to tell the screen reader of an event. */
+    private static boolean tellReader(View view, Bundle event) {
+        AccessibilityNodeProvider nodes = view.getAccessibilityNodeProvider();
+        if (nodes != null
+            && nodes.performAction(AccessibilityNodeProvider.HOST_VIEW_ID, 0, event))
+            return true;
+        if (view instanceof ViewGroup)
+            for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
+                if (tellReader(((ViewGroup) view).getChildAt(i), event))
+                    return true;
+        return false;
+    }
+    private LinearLayout logBanners;
+    /**
+     * Shows the newest warning and the newest error at the lower end, and OPENED in
+     * full.
+     */
+    private void updateLog(Activity current, JSONArray notices, JSONObject opened)
+        throws JSONException {
+        if (logBanners != null && logBanners.getParent() instanceof ViewGroup)
+            ((ViewGroup) logBanners.getParent()).removeView(logBanners);
+        logBanners = null;
+        if (closed || !debuggable())
             return;
-        TextView banner = new TextView(current);
+        if (opened != null)
+            openLog(current, opened);
+        if (notices.length() == 0)
+            return;
+        LinearLayout banners = new LinearLayout(current);
+        banners.setOrientation(LinearLayout.VERTICAL);
         int inset = Math.round(14 * current.getResources().getDisplayMetrics().density);
-        banner.setPadding(inset, inset, inset, inset);
-        banner.setTextColor(0xffffffff);
-        banner.setBackgroundColor(error ? 0xffa61d33 : 0xff714600);
-        banner.setText(text);
-        banner.setMaxLines(2);
-        banner.setOnClickListener(v
-            -> new AlertDialog.Builder(current)
-                .setTitle(error ? "Error" : "Warning")
-                .setMessage(text)
-                .setPositiveButton(android.R.string.ok, null)
-                .show());
-        current.addContentView(banner,
+        for (int i = 0; i < notices.length(); i++) {
+            JSONObject notice = notices.getJSONObject(i);
+            int total = notice.getInt("total");
+            TextView banner = new TextView(current);
+            banner.setPadding(inset, inset, inset, inset);
+            banner.setTextColor(0xffffffff);
+            banner.setBackgroundColor(
+                notice.getString("level").equals("error") ? 0xffa61d33 : 0xff714600);
+            banner.setText((total > 1 ? total + "  " : "!  ")
+                + notice.getString("text").replace('\n', ' '));
+            banner.setSingleLine(true);
+            banner.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            banner.setOnClickListener(v -> openLog(current, notice));
+            banners.addView(banner,
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        current.addContentView(banners,
             new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-        logBanner = banner;
+        logBanners = banners;
+    }
+    private static void openLog(Activity current, JSONObject log) {
+        StringBuilder text = new StringBuilder(log.optString("text"));
+        String[][] traces = {
+            {"stack", "Call Stack:"}, {"componentStack", "Component Stack:"}};
+        for (String[] trace : traces) {
+            JSONArray lines = log.optJSONArray(trace[0]);
+            if (lines == null || lines.length() == 0)
+                continue;
+            text.append("\n\n").append(trace[1]);
+            for (int i = 0; i < lines.length(); i++)
+                text.append('\n').append(lines.optString(i));
+        }
+        new AlertDialog.Builder(current)
+            .setTitle(log.optString("title"))
+            .setMessage(text)
+            .setPositiveButton(android.R.string.ok, null)
+            .show();
     }
     private void developerMenu(Activity a, int id, JSONArray args)
         throws JSONException {
@@ -299,29 +342,7 @@ public final class ReactPlatform {
             .add(f, "react-permission-" + id)
             .commit();
         a.getFragmentManager().executePendingTransactions();
-        JSONObject why = args.optJSONObject(1);
-        if (single && why != null && a.shouldShowRequestPermissionRationale(names[0])) {
-            AlertDialog.Builder dialog = new AlertDialog.Builder(a)
-                                             .setTitle(why.getString("title"))
-                                             .setMessage(why.getString("message"))
-                                             .setCancelable(false);
-            for (int i = 0; i < 3; i++) {
-                String key = new String[] {
-                    "buttonPositive", "buttonNegative", "buttonNeutral"}[i];
-                if (!why.has(key))
-                    continue;
-                android.content.DialogInterface.OnClickListener listener =
-                    (d, which) -> f.requestPermissions(names, 1);
-                if (i == 0)
-                    dialog.setPositiveButton(why.getString(key), listener);
-                if (i == 1)
-                    dialog.setNegativeButton(why.getString(key), listener);
-                if (i == 2)
-                    dialog.setNeutralButton(why.getString(key), listener);
-            }
-            dialog.show();
-        } else
-            f.requestPermissions(names, 1);
+        f.requestPermissions(names, 1);
     }
     private void alert(Activity a, int id, JSONArray args) throws JSONException {
         AlertDialog.Builder dialog = new AlertDialog.Builder(a)
@@ -579,8 +600,9 @@ public final class ReactPlatform {
                 for (int i = 0; i < args.length(); i++) {
                     String name = args.getString(i);
                     boolean attr = name.startsWith("?");
-                    if (attr || name.startsWith("@"))
-                        name = name.substring(1);
+                    if (!attr && !name.startsWith("@"))
+                        continue;
+                    name = name.substring(1);
                     int id = resources.getIdentifier(
                         name, attr ? "attr" : "color", a.getPackageName());
                     if (id == 0)
@@ -601,13 +623,17 @@ public final class ReactPlatform {
                         return Build.VERSION.SDK_INT >= 23 ? a.getColor(id)
                                                            : resources.getColor(id);
                 }
-                throw new IllegalArgumentException("Unknown platform color");
+                return null;
             }
             case "logBox": {
                 Activity current = activity();
-                String text = args.isNull(0) ? null : args.getString(0);
-                current.runOnUiThread(
-                    () -> updateLog(current, text, args.optBoolean(1)));
+                current.runOnUiThread(() -> {
+                    try {
+                        updateLog(current, args.getJSONArray(0), args.optJSONObject(1));
+                    } catch (JSONException error) {
+                        android.util.Log.e("ReactPlatform", "log notices", error);
+                    }
+                });
                 return null;
             }
             case "decodeText":
@@ -631,60 +657,6 @@ public final class ReactPlatform {
                     throw new IllegalStateException("Developer reload unavailable");
                 Activity current = activity();
                 current.getWindow().getDecorView().post(current::recreate);
-                return null;
-            }
-            case "startRipple":
-            case "releaseRipple": {
-                Activity current = activity();
-                View content = current.findViewById(android.R.id.content);
-                String id = args.getString(0);
-                JSONObject box = args.optJSONObject(1);
-                float scale = current.getResources().getDisplayMetrics().density;
-                boolean start = op.equals("startRipple");
-                current.runOnUiThread(() -> {
-                    RippleDrawable old = ripples.remove(id);
-                    if (old != null) {
-                        old.setState(new int[0]);
-                        content.postDelayed(
-                            () -> content.getOverlay().remove(old), 450);
-                    }
-                    if (!start || closed || box == null)
-                        return;
-                    int x = Math.round((float) box.optDouble("x") * scale),
-                        y = Math.round((float) box.optDouble("y") * scale);
-                    int width = Math.round((float) box.optDouble("width") * scale),
-                        height = Math.round((float) box.optDouble("height") * scale);
-                    // The two grays of Android's own light and dark theme.
-                    int gray = (current.getResources().getConfiguration().uiMode
-                                   & Configuration.UI_MODE_NIGHT_MASK)
-                            == Configuration.UI_MODE_NIGHT_YES
-                        ? 0x33ffffff
-                        : 0x1f000000;
-                    int color = args.optInt(4, gray);
-                    RippleDrawable ripple =
-                        new RippleDrawable(ColorStateList.valueOf(color), null,
-                            args.optBoolean(5) ? null : new ColorDrawable(0xffffffff));
-                    ripple.setBounds(x, y, x + width, y + height);
-                    if (Build.VERSION.SDK_INT >= 23 && !args.isNull(6))
-                        ripple.setRadius(Math.round((float) args.optDouble(6) * scale));
-                    content.getOverlay().add(ripple);
-                    ripple.setHotspot((float) args.optDouble(2) * scale,
-                        (float) args.optDouble(3) * scale);
-                    ripple.setState(new int[] {
-                        android.R.attr.state_enabled, android.R.attr.state_pressed});
-                    ripples.put(id, ripple);
-                });
-                return null;
-            }
-            case "moveRipple": {
-                Activity current = activity();
-                float scale = current.getResources().getDisplayMetrics().density;
-                current.runOnUiThread(() -> {
-                    RippleDrawable ripple = ripples.get(args.optString(0));
-                    if (ripple != null)
-                        ripple.setHotspot((float) args.optDouble(1) * scale,
-                            (float) args.optDouble(2) * scale);
-                });
                 return null;
             }
             case "traceEnabled":
@@ -903,6 +875,15 @@ public final class ReactPlatform {
                         -> target.getWindow().getDecorView().announceForAccessibility(
                             announcement));
                 return null;
+            case "accessibilityEvent": {
+                Activity shown = activity();
+                Bundle event = new Bundle();
+                event.putString("ziran.element", args.getString(0));
+                event.putInt("ziran.event", args.getInt(1));
+                shown.runOnUiThread(
+                    () -> tellReader(shown.getWindow().getDecorView(), event));
+                return null;
+            }
             case "dismiss":
                 Activity a = activity();
                 a.runOnUiThread(
@@ -965,12 +946,9 @@ public final class ReactPlatform {
         Activity current = window.get();
         if (current != null)
             current.runOnUiThread(() -> {
-                View content = current.findViewById(android.R.id.content);
-                updateLog(current, null, false);
+                if (logBanners != null && logBanners.getParent() instanceof ViewGroup)
+                    ((ViewGroup) logBanners.getParent()).removeView(logBanners);
                 loadingMessage(current, null, 0, 0);
-                for (RippleDrawable ripple : ripples.values())
-                    content.getOverlay().remove(ripple);
-                ripples.clear();
             });
         replies.clear();
     }

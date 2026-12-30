@@ -661,6 +661,14 @@ static zx_value event_view(zx_value name, zx_value args) {
   return found;
 }
 
+static zx_value node_handle(zx_value ref);
+
+/* The host of React Native names the view of an event by its number. */
+static zx_value event_number(zx_value event, zx_value args) {
+  (void)args;
+  return node_handle(event_view(zxv_string("target"), zxv_list(event)));
+}
+
 static void event_views(zx_value event, zx_value hit, zx_value own) {
   zx_value roots = u_get(layout_requests, "roots"), pages = zxv_array();
   for (size_t i = 0; i < u_length(roots); i++) {
@@ -671,6 +679,10 @@ static void event_views(zx_value event, zx_value hit, zx_value own) {
                       zxv_record("value",
                                  zxv_record("hit", hit, "own", own, "pages", pages),
                                  "configurable", zxv_boolean(1)));
+  zx_value data = u_get(event, "nativeEvent");
+  if (u_is_object(data) && !zxv_is_number(u_get(data, "target"))) {
+    define_getter(data, zxv_string("target"), zxv_bind(event_number, event));
+  }
 }
 
 /* A bound function has to be named where it is bound. */

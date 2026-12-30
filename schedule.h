@@ -183,7 +183,15 @@ static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
     }
     /* Events of the native adapter still know the attributes of the first one. */
     u_set(props, "_from", source);
-    u_set(binding, "handler", u_get(props, "onFrame"));
+    /* A view that was not drawn again has a callback of an earlier frame. Only the
+     * program's own runs with the new one. */
+    zx_value own = u_get(props, "_ownFrame");
+    if (u_is_undefined(own)) {
+      own = u_get(props, "onFrame");
+      own = u_is_function(own) ? own : zxv_null();
+      u_set(props, "_ownFrame", own);
+    }
+    u_set(binding, "handler", own);
     u_set(props, "onFrame", frame);
     if (native_pages()) {
       u_set(props, "data-frame-tells", zxv_string("true"));

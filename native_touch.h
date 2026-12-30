@@ -130,76 +130,57 @@ static zx_value own_id(zx_value slot) {
 }
 
 static zx_value ripple_release(zx_value binding, zx_value args) {
-  host_sync(zxv_string("releaseRipple"), zxv_list(u_get(binding, "id")));
+  ripple_ends(u_get(binding, "id"));
   return call_responder(u_get(binding, "props"), "onPressOut", u_at(args, 0));
 }
 
-static zx_value ripple_move(zx_value binding, zx_value args) {
-  zx_value point = u_get(u_at(args, 0), "nativeEvent");
-  host_sync(
-      zxv_string("moveRipple"),
-      zxv_list(u_get(binding, "id"), u_get(point, "pageX"), u_get(point, "pageY")));
-  return call_responder(u_get(binding, "props"), "onPressMove", u_at(args, 0));
-}
-
 static zx_value ripple_down(zx_value binding, zx_value args) {
-  zx_value id = u_get(binding, "id"), box = zxv_bounds(id),
-           point = u_get(u_at(args, 0), "nativeEvent"), spec = u_get(binding, "spec");
-  if (!u_is_object(spec)) {
-    spec = zxv_object();
-  }
-  if (u_is_object(box)) {
-    zx_value color = u_get(spec, "color"), borderless = u_get(spec, "borderless"),
-             alpha = u_get(spec, "alpha");
-    if (!zxv_is_number(color)) {
-      color = process_color(color);
-    }
-    if (zxv_is_number(color) && zxv_is_number(alpha)) {
-      unsigned argb = (unsigned)(long long)u_value_number(color);
-      double part = fmin(1, fmax(0, u_value_number(alpha)));
-      argb = (argb & 0xffffff) | (unsigned)floor((argb >> 24) * part + 0.5) << 24;
-      color = zxv_number((int)argb);
-    }
-    if (u_is(u_get(spec, "attribute"), "selectableItemBackgroundBorderless")) {
-      borderless = zxv_boolean(1);
-    }
-    host_sync(zxv_string("startRipple"),
-              zxv_list(id, box, u_get(point, "pageX"), u_get(point, "pageY"), color,
-                       borderless, u_get(spec, "rippleRadius")));
-  }
+  ripple_starts(u_get(binding, "id"), u_get(u_at(args, 0), "nativeEvent"));
   return call_responder(u_get(binding, "props"), "onPressIn", u_at(args, 0));
 }
 
-static void ripple_handlers(zx_value config, zx_value id, zx_value props,
-                            zx_value spec) {
-  zx_value binding = zxv_record("id", id, "props", props, "spec", spec);
+static void ripple_handlers(zx_value config, zx_value id, zx_value props) {
+  zx_value binding = zxv_record("id", id, "props", props);
   u_set(config, "onPressIn", zxv_bind(ripple_down, binding));
-  u_set(config, "onPressMove", zxv_bind(ripple_move, binding));
   u_set(config, "onPressOut", zxv_bind(ripple_release, binding));
 }
 
 /* React Native's useAndroidRippleForView: one of the three has to be there. */
 static int has_ripple(zx_value props) {
   zx_value spec = u_read(props, "android_ripple");
-  return zxv_truth(android_host) && u_is_object(spec) &&
+  return u_is_object(spec) &&
          (!is_nothing(u_get(spec, "color")) || !is_nothing(u_get(spec, "borderless")) ||
           !is_nothing(u_get(spec, "radius")));
 }
 
-static void attach_ripple(zx_value out, zx_value props, zx_value owner) {
-  if (!has_ripple(props) || zxv_truth(u_get(out, "disabled"))) {
-    return;
+/* Gives a pressable with the attributes OUT its ripple, and returns its children. */
+static zx_value attach_ripple(zx_value out, zx_value props, zx_value owner,
+                              zx_value children) {
+  if (!has_ripple(props)) {
+    return children;
   }
-  zx_value config = zxv_object(), spec = zxv_object(),
-           asked = u_read(props, "android_ripple");
+  zx_value asked = u_read(props, "android_ripple"),
+           spec = zxv_record(
+               "type", zxv_string("RippleAndroid"), "color",
+               process_color(u_get(asked, "color")), "borderless",
+               zxv_boolean(zxv_equal(u_get(asked, "borderless"), zxv_boolean(1))),
+               "rippleRadius", u_get(asked, "radius"), "alpha", u_get(asked, "alpha")),
+           view = zxv_record("style", u_get(props, "style"));
   if (!zxv_is_string(u_get(out, "id"))) {
     u_set(out, "id", own_id(owner));
   }
-  merge(config, props);
-  merge(spec, asked);
-  u_set(spec, "rippleRadius", u_get(asked, "radius"));
-  ripple_handlers(config, u_get(out, "id"), props, spec);
-  u_set(owner, "current", config);
+  if (!zxv_truth(u_get(out, "disabled"))) {
+    zx_value config = zxv_object();
+    merge(config, props);
+    ripple_handlers(config, u_get(out, "id"), props);
+    u_set(owner, "current", config);
+  }
+  u_set(view,
+        zxv_equal(u_get(asked, "foreground"), zxv_boolean(1))
+            ? "nativeForegroundAndroid"
+            : "nativeBackgroundAndroid",
+        spec);
+  return rippled(out, view, children);
 }
 
 static zx_value pressable_feedback(zx_value props) {
@@ -222,7 +203,7 @@ static zx_value pressable_feedback(zx_value props) {
   press_handlers(out, props);
   one_stop(out, props);
   zx_value owner = track_press(out, props, u_at(hook, 1), 0);
-  attach_ripple(out, props, owner);
+  children = attach_ripple(out, view, owner, children);
   return press_surface(out, props, children);
 }
 
@@ -252,6 +233,7 @@ static int needs_capture(zx_value props) {
          u_is_function(u_get(props, "onPressIn")) ||
          u_is_function(u_get(props, "onPressOut")) ||
          u_is_function(u_get(props, "onLongPress")) ||
+         zxv_equal(u_read(props, "blockNativeResponder"), zxv_boolean(1)) ||
          !is_nothing(u_read(props, "pressRetentionOffset"));
 }
 

@@ -1,5 +1,4 @@
-import { AppRegistry, View } from "../native.c";
-import { AndroidField } from "../underline_test.c";
+import { AppRegistry, TextInput, View } from "../native.c";
 
 const fields: any[] = [
   { underlineColorAndroid: "#ff0000" },
@@ -23,7 +22,7 @@ function App() {
   return (
     <View style={{ backgroundColor: "white", flex: 1 }}>
       {fields.map((field, i) => (
-        <AndroidField
+        <TextInput
           key={i}
           caretHidden
           {...field}

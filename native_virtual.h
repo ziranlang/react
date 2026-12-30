@@ -43,6 +43,12 @@ static zx_value text_content(zx_value props) {
   return text_shared ? provided(text_context, zxv_boolean(1), children) : children;
 }
 
+/* The virtual views in a scroll view find it through its context. */
+static zx_value around_views(zx_value props, zx_value children) {
+  zx_value scroll = u_get(props, "around");
+  return u_is_object(scroll) ? provided(scroll_context, scroll, children) : children;
+}
+
 static zx_value placed_content(int horizontal, zx_value children) {
   return place_shared
              ? provided(place_context,
@@ -65,12 +71,23 @@ static zx_value grown_box(zx_value box, double ratio, int horizontal) {
 
 static int boxes_meet(zx_value a, zx_value b) {
   for (int horizontal = 0; horizontal < 2; horizontal++) {
-    if (box_edge(a, horizontal, 1) < box_edge(b, horizontal, 0) ||
-        box_edge(b, horizontal, 1) < box_edge(a, horizontal, 0)) {
+    if (box_edge(a, horizontal, 0) >= box_edge(b, horizontal, 1) ||
+        box_edge(b, horizontal, 0) >= box_edge(a, horizontal, 1)) {
       return 0;
     }
   }
   return 1;
+}
+
+/* BOX of the window inside the contents of the scroll view at VIEWPORT, where the
+ * scrolling doesn't move it. */
+static zx_value content_box(zx_value box, zx_value viewport) {
+  return zxv_record(
+      "x",
+      zxv_number(u_num(box, "x") - u_num(viewport, "x") + u_num(viewport, "scrollX")),
+      "y",
+      zxv_number(u_num(box, "y") - u_num(viewport, "y") + u_num(viewport, "scrollY")),
+      "width", u_get(box, "width"), "height", u_get(box, "height"));
 }
 
 static void queue_scan(zx_value scroll);
@@ -81,9 +98,11 @@ static zx_value scan_virtual(zx_value scroll, zx_value args) {
   zx_value viewport = zxv_bounds(u_get(scroll, "id")),
            entries = u_get(scroll, "entries");
   int horizontal = zxv_truth(u_get(scroll, "horizontal")), again = 0;
-  zx_value ahead = zxv_undefined(), moved = zxv_array();
+  zx_value ahead = zxv_undefined(), shown = zxv_undefined(), moved = zxv_array(),
+           none = zxv_number(0);
   if (u_is_object(viewport)) {
-    ahead = grown_box(viewport, virtual_prerender, horizontal);
+    shown = content_box(viewport, viewport);
+    ahead = grown_box(shown, virtual_prerender, horizontal);
   }
   for (size_t i = 0; i < u_length(entries); i++) {
     zx_value entry = u_at(entries, i), box = handle_bounds(u_get(entry, "handle"));
@@ -91,18 +110,26 @@ static zx_value scan_virtual(zx_value scroll, zx_value args) {
       again = 1; /* The host has not laid this view out yet. */
       continue;
     }
-    int mode = boxes_meet(box, viewport) ? VIRTUAL_VISIBLE
-               : boxes_meet(box, ahead)  ? VIRTUAL_PRERENDER
-                                         : VIRTUAL_HIDDEN;
-    /* Moving between visible and prerendered changes nothing on screen, but
-     * React Native reports it. */
-    if (u_num(entry, "mode") != mode || !zxv_truth(u_get(entry, "seen"))) {
-      u_number(entry, "mode", mode);
-      u_set(entry, "seen", zxv_boolean(1));
-      u_push(moved, zxv_record("entry", entry, "targetRect", box, "thresholdRect",
-                               mode == VIRTUAL_VISIBLE ? viewport : ahead, "mode",
-                               zxv_number(mode)));
+    box = content_box(box, viewport);
+    int mode = boxes_meet(box, shown)   ? VIRTUAL_VISIBLE
+               : boxes_meet(box, ahead) ? VIRTUAL_PRERENDER
+                                        : VIRTUAL_HIDDEN,
+        before = zxv_truth(u_get(entry, "seen")) ? (int)u_num(entry, "mode") : -1,
+        drawn = u_is_null(u_get(entry, "state"));
+    u_number(entry, "mode", mode);
+    u_set(entry, "seen", zxv_boolean(1));
+    /* As ReactVirtualView of Android: what is drawn already isn't told again. */
+    if (mode == before || (mode == VIRTUAL_PRERENDER && before == VIRTUAL_VISIBLE) ||
+        (mode == VIRTUAL_VISIBLE && before == VIRTUAL_PRERENDER && drawn)) {
+      continue;
     }
+    zx_value threshold =
+        mode == VIRTUAL_VISIBLE ? shown
+        : mode == VIRTUAL_PRERENDER
+            ? ahead
+            : zxv_record("x", none, "y", none, "width", none, "height", none);
+    u_push(moved, zxv_record("entry", entry, "targetRect", box, "thresholdRect",
+                             threshold, "mode", zxv_number(mode)));
   }
   /* Handlers mount and remove entries, so call them after the walk. */
   for (size_t i = 0; i < u_length(moved); i++) {
@@ -153,7 +180,7 @@ static zx_value shared_scroll(zx_value props) {
   u_set(scroll, "handler", u_get(props, "onScroll"));
   u_set(input, "nativeID", id);
   u_set(input, "onScroll", zxv_bind(scroll_moved, scroll));
-  u_set(input, "children", provided(scroll_context, scroll, content(props)));
+  u_set(input, "around", scroll);
   return managed_scroll(input);
 }
 
@@ -432,7 +459,9 @@ static zx_value line_next(zx_value line, zx_value args) {
   int horizontal = zxv_truth(u_get(line, "horizontal")), count = 0;
   double start = box_edge(target, horizontal, 0), end = box_edge(target, horizontal, 1),
          first = box_edge(threshold, horizontal, 0),
-         last = box_edge(threshold, horizontal, 1), edge = start;
+         last = box_edge(threshold, horizontal, 1);
+  zx_value own = handle_bounds(u_get(event, "target"));
+  double here = u_is_object(own) ? box_edge(own, horizontal, 0) : start, edge = here;
   while (count < 3) {
     double before = edge;
     int found = 0;
@@ -450,7 +479,7 @@ static zx_value line_next(zx_value line, zx_value args) {
     edge = before;
     count++;
   }
-  double size = count ? (start - edge) / count : fallback_size(horizontal);
+  double size = count ? (here - edge) / count : fallback_size(horizontal);
   double fill = (end < last ? end : last) - (start > first ? start : first);
   return zxv_record(
       "itemCount", zxv_number(fill / size), "spacerStyle",

@@ -35,7 +35,7 @@ static double layout_phase(zx_value run, const char *name) {
     double damping = u_max(.01, anim_num(phase, "springDamping", .4));
     return 1 - pow(2, -10 * t) * cos(t * 6.283185307179586 / damping);
   }
-  return t * t * (3 - 2 * t);
+  return cos((t + 1) * 3.141592653589793) / 2 + .5;
 }
 
 static zx_value layout_numbers(zx_value text) {

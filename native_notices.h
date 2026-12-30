@@ -219,24 +219,8 @@ static zx_value clipboard_write(zx_value text) {
   return zxv_undefined();
 }
 
-/* No desktop asks for Android's permissions, so none is granted. */
-static zx_value permission_answer(zx_value answer, zx_value args) {
-  (void)args;
-  zx_value result = zxv_awaitable_new();
-  zxv_awaitable_settle(result, answer, 0);
-  return result;
-}
-
-static zx_value permissions_refused(zx_value names) {
-  zx_value answers = zxv_object();
-  for (size_t i = 0; i < u_length(names); i++) {
-    zxv_set(answers, u_at(names, i), zxv_string("denied"));
-  }
-  return permission_answer(answers, zxv_undefined());
-}
-
 /* Replace the services that only Android's own side has. */
-static void desktop_services(zx_value toast, zx_value clipboard, zx_value permissions) {
+static void desktop_services(zx_value toast, zx_value clipboard) {
   open_alerts = zxv_array();
   open_toasts = zxv_array();
   if (zxv_truth(android_host)) {
@@ -249,10 +233,4 @@ static void desktop_services(zx_value toast, zx_value clipboard, zx_value permis
   clipboard_result = zxv_import("ziran/clipboard/clipboard", "textResult");
   u_set(clipboard, "getString", zxv_callback(clipboard_read));
   u_set(clipboard, "setString", zxv_callback(clipboard_write));
-  const char *asks[] = {"check", "checkPermission", "requestPermission"};
-  for (size_t i = 0; i < u_count(asks); i++) {
-    u_set(permissions, asks[i], zxv_bind(permission_answer, zxv_boolean(0)));
-  }
-  u_set(permissions, "request", zxv_bind(permission_answer, zxv_string("denied")));
-  u_set(permissions, "requestMultiple", zxv_callback(permissions_refused));
 }

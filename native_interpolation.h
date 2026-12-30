@@ -223,7 +223,7 @@ static zx_value anim_interpolate(zx_value node, zx_value args) {
     range_strings(result, outs);
   }
   u_set(result, "__getValue", zxv_bind(anim_range, result));
-  return derived_node(result);
+  return of_class(derived_node(result), "Interpolation");
 }
 
 static zx_value anim_combined(zx_value node, zx_value args) {

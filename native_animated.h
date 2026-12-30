@@ -15,6 +15,7 @@ static double anim_num(zx_value record, const char *name, double initial) {
 }
 
 static zx_value anim_listeners(zx_value node);
+static zx_value of_class(zx_value node, const char *name);
 static zx_value motion_group(zx_value kind, zx_value args);
 static zx_value motion_finished(void);
 static zx_value loop_next(zx_value binding, zx_value args);
@@ -149,7 +150,48 @@ static zx_value anim_has(zx_value node, zx_value args) {
   return zxv_boolean(u_length(u_get(node, "listeners")) > 0);
 }
 
+static zx_value anim_json(zx_value node, zx_value args) {
+  (void)args;
+  return anim_read(node);
+}
+
+/* The classes of Animated for instanceof: all are nodes. */
+static zx_value node_classes;
+
+static zx_value node_class(const char *name) {
+  if (!u_is_object(node_classes)) {
+    node_classes = zxv_object();
+  }
+  zx_value found = u_get(node_classes, name);
+  if (!u_is_object(found)) {
+    found = zxv_object();
+    u_set(node_classes, name, found);
+    if (strcmp(name, "Node")) {
+      zxv_set_prototype(found, node_class("Node"));
+    }
+  }
+  return found;
+}
+
+static zx_value of_class(zx_value node, const char *name) {
+  zxv_set_prototype(node, node_class(name));
+  return node;
+}
+
+/* Gives the constructors in API their classes. */
+static void name_classes(zx_value api) {
+  static const char *const names[] = {"Node", "Value", "ValueXY", "Color",
+                                      "Interpolation"};
+  for (size_t i = 0; i < u_count(names); i++) {
+    zx_value prototype = node_class(names[i]), make = u_get(api, names[i]);
+    u_set(prototype, "constructor", make);
+    u_set(make, "prototype", prototype);
+  }
+}
+
 static zx_value anim_listeners(zx_value node) {
+  of_class(node, "Node");
+  u_set(node, "toJSON", zxv_bind(anim_json, node));
   u_set(node, "addListener", zxv_bind(anim_listen, node));
   u_set(node, "removeListener", zxv_bind(anim_remove, node));
   u_set(node, "removeAllListeners", zxv_bind(anim_clear, node));
@@ -267,7 +309,7 @@ static zx_value anim_value(zx_value initial) {
     u_set(node, ops[i],
           zxv_bind(anim_change, zxv_record("node", node, "op", zxv_string(ops[i]))));
   }
-  return anim_listeners(node);
+  return of_class(anim_listeners(node), "Value");
 }
 
 static zx_value anim_xy(zx_value initial) {
@@ -279,7 +321,7 @@ static zx_value anim_xy(zx_value initial) {
   }
   u_set(node, "getLayout", zxv_bind(anim_layout, node));
   u_set(node, "getTranslateTransform", zxv_bind(anim_translate, node));
-  return node;
+  return of_class(node, "ValueXY");
 }
 
 static zx_value anim_color(zx_value initial) {
@@ -292,7 +334,7 @@ static zx_value anim_color(zx_value initial) {
     zx_value channel = u_get(parts, keys[i]);
     u_set(node, keys[i], u_is_object(channel) ? channel : anim_value(channel));
   }
-  return node;
+  return of_class(node, "Color");
 }
 
 static zx_value anim_hook(zx_value construct, zx_value args) {

@@ -6,7 +6,7 @@ text_context = zxv_call1(make_context, zxv_boolean(0));
 u_set(text_context, "observe", zxv_callback(share_text));
 place_context = zxv_call1(make_context, zxv_null());
 u_set(place_context, "observe", zxv_callback(share_place));
-virtual_scroll = zxv_call1(wrap_component, zxv_callback(shared_scroll));
+virtual_scroll = taken_over(zxv_callback(shared_scroll));
 virtual_component = zxv_call1(wrap_component, zxv_callback(virtual_view));
 virtual_spacer = zxv_call1(wrap_component, zxv_callback(spacer_component));
 zxv_export("unstable_NativeView", plain_view);

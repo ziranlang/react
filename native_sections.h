@@ -201,6 +201,66 @@ static zx_value section_render(zx_value state, zx_value args) {
   return zxv_call1(section_row_view, cell);
 }
 
+/* The rows in sight as React Native tells them: a header and a footer stand for their
+ * section. The handlers of viewabilityConfigCallbackPairs get the place in the whole
+ * list and the key there; onViewableItemsChanged gets those within the section. */
+static zx_value section_tokens(zx_value props, zx_value rows, int whole) {
+  zx_value tokens = zxv_array();
+  for (size_t i = 0; i < u_length(rows); i++) {
+    zx_value token = zxv_object(), row = u_get(u_at(rows, i), "item"),
+             section = u_get(row, "section"), index = u_get(row, "index");
+    int edge = u_value_number(index) < 0 || zxv_truth(u_get(row, "footer"));
+    zx_value item = edge ? section : u_get(row, "item");
+    merge(token, u_at(rows, i));
+    u_set(token, "item", item);
+    if (whole) {
+      u_set(token, "key", u_get(row, "key"));
+    } else {
+      zx_value own = u_is_function(u_get(section, "keyExtractor")) ? section : props;
+      u_set(token, "key", item_id(own, item, edge ? 0 : u_value_number(index)));
+      u_set(token, "index", edge ? zxv_null() : index);
+      u_set(token, "section", section);
+    }
+    u_push(tokens, token);
+  }
+  return tokens;
+}
+
+static zx_value sections_seen(zx_value props, zx_value args) {
+  zx_value info = u_at(args, 0);
+  return zxv_call1(u_get(props, "onViewableItemsChanged"),
+                   zxv_record("viewableItems",
+                              section_tokens(props, u_get(info, "viewableItems"), 0),
+                              "changed",
+                              section_tokens(props, u_get(info, "changed"), 0)));
+}
+
+static zx_value section_pair_seen(zx_value pair, zx_value args) {
+  zx_value info = u_at(args, 0);
+  return zxv_call1(
+      u_get(pair, "onViewableItemsChanged"),
+      zxv_record("viewableItems", section_tokens(pair, u_get(info, "viewableItems"), 1),
+                 "changed", section_tokens(pair, u_get(info, "changed"), 1),
+                 "viewabilityConfig", u_get(info, "viewabilityConfig")));
+}
+
+static void section_watchers(zx_value list, zx_value props) {
+  zx_value pairs = u_get(props, "viewabilityConfigCallbackPairs");
+  if (u_is_function(u_get(props, "onViewableItemsChanged"))) {
+    u_set(list, "onViewableItemsChanged", zxv_bind(sections_seen, props));
+  }
+  if (zxv_is_array(pairs)) {
+    zx_value rows = zxv_array();
+    for (size_t i = 0; i < u_length(pairs); i++) {
+      zx_value pair = u_at(pairs, i);
+      u_push(rows,
+             zxv_record("viewabilityConfig", u_get(pair, "viewabilityConfig"),
+                        "onViewableItemsChanged", zxv_bind(section_pair_seen, pair)));
+    }
+    u_set(list, "viewabilityConfigCallbackPairs", rows);
+  }
+}
+
 static zx_value sections_view(zx_value props, int opaque) {
   /* While the props stand, so do the rows made from them. */
   zx_value made = zxv_call1(list_ref_hook, zxv_null()), known = u_get(made, "current");
@@ -243,6 +303,7 @@ static zx_value sections_view(zx_value props, int opaque) {
   u_set(list, "stickySections", sticky);
   u_set(list, "stickyHeaderIndices", zxv_undefined());
   u_set(list, "ItemSeparatorComponent", zxv_undefined());
+  section_watchers(list, props);
   getter = zxv_bind(section_item, state);
   u_set(made, "current",
         zxv_record("props", props, "list", list, "getter", getter, "total",

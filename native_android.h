@@ -229,16 +229,13 @@ static zx_value android_error(zx_value kind, zx_value args) {
 }
 
 static zx_value show_log(void) {
-  zx_value message = u_get(log_state, "last");
-  if (zxv_is_string(message)) {
-    host_sync(zxv_string("logBox"),
-              zxv_list(message, zxv_boolean(!u_is(u_get(log_state, "level"), "warn"))));
-  }
-  return zxv_undefined();
+  zx_value logs = u_get(log_state, "logs");
+  size_t count = u_length(logs);
+  return log_draw(count ? u_at(logs, count - 1) : zxv_null());
 }
 
 static zx_value hide_log(void) {
-  return host_sync(zxv_string("logBox"), zxv_list(zxv_null()));
+  return host_sync(zxv_string("logBox"), zxv_list(zxv_array(), zxv_null()));
 }
 
 static zx_value dev_preference(zx_value key, zx_value args) {
@@ -279,10 +276,44 @@ static zx_value accessibility_focus(zx_value tag) {
                              : zxv_undefined();
 }
 
-static zx_value accessibility_event(zx_value handle, zx_value kind) {
-  return u_is(kind, "focus") && u_is_object(handle)
-             ? ref_focus(zxv_undefined(), zxv_list(handle))
-             : zxv_undefined();
+/* The events that a program can send for a view, with their numbers in Android. */
+static const struct {
+  const char *name;
+  int code;
+} reader_events[] = {
+    {"click", 1}, {"focus", 8}, {"windowStateChange", 32}, {"viewHoverEnter", 128}};
+
+static zx_value accessibility_event(zx_value ref, zx_value kind) {
+  zx_value handle = mounted_handle(ref);
+  return u_is_object(handle) ? ask_module("AccessibilityInfo", "sendAccessibilityEvent",
+                                          zxv_list(u_get(handle, "_id"), kind))
+                             : zxv_undefined();
+}
+
+/* UIManager takes the numbers. */
+static zx_value accessibility_code(zx_value tag, zx_value code) {
+  for (size_t i = 0; i < u_count(reader_events); i++) {
+    if (u_value_number(code) == reader_events[i].code) {
+      return accessibility_event(tag, zxv_string(reader_events[i].name));
+    }
+  }
+  return zxv_undefined();
+}
+
+/* Android tells its screen reader. Elsewhere a reader follows the focus. */
+static zx_value reader_event(zx_value id, zx_value kind) {
+  if (!zxv_truth(android_host)) {
+    return u_is(kind, "focus")
+               ? ref_focus(zxv_undefined(), zxv_list(zxv_get(mounted_ids, id)))
+               : zxv_undefined();
+  }
+  for (size_t i = 0; i < u_count(reader_events); i++) {
+    if (u_is(kind, reader_events[i].name)) {
+      return host_sync(zxv_string("accessibilityEvent"),
+                       zxv_list(id, zxv_number(reader_events[i].code)));
+    }
+  }
+  return zxv_undefined();
 }
 
 /* Only Android has a screen reader to tell. Without one React Native is silent, too. */
@@ -344,6 +375,22 @@ static zx_value share_native(zx_value content, zx_value title) {
                     zxv_list(content, zxv_record("dialogTitle", title)));
 }
 
+/* No computer asks for Android's permissions, so none is granted. */
+static zx_value permission_answer(zx_value answer, zx_value args) {
+  (void)args;
+  zx_value result = zxv_awaitable_new();
+  zxv_awaitable_settle(result, answer, 0);
+  return result;
+}
+
+static zx_value permissions_refused(zx_value names) {
+  zx_value answers = zxv_object();
+  for (size_t i = 0; i < u_length(names); i++) {
+    zxv_set(answers, u_at(names, i), zxv_string("denied"));
+  }
+  return permission_answer(answers, zxv_undefined());
+}
+
 /* The modules that React Native's own code asks on every host. A computer has no reader
  * for announcements, no status bar and no sound for a press, and refuses to share. */
 static void install_modules(void) {
@@ -365,12 +412,20 @@ static void install_modules(void) {
           zxv_record("reloadWithReason", silent, "addMenuItem", silent, "onFastRefresh",
                      silent));
     u_set(native_modules, "DevMenu", zxv_record("show", silent));
+    u_set(native_modules, "LogBox", zxv_record("update", silent));
     u_set(native_modules, "Networking",
           zxv_record("sendRequest", zxv_bind(network_send, zxv_undefined()),
                      "abortRequest", zxv_callback(native_network_abort), "clearCookies",
                      zxv_callback(network_clear)));
     u_set(native_modules, "AccessibilityInfo",
-          zxv_record("announceForAccessibility", silent));
+          zxv_record("announceForAccessibility", silent, "sendAccessibilityEvent",
+                     zxv_callback(reader_event)));
+    zx_value no = zxv_bind(permission_answer, zxv_boolean(0));
+    u_set(native_modules, "PermissionsAndroid",
+          zxv_record("checkPermission", no, "shouldShowRequestPermissionRationale", no,
+                     "requestPermission",
+                     zxv_bind(permission_answer, zxv_string("denied")),
+                     "requestMultiplePermissions", zxv_callback(permissions_refused)));
     u_set(native_modules, "StatusBarManager",
           zxv_record("getConstants", empty, "setStyle", silent, "setHidden", silent));
   }
@@ -397,18 +452,19 @@ static void install_android(zx_value events, zx_value toast, zx_value clipboard,
     u_set(toast_values, fields[i], u_get(toast, fields[i]));
   }
   u_set(toast, "getConstants", constants(toast_values));
-  zx_value permissions = u_get(native_modules, "PermissionsAndroid");
-  u_set(permissions, "checkPermission", async_method("check"));
-  u_set(permissions, "requestPermission", async_method("request"));
-  u_set(permissions, "requestMultiplePermissions", async_method("requestMultiple"));
-  u_set(permissions, "shouldShowRequestPermissionRationale", async_method("rationale"));
+  u_set(native_modules, "PermissionsAndroid",
+        zxv_record("checkPermission", async_method("check"),
+                   "shouldShowRequestPermissionRationale", async_method("rationale"),
+                   "requestPermission", async_method("request"),
+                   "requestMultiplePermissions", async_method("requestMultiple")));
   event_module("AppState", zxv_record("getConstants", zxv_callback(state_constants),
                                       "getCurrentAppState", zxv_callback(state_read)));
   event_module("Appearance", appearance);
   u_set(appearance, "setColorScheme", host_method("setColorScheme"));
   zx_value a11y =
       zxv_record("announceForAccessibility", host_method("announceForAccessibility"),
-                 "setAccessibilityFocus", zxv_callback(accessibility_focus));
+                 "setAccessibilityFocus", zxv_callback(accessibility_focus),
+                 "sendAccessibilityEvent", zxv_callback(reader_event));
   const char *queries[] = {"isReduceMotionEnabled",
                            "isInvertColorsEnabled",
                            "isHighTextContrastEnabled",
@@ -442,7 +498,8 @@ static void install_android(zx_value events, zx_value toast, zx_value clipboard,
         zxv_record("getConstants", constants(dialog), "showAlert",
                    zxv_callback(native_dialog)));
   u_set(native_modules, "LogBox",
-        zxv_record("show", zxv_callback(show_log), "hide", zxv_callback(hide_log)));
+        zxv_record("show", zxv_callback(show_log), "hide", zxv_callback(hide_log),
+                   "update", host_method("logBox")));
   u_set(native_modules, "ExceptionsManager",
         zxv_record("reportException", zxv_bind(android_error, zxv_string("exception")),
                    "reportFatalException", zxv_bind(android_error, zxv_string("fatal")),

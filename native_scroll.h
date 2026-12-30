@@ -25,6 +25,15 @@ static zx_value scroll_event(zx_value node) {
   return event;
 }
 
+static zx_value field_current(void);
+static zx_value field_leave(zx_value handle);
+
+/* The field with the focus gives it up, which closes the keyboard. */
+static void leave_field(void) {
+  field_leave(field_current());
+  zxv_focus(zxv_string(""));
+}
+
 /* The velocity at the end of a drag is the finger's, against the offset's. */
 static zx_value scroll_phase(zx_value props, zx_value args) {
   zx_value event = u_at(args, 0), phase = u_get(event, "phase"),
@@ -37,7 +46,7 @@ static zx_value scroll_phase(zx_value props, zx_value args) {
   int dismissed =
       u_is(phase, "drag") && u_is(u_read(props, "keyboardDismissMode"), "on-drag");
   if (dismissed) {
-    zxv_focus(zxv_string(""));
+    leave_field();
   }
   zx_value handler = u_get(props, name);
   if (!u_is_function(handler)) {

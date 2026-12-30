@@ -102,6 +102,39 @@ static void field_selection(zx_value out, zx_value props, zx_value state) {
   u_set(out, "textSelection", text);
 }
 
+/* The words of a text and of the texts in it. */
+static zx_value child_words(zx_value child) {
+  child = u_eval(child);
+  if (zxv_is_string(child) || zxv_is_number(child)) {
+    return zxv_to_string(child);
+  }
+  zx_value words = zxv_string(""), parts = u_is_object(child) && !zxv_is_array(child)
+                                               ? content(u_get(child, "props"))
+                                               : child;
+  for (size_t i = 0; zxv_is_array(parts) && i < u_length(parts); i++) {
+    words = zxv_concat(words, child_words(u_at(parts, i)));
+  }
+  return words;
+}
+
+/* A field can have its text as children. The reader changes it until they change. */
+static zx_value field_children(zx_value props, zx_value state, zx_value first) {
+  zx_value children = content(props);
+  if (!u_length(children)) {
+    return first;
+  }
+  if (!is_nothing(u_read(props, "value"))) {
+    zxv_throw(zxv_error(zxv_string("Cannot specify both value and children.")));
+  }
+  zx_value words = child_words(children), last = u_get(state, "words");
+  if (!u_is_undefined(last) && !zxv_equal(last, words)) {
+    u_set(state, "cleared", zxv_concat(first, words));
+    u_set(state, "clearedAt", u_read(props, "value"));
+  }
+  u_set(state, "words", words);
+  return zxv_concat(first, words);
+}
+
 /* clear() empties the field once; what the reader types afterwards stays. */
 static void field_text(zx_value out, zx_value props, zx_value state, zx_value first) {
   zx_value value = u_read(props, "value"), cleared = u_get(state, "cleared");

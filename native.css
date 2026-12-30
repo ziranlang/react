@@ -189,3 +189,16 @@
     transform: scale(0);
   }
 }
+
+/* The circle of a touch, from the finger to the middle of its view. */
+@keyframes rn-spreads {
+  from {
+    transform: translate(var(--rn-x), var(--rn-y)) scale(var(--rn-part));
+  }
+}
+
+@keyframes rn-fades {
+  to {
+    opacity: 0;
+  }
+}

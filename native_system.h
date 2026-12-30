@@ -131,16 +131,78 @@ static zx_value alert_selected(zx_value original, zx_value choice) {
   return zxv_undefined();
 }
 
+static zx_value permission_ask(const char *name, zx_value args) {
+  return ask_module("PermissionsAndroid", name, args);
+}
+
+static zx_value permission_check(zx_value permission) {
+  return permission_ask("checkPermission", zxv_list(permission));
+}
+
+static zx_value permission_list(zx_value permissions) {
+  return permission_ask("requestMultiplePermissions", zxv_list(permissions));
+}
+
+static zx_value permission_settled(zx_value answer, zx_value status) {
+  zxv_awaitable_settle(answer, status, 0);
+  return zxv_undefined();
+}
+
+/* The user has read why the app asks, and now decides. */
+static zx_value permission_read(zx_value state, zx_value args) {
+  (void)args;
+  on_value(permission_ask("requestPermission", zxv_list(u_get(state, "permission"))),
+           permission_settled, u_get(state, "answer"));
+  return zxv_undefined();
+}
+
+static zx_value permission_unread(zx_value state, zx_value args) {
+  (void)args;
+  zxv_awaitable_settle(u_get(state, "answer"),
+                       zxv_error(zxv_string("Error showing rationale")), 1);
+  return zxv_undefined();
+}
+
+static zx_value permission_explain(zx_value state, zx_value shows) {
+  if (!zxv_truth(shows)) {
+    return permission_read(state, zxv_undefined());
+  }
+  zx_value options = zxv_object();
+  merge(options, u_get(state, "why"));
+  ask_module("DialogManagerAndroid", "showAlert",
+             zxv_list(options, zxv_bind(permission_unread, state),
+                      zxv_bind(permission_read, state)));
+  return zxv_undefined();
+}
+
+/* Android says whether the user should first read WHY. */
+static zx_value permission_request(zx_value permission, zx_value why) {
+  zx_value asked = zxv_list(permission);
+  if (!zxv_truth(why)) {
+    return permission_ask("requestPermission", asked);
+  }
+  zx_value answer = zxv_awaitable_new();
+  on_value(permission_ask("shouldShowRequestPermissionRationale", asked),
+           permission_explain,
+           zxv_record("answer", answer, "permission", permission, "why", why));
+  return answer;
+}
+
 static zx_value permission_told(zx_value answer, zx_value status) {
-  zxv_awaitable_settle(answer, zxv_boolean(u_is(status, "granted")), 0);
+  return permission_settled(answer, zxv_boolean(u_is(status, "granted")));
+}
+
+static zx_value permission_failed(zx_value answer, zx_value error) {
+  zxv_awaitable_settle(answer, error, 1);
   return zxv_undefined();
 }
 
 /* The old name only tells whether the user agreed. */
-static zx_value permission_asked(zx_value permission, zx_value rationale) {
+static zx_value permission_asked(zx_value permission, zx_value why) {
   zx_value answer = zxv_awaitable_new();
-  on_value(host_async(zxv_string("request"), zxv_list(permission, rationale)),
-           permission_told, answer);
+  zxv_awaitable_react(permission_request(permission, why),
+                      zxv_callback(permission_told), zxv_callback(permission_failed),
+                      answer);
   return answer;
 }
 

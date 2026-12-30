@@ -63,9 +63,61 @@ static zx_value color_css(zx_value input) {
                    color_byte(value, 256), color_byte(value, 1) / 255);
 }
 
+/* The colors that every Android has, for the hosts without its resources. */
+static const struct {
+  const char *name, *color;
+} android_colors[] = {{"black", "#000000"},
+                      {"white", "#ffffff"},
+                      {"transparent", "#00000000"},
+                      {"background_dark", "#000000"},
+                      {"background_light", "#ffffff"},
+                      {"darker_gray", "#aaaaaa"},
+                      {"holo_blue_bright", "#00ddff"},
+                      {"holo_blue_dark", "#0099cc"},
+                      {"holo_blue_light", "#33b5e5"},
+                      {"holo_green_dark", "#669900"},
+                      {"holo_green_light", "#99cc00"},
+                      {"holo_orange_dark", "#ff8800"},
+                      {"holo_orange_light", "#ffbb33"},
+                      {"holo_purple", "#aa66cc"},
+                      {"holo_red_dark", "#cc0000"},
+                      {"holo_red_light", "#ff4444"}};
+
+/* The first of NAMES that the host knows, as a CSS color, or null. */
+static zx_value known_color(zx_value names) {
+  if (zxv_truth(android_host)) {
+    zx_value found = host_sync(zxv_string("platformColor"), names);
+    double argb = u_value_number(found);
+    return zxv_is_number(found)
+               ? rgba_text(color_byte(argb, 65536), color_byte(argb, 256),
+                           color_byte(argb, 1), color_byte(argb, 16777216) / 255)
+               : zxv_null();
+  }
+  for (size_t i = 0; i < u_length(names); i++) {
+    zx_value name = u_at(names, i);
+    for (size_t j = 0; j < u_count(android_colors); j++) {
+      if (zxv_equal(name, zxv_concat(zxv_string("@android:color/"),
+                                     zxv_string(android_colors[j].name)))) {
+        return zxv_string(android_colors[j].color);
+      }
+    }
+  }
+  return zxv_null();
+}
+
+/* PlatformColor: the first color that the phone knows, else the fallback in a last
+ * argument { fallback }, else nothing to see. */
 static zx_value platform_color(zx_value ignored, zx_value args) {
   (void)ignored;
-  double argb = u_value_number(host_sync(zxv_string("platformColor"), args));
-  return rgba_text(color_byte(argb, 65536), color_byte(argb, 256), color_byte(argb, 1),
-                   color_byte(argb, 16777216) / 255);
+  zx_value names = zxv_array(), last = u_at(args, u_length(args) - 1);
+  for (size_t i = 0; i < u_length(args); i++) {
+    if (zxv_is_string(u_at(args, i))) {
+      u_push(names, u_at(args, i));
+    }
+  }
+  zx_value color = known_color(names);
+  if (u_is_null(color) && u_is_object(last)) {
+    color = color_css(u_get(last, "fallback"));
+  }
+  return zxv_is_string(color) ? color : zxv_string("rgba(0, 0, 0, 0)");
 }
