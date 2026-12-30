@@ -1708,6 +1708,7 @@ export interface AnimatedAPI {
   event: (arg0: any[], arg1?: any) => any;
   forkEvent: (arg0: any, arg1: any) => any;
   unforkEvent: (arg0: any, arg1: any) => void;
+  attachNativeEvent: (arg0: any, arg1: string, arg2: any[]) => any;
 }
 
 export namespace Animated {
@@ -2528,6 +2529,7 @@ export interface ButtonProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -2633,6 +2635,7 @@ export interface PressableProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -2744,6 +2747,7 @@ export interface TouchableProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -2854,6 +2858,7 @@ export interface TextProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -3009,6 +3014,7 @@ export interface PressabilityConfig {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -3916,7 +3922,6 @@ export interface JSXIgnored {
   Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
   TextInput: "inlineImageLeft" | "inlineImagePadding" | "textBreakStrategy";
   Pressable: "screenReaderFocusable";
-  TouchableNativeFeedback: "useForeground";
   Modal: "navigationBarTranslucent" | "statusBarTranslucent";
 }
 
@@ -4137,6 +4142,7 @@ export interface PressProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -4249,6 +4255,7 @@ export interface TouchableNativeFeedbackProps {
     color?: ColorValue;
     borderless?: boolean;
     radius?: number;
+    alpha?: number;
     foreground?: boolean;
   } | null;
   unstable_pressDelay?: number | null;
@@ -4450,7 +4457,9 @@ export declare const Dimensions: {
   ) => NativeEventSubscription;
 };
 
-export declare function PlatformColor(...arg0: string[]): string;
+export declare function PlatformColor(
+  ...arg0: (string | { fallback: string })[]
+): string;
 
 export declare function processColor(arg0: any): any;
 
