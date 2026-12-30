@@ -229,6 +229,9 @@ static zx_value list_resized(zx_value state, zx_value args) {
   read_scroll(state, u_get(u_at(args, 0), "currentTarget"));
   u_number(state, "offset", offset);
   u_number(state, "velocity", 0);
+  if (u_is_object(u_get(state, "sticky"))) {
+    sticky_resized(u_get(state, "sticky"), u_at(args, 0));
+  }
   first_scroll(state);
   schedule_cells(state);
   edge_reached(state);
@@ -242,6 +245,9 @@ static zx_value list_scrolled(zx_value state, zx_value args) {
            updates = zxv_call0(react_updates);
   if (u_is_function(handler)) {
     scroll_reported(handler, u_at(args, 0));
+  }
+  if (u_is_object(u_get(state, "sticky"))) {
+    sticky_scrolled(u_get(state, "sticky"), u_at(args, 0));
   }
   read_scroll(state, node);
   u_set(state, "moving", zxv_boolean(0));
@@ -332,6 +338,12 @@ static zx_value list_mounted(zx_value state, zx_value args) {
   return zxv_bind(list_gone, state);
 }
 
+static zx_value list_restick(zx_value state, zx_value args) {
+  (void)args;
+  draw_list(state);
+  return zxv_undefined();
+}
+
 static zx_value list_state(zx_value props, zx_value items, zx_value getter,
                            double count) {
   zx_value ref = zxv_call1(list_ref_hook, zxv_null()), state = u_get(ref, "current"),
@@ -362,6 +374,18 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
     u_number(state, "highest", 0);
   }
   u_set(state, "props", props);
+  zx_value sticky = u_get(state, "sticky");
+  if (sticky_custom(props)) {
+    zx_value below = u_read(props, "invertStickyHeaders");
+    if (!u_is_object(sticky)) {
+      sticky = sticky_new(zxv_bind(list_restick, state));
+      u_set(state, "sticky", sticky);
+    }
+    sticky_update(sticky, props,
+                  u_is_undefined(below) ? u_get(props, "inverted") : below);
+  } else if (u_is_object(sticky)) {
+    zxv_delete_property(state, zxv_string("sticky"));
+  }
   u_set(state, "items", items);
   u_set(state, "getter", getter);
   u_set(state, "offsets", u_get(props, "sectionOffsets"));
@@ -540,8 +564,14 @@ static zx_value render_cell(zx_value props) {
   zx_value state = u_get(props, "list"), own = u_get(props, "renderer"),
            parts = cell_contents(props), style = cell_style(state),
            stuck = u_get(props, "stuck"), focus = zxv_bind(cell_focused, props);
-  zx_value placed = zxv_truth(u_get(state, "layout")) ? zxv_undefined()
-                                                      : zxv_bind(cell_placed, props);
+  int headed = zxv_is_number(stuck) && u_is_object(u_get(state, "sticky"));
+  if (headed) {
+    /* The program's own header sticks and tells its place. */
+    stuck = zxv_undefined();
+  }
+  zx_value placed = headed || zxv_truth(u_get(state, "layout"))
+                        ? zxv_undefined()
+                        : zxv_bind(cell_placed, props);
   /* Ordinary rows have only list-owned handlers. Attach them directly, without
    * constructing a View's props and scanning them for app listeners. */
   if (!zxv_truth(own) && u_is_undefined(style) && !zxv_is_number(stuck)) {
@@ -642,6 +672,12 @@ static void list_cells(zx_value rows, zx_value state, zx_value next_regions,
       u_set(cell, "key", key);
     }
     zxv_append(cells, cell);
+    if (zxv_is_number(stuck) && u_is_object(u_get(state, "sticky"))) {
+      zx_value place = zxv_truth(u_get(state, "layout"))
+                           ? zxv_undefined()
+                           : zxv_bind(cell_placed, u_get(cell, "props"));
+      cell = sticky_header(u_get(state, "sticky"), i, cell, place);
+    }
     zxv_append(rows, cell);
     /* Only the leading separator uses its neighbor's key. Without separators,
      * sliding a region by one row should only render the incoming row. */
@@ -673,12 +709,17 @@ static void list_rows(zx_value rows, zx_value state) {
 }
 
 static void list_component(zx_value rows, zx_value component, const char *key,
-                           zx_value style, zx_value placed, zx_value stuck) {
+                           zx_value style, zx_value placed, zx_value stuck,
+                           zx_value sticky) {
   zx_value element = chrome(component, zxv_object());
   if (!u_is_null(element)) {
-    element = view(zxv_record("style", style, "children", element, "placeHandler",
-                              placed, "stuck", stuck));
+    element =
+        view(zxv_record("style", style, "children", element, "placeHandler", placed,
+                        "stuck", u_is_object(sticky) ? zxv_undefined() : stuck));
     u_set(element, "key", zxv_string(key));
+    if (zxv_is_number(stuck) && u_is_object(sticky)) {
+      element = sticky_header(sticky, -1, element, zxv_undefined());
+    }
     zxv_append(rows, element);
   }
 }
@@ -724,7 +765,8 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   list_component(
       rows, u_get(props, "ListHeaderComponent"), "$header",
       zxv_list(turned, u_get(props, "ListHeaderComponentStyle")), zxv_undefined(),
-      stuck_mode(state, includes_number(u_read(props, "stickyHeaderIndices"), 0)));
+      stuck_mode(state, includes_number(u_read(props, "stickyHeaderIndices"), 0)),
+      u_get(state, "sticky"));
   if (count > 0) {
     list_rows(rows, state);
   } else {
@@ -741,7 +783,7 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
   }
   list_component(rows, u_get(props, "ListFooterComponent"), "$footer",
                  zxv_list(turned, u_get(props, "ListFooterComponentStyle")),
-                 zxv_bind(footer_placed, state), zxv_undefined());
+                 zxv_bind(footer_placed, state), zxv_undefined(), zxv_undefined());
   rows = provided(list_context, state, rows);
   if (u_is_object(u_get(state, "outer"))) {
     zx_value own = zxv_object();

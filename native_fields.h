@@ -184,6 +184,48 @@ static zx_value vertical_place(zx_value props) {
   return zxv_undefined();
 }
 
+/* What only the text field of Android knows, as "name=value;". The text for the return
+ * key comes last because it can have any character. */
+static zx_value process_color(zx_value input);
+
+static void field_options(zx_value out, zx_value props) {
+  zx_value text = zxv_string(""), fill = u_read(props, "importantForAutofill"),
+           color = u_read(props, "selectionHandleColor"),
+           label = u_read(props, "returnKeyLabel");
+  if (zxv_truth(u_read(props, "contextMenuHidden"))) {
+    text = u_suffix(text, "menu=off;");
+  }
+  if (zxv_truth(u_read(props, "disableFullscreenUI"))) {
+    text = u_suffix(text, "fullscreen=off;");
+  }
+  if (zxv_is_string(fill) && !u_is(fill, "auto")) {
+    text = u_suffix(zxv_concat(u_suffix(text, "autofill="), fill), ";");
+    if (u_is(fill, "no") || u_is(fill, "noExcludeDescendants")) {
+      u_set(out, "autoComplete", zxv_string("off"));
+    }
+  }
+  zx_value drops = u_read(props, "experimental_acceptDragAndDropTypes");
+  if (zxv_is_array(drops)) {
+    text = u_suffix(text, "drops=");
+    for (size_t i = 0; i < u_length(drops); i++) {
+      text = zxv_concat(i ? u_suffix(text, ",") : text, zxv_to_string(u_at(drops, i)));
+    }
+    text = u_suffix(text, ";");
+  }
+  if (!is_nothing(color)) {
+    color = process_color(color);
+    if (zxv_is_number(color)) {
+      text = u_suffix(zxv_concat(u_suffix(text, "handle="), zxv_to_string(color)), ";");
+    }
+  }
+  if (zxv_is_string(label) && zxv_length(label)) {
+    text = zxv_concat(u_suffix(text, "label="), label);
+  }
+  if (zxv_length(text)) {
+    u_set(out, "editorOptions", text);
+  }
+}
+
 static void field_props(zx_value out, zx_value props) {
   zx_value length = u_read(props, "maxLength"),
            complete = u_read(props, "autoComplete"), lines = u_read(props, "rows"),
@@ -203,6 +245,7 @@ static void field_props(zx_value out, zx_value props) {
   if (zxv_is_string(complete)) {
     u_set(out, "autoComplete", completion(complete));
   }
+  field_options(out, props);
   u_set(out, "inputMode", input_mode(props));
   zx_value capitals = u_read(props, "autoCapitalize"),
            correct = u_read(props, "autoCorrect"), key = u_read(props, "enterKeyHint");

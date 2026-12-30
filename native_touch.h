@@ -58,7 +58,14 @@ static zx_value touch_feedback(zx_value props, int highlight) {
   return press_surface(out, props, children);
 }
 
+/* React Native's TouchableOpacity does not hand on that it is to be silent. */
 static zx_value touch_opacity(zx_value props) {
+  if (!u_is_undefined(u_get(props, "touchSoundDisabled"))) {
+    zx_value own = zxv_object();
+    merge(own, props);
+    zxv_delete_property(own, zxv_string("touchSoundDisabled"));
+    props = own;
+  }
   return touch_feedback(props, 0);
 }
 

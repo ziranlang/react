@@ -381,6 +381,22 @@ static zx_value long_press(zx_value binding, zx_value ignored) {
   return zxv_undefined();
 }
 
+static zx_value no_sound(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
+  return zxv_undefined();
+}
+
+static void touch_sound(zx_value config) {
+  zx_value play = u_get(u_get(native_modules, "SoundManager"), "playTouchSound"),
+           off = zxv_boolean(1);
+  if (u_is_function(play) && u_is_function(u_get(config, "onPress")) &&
+      !zxv_equal(u_get(config, "android_disableSound"), off) &&
+      !zxv_equal(u_get(config, "touchSoundDisabled"), off)) {
+    zxv_call0(play);
+  }
+}
+
 static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
   zx_value config = u_get(owner, "current");
   if (!u_is_object(config)) {
@@ -430,6 +446,7 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
     if (release && !zxv_truth(u_get(owner, "long")) &&
         !zxv_truth(u_get(config, "disabled"))) {
       flash_highlight(owner, config);
+      touch_sound(config);
       call_responder(config, "onPress", event);
     }
   }

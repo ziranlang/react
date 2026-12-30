@@ -342,6 +342,18 @@ static zx_value press(zx_value fn, zx_value args) {
                                   "onResponderRelease"));
 }
 
+static void touch_sound(zx_value config);
+
+/* As on Android, a finger or mouse makes a sound and a key does not. A click by a key
+ * has no detail. */
+static zx_value loud_press(zx_value props, zx_value args) {
+  zx_value source = u_at(args, 0);
+  if (!press_lost && u_is_object(source) && u_num(source, "detail") > 0) {
+    touch_sound(props);
+  }
+  return press(u_get(props, "onPress"), args);
+}
+
 static void press_handlers(zx_value out, zx_value props) {
   int disabled = zxv_truth(u_read(props, "disabled"));
   if (disabled) {
@@ -360,7 +372,8 @@ static void press_handlers(zx_value out, zx_value props) {
     u_set(out, "onContextMenu", zxv_bind(press, hold));
   }
   click_handlers(out, props,
-                 u_is_function(click) ? zxv_bind(press, click) : zxv_undefined(), 1);
+                 u_is_function(click) ? zxv_bind(loud_press, props) : zxv_undefined(),
+                 1);
 }
 
 /* A text answers to presses once it has one of these. */
@@ -975,21 +988,26 @@ static zx_value scroll(zx_value props, zx_value children) {
 
 static zx_value clone_element;
 
+#include "native_sticky.h"
+
 /* The headers of a scroll view that stay in sight are views around the children with
  * these indices, and take over their styles. */
 static void sticky_children(zx_value out, zx_value children, zx_value indices,
-                            zx_value stuck) {
+                            zx_value stuck, zx_value sticky) {
   for (size_t i = 0; i < u_length(children); i++) {
     zx_value child = u_eval(u_at(children, i));
     if (zxv_is_array(child)) {
-      sticky_children(out, child, indices, stuck);
+      sticky_children(out, child, indices, stuck, sticky);
       continue;
     }
     if (is_nothing(child) || zxv_equal(child, zxv_boolean(0)) ||
         zxv_equal(child, zxv_boolean(1))) {
       continue;
     }
-    if (u_is_object(child) && includes_number(indices, u_length(out))) {
+    int sticks = u_is_object(child) && includes_number(indices, u_length(out));
+    if (sticks && u_is_object(sticky)) {
+      child = sticky_header(sticky, (double)u_length(out), child, zxv_undefined());
+    } else if (sticks) {
       zx_value own = u_get(child, "props"), key = u_get(child, "key"),
                fill = zxv_record("style", zxv_record("flex", zxv_number(1)));
       zx_value header = zxv_record(
@@ -1024,23 +1042,74 @@ static zx_value list_scroll_view(zx_value props, zx_value list) {
   return scroll_element(props, u_get(props, "children"), extra);
 }
 
+static zx_value sticky_scroll_event(zx_value binding, zx_value args) {
+  zx_value handler = u_at(binding, 1), updates = zxv_call0(react_updates),
+           used =
+               u_is_function(handler) ? view_scrolled(handler, args) : zxv_boolean(0);
+  sticky_scrolled(u_at(binding, 0), u_at(args, 0));
+  return zxv_boolean(zxv_truth(used) || !zxv_equal(updates, zxv_call0(react_updates)));
+}
+
+static zx_value sticky_size_event(zx_value sticky, zx_value args) {
+  zx_value updates = zxv_call0(react_updates);
+  sticky_resized(sticky, u_at(args, 0));
+  return zxv_boolean(!zxv_equal(updates, zxv_call0(react_updates)));
+}
+
+/* A scroll view with a header component of its own keeps what the headers share. */
+static zx_value sticky_scroll;
+
+static zx_value sticky_drawn(zx_value tick, zx_value args) {
+  (void)args;
+  zxv_call1(u_at(tick, 1), zxv_number(u_value_number(u_at(tick, 0)) + 1));
+  return zxv_undefined();
+}
+
+static zx_value scroll_view(zx_value props);
+static zx_value gesture_ref;
+
+static zx_value sticky_view(zx_value props) {
+  zx_value ref = zxv_call1(gesture_ref, zxv_null()),
+           tick = zxv_call1(state_hook, zxv_number(0)), sticky = u_get(ref, "current"),
+           own = zxv_object();
+  if (u_is_null(sticky)) {
+    sticky = sticky_new(zxv_undefined());
+    u_set(ref, "current", sticky);
+  }
+  u_set(sticky, "redraw", zxv_bind(sticky_drawn, tick));
+  sticky_update(sticky, props, u_read(props, "invertStickyHeaders"));
+  merge(own, props);
+  u_set(own, "sticky", sticky);
+  return scroll_view(own);
+}
+
 static zx_value scroll_view(zx_value props) {
   zx_value forward = u_get(props, "onScroll"), extra = u_get(props, "refreshMouse"),
            list = u_get(props, "listParts");
   if (u_is_object(list)) {
     return list_scroll_view(props, list);
   }
+  zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices"),
+           sticky = u_get(props, "sticky");
+  int sticks = zxv_is_array(indices) && u_length(indices);
+  if (sticks && u_is_undefined(sticky) && sticky_custom(props)) {
+    return zxv_call1(sticky_scroll, props);
+  }
   if (u_is_function(forward)) {
     extra = u_is_object(extra) ? extra : zxv_object();
     u_set(extra, "onScroll", zxv_bind(view_scrolled, forward));
   }
-  zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices");
-  if (zxv_is_array(indices) && u_length(indices)) {
+  if (u_is_object(sticky)) {
+    extra = u_is_object(extra) ? extra : zxv_object();
+    u_set(extra, "onScroll", zxv_bind(sticky_scroll_event, zxv_list(sticky, forward)));
+    u_set(extra, "onScrollLayout", zxv_bind(sticky_size_event, sticky));
+  }
+  if (sticks) {
     children = zxv_array();
     int below = zxv_truth(u_read(props, "invertStickyHeaders")),
         hides = zxv_truth(u_read(props, "stickyHeaderHiddenOnScroll"));
     sticky_children(children, content(props), indices,
-                    zxv_number((below ? 2 : 1) + (hides ? 4 : 0)));
+                    zxv_number((below ? 2 : 1) + (hides ? 4 : 0)), sticky);
   }
   return scroll_element(props, children, extra);
 }
@@ -2360,6 +2429,7 @@ static void zx_module_init(void) {
   zxv_export("AssetRegistry", asset_registry());
   zx_value image_component = image_static();
   zxv_export("Image", image_component);
+  sticky_scroll = taken_over(zxv_callback(sticky_view));
   refreshing_scroll = taken_over(zxv_callback(refresh_view));
   refresh_disc_view = zxv_call1(wrap_component, zxv_callback(refresh_disc));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
@@ -2461,6 +2531,11 @@ static void zx_module_init(void) {
   zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
   u_set(native_modules, "DeviceInfo", device);
+  if (!zxv_truth(android_host)) {
+    /* Only Android has a sound for a press. */
+    u_set(native_modules, "SoundManager",
+          zxv_record("playTouchSound", zxv_callback(no_sound)));
+  }
   zxv_export("DeviceInfo", device);
   zxv_export("NativeModules", native_modules);
   zxv_export("TurboModuleRegistry", registry());

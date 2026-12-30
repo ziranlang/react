@@ -116,6 +116,12 @@ static void scroll_motion(zx_value out, zx_value props) {
   if (zxv_truth(u_read(props, "disableIntervalMomentum"))) {
     u_set(rules, "snapOne", zxv_boolean(1));
   }
+  if (zxv_truth(u_read(props, "persistentScrollbar"))) {
+    u_set(rules, "barStays", zxv_boolean(1));
+  }
+  if (zxv_equal(u_read(props, "scrollsChildToFocus"), zxv_boolean(0))) {
+    u_set(rules, "focusRests", zxv_boolean(1));
+  }
   if (zxv_equal(u_read(props, "scrollEnabled"), zxv_boolean(0))) {
     u_set(rules, "scrollLocked", zxv_boolean(1));
   }
