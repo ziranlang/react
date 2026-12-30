@@ -205,16 +205,57 @@ static double press_delay(zx_value config, const char *name, double least,
 
 /* Only mounted touchables have a visual state setter. Deliver feedback at
  * the same instant as the callback, including delayed releases. */
-static void notify_press(zx_value owner, zx_value config, zx_value event, int down) {
+static void notify_look(zx_value owner, zx_value config, int down) {
   zx_value setter = u_get(owner, "setPressed");
-  if (u_is_function(setter)) {
+  if (!u_is_function(setter)) {
+    return;
+  }
+  if (!zxv_truth(u_get(owner, "highlight"))) {
     zxv_call1(setter, zxv_boolean(down));
-    if (zxv_truth(u_get(owner, "highlight"))) {
-      zx_value notify = u_get(config, down ? "onShowUnderlay" : "onHideUnderlay");
-      if (u_is_function(notify)) {
-        zxv_call0(notify);
-      }
-    }
+    return;
+  }
+  const char *handlers[] = {"onPress", "onPressIn", "onPressOut", "onLongPress"};
+  int presses = 0;
+  for (size_t i = 0; i < u_count(handlers); i++) {
+    presses |= u_is_function(u_get(config, handlers[i]));
+  }
+  if (!presses || (!down && zxv_truth(u_get(config, "testOnly_pressed")))) {
+    return;
+  }
+  zxv_call1(setter, zxv_boolean(down));
+  zx_value notify = u_get(config, down ? "onShowUnderlay" : "onHideUnderlay");
+  if (u_is_function(notify)) {
+    zxv_call0(notify);
+  }
+}
+
+static zx_value end_highlight(zx_value token, zx_value ignored) {
+  (void)ignored;
+  zx_value owner = u_get(token, "owner");
+  if (zxv_equal(u_get(owner, "flash"), token) && u_is_object(u_get(owner, "current"))) {
+    u_set(owner, "flash", zxv_undefined());
+    notify_look(owner, u_get(token, "config"), 0);
+  }
+  return zxv_undefined();
+}
+
+/* The press itself shows a highlight once more, so a quick tap is seen, too. */
+static void flash_highlight(zx_value owner, zx_value config) {
+  if (!zxv_truth(u_get(owner, "highlight"))) {
+    return;
+  }
+  zx_value token = zxv_record("owner", owner, "config", config);
+  u_set(owner, "flash", token);
+  notify_look(owner, config, 1);
+  after_delay(press_delay(config, "delayPressOut", 0, 0), end_highlight, token);
+}
+
+static void notify_press(zx_value owner, zx_value config, zx_value event, int down) {
+  if (down) {
+    u_set(owner, "flash", zxv_undefined());
+  }
+  if (down || !u_is_object(u_get(owner, "flash"))) {
+    notify_look(owner, config, down);
   }
   call_responder(config, down ? "onPressIn" : "onPressOut", event);
 }
@@ -388,6 +429,7 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
     }
     if (release && !zxv_truth(u_get(owner, "long")) &&
         !zxv_truth(u_get(config, "disabled"))) {
+      flash_highlight(owner, config);
       call_responder(config, "onPress", event);
     }
   }
@@ -396,6 +438,30 @@ static zx_value press_event(zx_value owner, zx_value kind, zx_value event) {
 
 static zx_value pressability_packet(zx_value binding, zx_value args) {
   return press_event(u_get(binding, "owner"), u_get(binding, "kind"), u_at(args, 0));
+}
+
+/* A screen reader clicks without a pointer, which is a press. A click of a pointer has
+ * been a press already, and one of a control inside belongs to that control. */
+static zx_value pressability_click(zx_value owner, zx_value args) {
+  zx_value config = u_get(owner, "current"), event = u_at(args, 0);
+  if (u_is_object(event) &&
+      !u_is_undefined(u_get(u_get(event, "nativeEvent"), "pointerType"))) {
+    return zxv_undefined();
+  }
+  if (u_is_object(event) &&
+      !zxv_equal(u_get(event, "currentTarget"), u_get(event, "target"))) {
+    zxv_method0(event, "stopPropagation");
+    return zxv_undefined();
+  }
+  return u_is_object(config) && !zxv_truth(u_get(config, "disabled"))
+             ? call_responder(config, "onPress", event)
+             : zxv_undefined();
+}
+
+static zx_value pressability_told(zx_value binding, zx_value args) {
+  zx_value fn =
+      zxv_get(u_get(u_get(binding, "owner"), "current"), u_get(binding, "kind"));
+  return u_is_function(fn) ? zxv_call(fn, args) : zxv_undefined();
 }
 
 static zx_value pressing;
@@ -456,19 +522,16 @@ static zx_value use_pressability(zx_value config) {
             zxv_bind(pressability_packet,
                      zxv_record("owner", owner, "kind", zxv_string(events[i]))));
     }
+    const char *told[] = {"onFocus", "onBlur"};
+    for (size_t i = 0; i < u_count(told); i++) {
+      u_set(handlers, told[i],
+            zxv_bind(pressability_told,
+                     zxv_record("owner", owner, "kind", zxv_string(told[i]))));
+    }
+    u_set(handlers, "onClick", zxv_bind(pressability_click, owner));
     u_set(owner, "handlers", handlers);
   }
   return u_get(owner, "handlers");
-}
-
-/* Text also forwards the packet to its own responder handlers. */
-static zx_value send_capture(zx_value owner, const char *name, zx_value packet) {
-  zx_value own = u_get(owner, "own");
-  zx_value answer = press_event(owner, zxv_string(name), packet);
-  if (u_is_object(own)) {
-    call_responder(own, name, packet);
-  }
-  return answer;
 }
 
 typedef enum CapturePhase {
@@ -508,7 +571,7 @@ static zx_value captured_packet(zx_value owner, zx_value event, CapturePhase pha
   if (!responder_walks) {
     record_touches(packet, start, move && !ended);
   }
-  return send_capture(owner, name, responder_told(packet, name));
+  return press_event(owner, zxv_string(name), responder_told(packet, name));
 }
 
 /* Bind the owner directly. The callback identifies the phase without a
@@ -536,7 +599,7 @@ static void press_cancelled(zx_value event) {
              start = u_get(owner, "start");
     event_views(told, u_get(start, "element"), u_get(start, "listener"));
     end_capture(owner);
-    send_capture(owner, "onResponderTerminate", told);
+    press_event(owner, zxv_string("onResponderTerminate"), told);
   }
 }
 

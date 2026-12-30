@@ -91,6 +91,7 @@
   },
   "dependencies": {
     "ziran/host": "4858c4ae8a6bc4f189d75ecfbdd1e8655bc03b00",
+    "ziran/clipboard": "d6347b90e3caf48d9d8769cbb9e126c4e6b6c58e",
     "ziran/audio": "748e41dc7dbc066e1fd463d24b191b860be2ef6a",
     "ziran/image-folders": "839a9fd7d72f8876115497c9fccf80c40d942064",
     "ziran/json": "5ecbc7dc85cf8103499cfb85d057f824db80e771",

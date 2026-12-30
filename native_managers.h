@@ -387,10 +387,12 @@ static zx_value render_handle(zx_value entry, zx_value args) {
 }
 
 static zx_value render_managed(zx_value entry, zx_value args) {
-  zx_value props = u_at(args, 0), ref = u_get(props, "ref");
+  zx_value props = u_at(args, 0), ref = u_get(props, "ref"),
+           kind = u_get(u_get(entry, "config"), "uiViewClassName");
   int mounted = u_is_function(ref) || u_is_object(ref) ||
                 u_is_function(u_get(props, "onLayout")) ||
-                watches_detail(props, u_get(u_get(entry, "config"), "uiViewClassName"));
+                /* TextInput.State hands out the field with the focus. */
+                u_is(kind, "AndroidTextInput") || watches_detail(props, kind);
   return zxv_call1(u_get(entry, mounted ? "withRef" : "render"), props);
 }
 
@@ -426,6 +428,34 @@ static zx_value has_view(zx_value name) {
   return zxv_boolean(!u_is_null(view_config(name)));
 }
 
+/* TextInput.State: the field with the focus. */
+static zx_value field_current(void) {
+  zx_value handle =
+      u_is_object(focused_input) ? u_get(focused_input, "handle") : zxv_undefined();
+  return u_is_object(handle) ? handle : zxv_null();
+}
+
+static zx_value field_current_tag(void) {
+  return node_handle(field_current());
+}
+
+static zx_value field_take(zx_value handle) {
+  return u_is_object(handle) ? ref_focus(zxv_undefined(), zxv_list(handle))
+                             : zxv_undefined();
+}
+
+static zx_value field_leave(zx_value handle) {
+  return u_is_object(handle) ? ref_blur(zxv_undefined(), zxv_list(handle))
+                             : zxv_undefined();
+}
+
+static zx_value field_state(void) {
+  return zxv_record("currentlyFocusedInput", zxv_callback(field_current),
+                    "currentlyFocusedField", zxv_callback(field_current_tag),
+                    "focusTextInput", zxv_callback(field_take), "blurTextInput",
+                    zxv_callback(field_leave));
+}
+
 static zx_value require_component(zx_value name) {
   zx_value entry = zxv_get(managers, name);
   if (!u_is_object(entry)) {
@@ -448,6 +478,27 @@ static zx_value component_get(zx_value name, zx_value provider) {
     u_set(config, "uiViewClassName", name);
   }
   return component;
+}
+
+/* A program may say once which native components there are. */
+static zx_value component_choice;
+
+static zx_value component_choose(zx_value provider) {
+  if (!u_is_function(component_choice)) {
+    component_choice = provider;
+  }
+  return zxv_undefined();
+}
+
+static zx_value component_missing(void) {
+  return zxv_null();
+}
+
+static zx_value component_or_none(zx_value name, zx_value provider) {
+  int there = u_is_function(component_choice)
+                  ? !is_nothing(zxv_call1(component_choice, name))
+                  : zxv_truth(has_view(name));
+  return there ? component_get(name, provider) : zxv_callback(component_missing);
 }
 
 static zx_value dispatch_command(zx_value ref, zx_value command, zx_value args) {
@@ -483,13 +534,81 @@ static zx_value codegen_commands(zx_value options) {
   return api;
 }
 
+static zx_value measure_parent(zx_value tag, zx_value fail, zx_value done) {
+  zx_value bounds = handle_bounds(tag);
+  return u_is_object(bounds)
+             ? zxv_call(done,
+                        zxv_list(u_get(bounds, "offsetX"), u_get(bounds, "offsetY"),
+                                 u_get(bounds, "width"), u_get(bounds, "height")))
+             : zxv_call0(fail);
+}
+
+static zx_value view_within(zx_value tag, zx_value ancestor, zx_value done) {
+  zx_value view = mounted_handle(tag), outer = mounted_handle(ancestor);
+  if (!u_is_object(view) || !u_is_object(outer)) {
+    return zxv_undefined();
+  }
+  int inside =
+      !zxv_equal(view, outer) && zxv_truth(zxv_method1(outer, "contains", view));
+  return zxv_call1(done, zxv_list(zxv_boolean(inside)));
+}
+
+/* The deepest view at a point, which counts from the parent of the first one. */
+static zx_value view_at(zx_value tag, zx_value point, zx_value done) {
+  zx_value view = mounted_handle(tag), bounds = handle_bounds(tag);
+  if (!u_is_object(view) || !u_is_object(bounds)) {
+    return zxv_undefined();
+  }
+  double x = u_at_number(point, 0) + u_num(bounds, "x") - u_num(bounds, "offsetX"),
+         y = u_at_number(point, 1) + u_num(bounds, "y") - u_num(bounds, "offsetY");
+  zx_value found = zxv_undefined(), next = zxv_list(view);
+  while (u_length(next)) {
+    zx_value here = zxv_method0(next, "pop"), box = handle_bounds(here);
+    if (!u_is_object(box) || x < u_num(box, "x") || y < u_num(box, "y") ||
+        x >= u_num(box, "x") + u_num(box, "width") ||
+        y >= u_num(box, "y") + u_num(box, "height")) {
+      continue;
+    }
+    found = here;
+    next = zxv_array();
+    zx_value children = u_get(here, "children");
+    for (size_t i = 0; i < u_length(children); i++) {
+      u_push(next, u_at(children, i));
+    }
+  }
+  if (!u_is_object(found)) {
+    return zxv_undefined();
+  }
+  bounds = handle_bounds(found);
+  return zxv_call(done, zxv_list(u_get(found, "_nativeTag"), u_get(bounds, "x"),
+                                 u_get(bounds, "y"), u_get(bounds, "width"),
+                                 u_get(bounds, "height")));
+}
+
+static zx_value accessibility_code(zx_value tag, zx_value code) {
+  enum { VIEW_FOCUSED = 8 };
+
+  zx_value view = mounted_handle(tag);
+  return u_is_object(view) && u_value_number(code) == VIEW_FOCUSED
+             ? ref_focus(zxv_undefined(), zxv_list(view))
+             : zxv_undefined();
+}
+
+static zx_value manager_nothing(void) {
+  return zxv_undefined();
+}
+
 static zx_value manager_api(void) {
-  return zxv_record("measure", zxv_callback(measure_view), "measureInWindow",
-                    zxv_callback(measure_window), "measureLayout",
-                    zxv_bind(measure_relative, zxv_undefined()), "getViewManagerConfig",
-                    zxv_callback(view_config), "hasViewManagerConfig",
-                    zxv_callback(has_view), "dispatchViewManagerCommand",
-                    optional_args(zxv_callback(dispatch_command)));
+  return zxv_record(
+      "measureLayoutRelativeToParent", zxv_callback(measure_parent),
+      "viewIsDescendantOf", zxv_callback(view_within), "findSubviewIn",
+      zxv_callback(view_at), "sendAccessibilityEvent", zxv_callback(accessibility_code),
+      "setLayoutAnimationEnabledExperimental", zxv_callback(manager_nothing), "measure",
+      zxv_callback(measure_view), "measureInWindow", zxv_callback(measure_window),
+      "measureLayout", zxv_bind(measure_relative, zxv_undefined()),
+      "getViewManagerConfig", zxv_callback(view_config), "hasViewManagerConfig",
+      zxv_callback(has_view), "dispatchViewManagerCommand",
+      optional_args(zxv_callback(dispatch_command)));
 }
 
 /* Only a native side calls these modules, and here nothing does. */

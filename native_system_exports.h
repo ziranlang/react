@@ -2,7 +2,8 @@ zx_value permissions = zxv_record(
     "PERMISSIONS", permission_names(), "RESULTS",
     zxv_record("GRANTED", zxv_string("granted"), "DENIED", zxv_string("denied"),
                "NEVER_ASK_AGAIN", zxv_string("never_ask_again")),
-    "check", async_method("check"), "request", async_method("request"),
+    "check", async_method("check"), "checkPermission", async_method("check"), "request",
+    async_method("request"), "requestPermission", zxv_callback(permission_asked),
     "requestMultiple", async_method("requestMultiple"));
 zxv_export("PermissionsAndroid", permissions);
 zxv_export("Alert", zxv_record("alert", zxv_bind(show_alert, zxv_undefined()), "prompt",
@@ -18,6 +19,7 @@ zxv_export("Vibration", zxv_record("vibrate", optional_args(zxv_callback(vibrate
 zx_value clipboard = zxv_record("getString", async_method("getString"), "setString",
                                 host_method("setString"));
 zxv_export("Clipboard", clipboard);
+desktop_services(toast, clipboard, permissions);
 zx_value linking =
     zxv_record("getInitialURL", async_method("getInitialURL"), "canOpenURL",
                zxv_bind(link_url, zxv_string("canOpenURL")), "openURL",
@@ -53,8 +55,8 @@ zx_value accessibility = zxv_record(
     "isAccessibilityServiceEnabled", async_method("isAccessibilityServiceEnabled"),
     "isReduceMotionEnabled", async_method("isReduceMotionEnabled"),
     "getRecommendedTimeoutMillis", async_method("getRecommendedTimeoutMillis"),
-    "announceForAccessibility", host_method("announceForAccessibility"),
-    "announceForAccessibilityWithOptions", zxv_callback(announce_with_options),
+    "announceForAccessibility", zxv_callback(announce),
+    "announceForAccessibilityWithOptions", zxv_callback(announce),
     "setAccessibilityFocus", zxv_callback(accessibility_focus),
     "sendAccessibilityEvent", zxv_callback(accessibility_event), "addEventListener",
     zxv_callback(accessibility_add));

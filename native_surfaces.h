@@ -69,18 +69,12 @@ static double slide_curve(double t) {
   return .5 - cos(t * 3.141592653589793) / 2;
 }
 
-static zx_value flat_style(zx_value props) {
-  zx_value style = zxv_object();
-  merge(style, u_read(props, "style"));
-  return style;
-}
-
 /* React Native's Modal is no view: it hands on what it names and drops the rest. The
  * name for a screen reader stays here, where React Native loses it. */
 static zx_value modal_input(zx_value props, int open) {
   static const char *const names[] = {
-      "transparent", "backdropColor", "onRequestClose",     "style",      "testID",
-      "children",    "className",     "accessibilityLabel", "aria-label", "ref"};
+      "transparent", "backdropColor",      "onRequestClose", "testID", "children",
+      "className",   "accessibilityLabel", "aria-label",     "ref"};
   zx_value input = zxv_object();
   for (size_t i = 0; i < u_count(names); i++) {
     zx_value value = u_get(props, names[i]);
@@ -91,29 +85,35 @@ static zx_value modal_input(zx_value props, int open) {
   if (!open) {
     u_set(input, "pointerEvents", zxv_string("none"));
   }
+  /* The dialog itself only moves. The style belongs to the box in it. */
+  u_set(input, "boxStyle", u_read(props, "style"));
   return input;
 }
 
 static zx_value modal_box(zx_value props) {
   zx_value attrs = attributes(props, BOX_MODAL), screen = window_size(),
-           color = u_read(props, "backdropColor");
+           color = u_read(props, "backdropColor"), set = zxv_undefined(),
+           usual = zxv_record("flex", zxv_number(1), "backgroundColor",
+                              zxv_string("white"));
+  /* The style of the program comes before the usual white. */
   if (zxv_truth(u_get(props, "transparent"))) {
-    color = zxv_string("transparent");
-  } else if (is_nothing(color)) {
-    /* The style of the program comes before the usual white. */
-    color = u_get(flat_style(props), "backgroundColor");
-    color = is_nothing(color) ? zxv_string("white") : color;
+    set = zxv_record("backgroundColor", zxv_string("transparent"));
+  } else if (!is_nothing(color)) {
+    set = zxv_record("backgroundColor", color);
   }
+  zx_value box =
+      view(zxv_record("style", zxv_list(usual, u_get(props, "boxStyle"), set),
+                      "children", u_get(props, "children")));
   /* A native dialog keeps a margin around it unless its limits say otherwise. */
-  add_style(attrs,
-            zxv_record("width", u_get(screen, "width"), "maxWidth",
-                       u_get(screen, "width"), "height", u_get(screen, "height"),
-                       "maxHeight", u_get(screen, "height"), "backgroundColor", color));
+  add_style(attrs, zxv_record("width", u_get(screen, "width"), "maxWidth",
+                              u_get(screen, "width"), "height", u_get(screen, "height"),
+                              "maxHeight", u_get(screen, "height"), "backgroundColor",
+                              zxv_string("transparent")));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));
   u_set(attrs, "onCancel", u_get(props, "onRequestClose"));
-  return native_box("dialog", attrs, content(props));
+  return native_box("dialog", attrs, zxv_list(box));
 }
 
 static zx_value modal_moved(zx_value state, zx_value args) {
@@ -177,7 +177,6 @@ static zx_value modal(zx_value props) {
   zx_value input = modal_input(props, open);
   if (moving) {
     zx_value value = u_get(state, "value"), style = zxv_object();
-    merge(style, u_read(props, "style"));
     if (u_is(u_get(state, "type"), "fade")) {
       u_set(style, "opacity", value);
     } else {
@@ -275,53 +274,119 @@ static zx_value scroll_control(zx_value props) {
                                : scroll_entry(props);
 }
 
-static zx_value keyboard_watch(zx_value setter, zx_value args) {
-  (void)args;
-  if (!u_is_function(setter)) {
+/* A KeyboardAvoidingView knows its own place and what the keyboard last told, and
+ * keeps clear of it by the part of itself that the keyboard covers. */
+static zx_value avoiding_box;
+
+static zx_value avoid_update(zx_value state) {
+  zx_value event = u_get(state, "event"), frame = u_get(state, "frame"),
+           props = u_get(state, "props"), set = u_get(state, "set");
+  double covered = 0, shown = u_num(state, "bottom");
+  if (u_is_object(event) && u_is_object(frame)) {
+    double top = u_num(u_get(event, "endCoordinates"), "screenY") -
+                 u_num(props, "keyboardVerticalOffset");
+    covered = u_max(0, u_num(frame, "y") + u_num(frame, "height") - top +
+                           (u_is(u_get(props, "behavior"), "height") ? shown : 0));
+  }
+  if (covered == shown || !u_is_function(set)) {
     return zxv_undefined();
   }
-  zx_value fn = zxv_bind(keyboard_changed, setter), op = zxv_string("keyboard");
-  zx_value show = observe_system(op, zxv_list(zxv_string("keyboardDidShow"), fn));
-  zx_value hide = observe_system(op, zxv_list(zxv_string("keyboardDidHide"), fn));
-  return zxv_bind(keyboard_unwatch, zxv_list(show, hide));
+  u_number(state, "bottom", covered);
+  if (!zxv_equal(u_get(props, "enabled"), zxv_boolean(0))) {
+    if (u_is_object(event) && u_num(event, "duration") > 0) {
+      keyboard_layout(event);
+    }
+    zxv_call1(set, zxv_number(covered));
+  }
+  return zxv_undefined();
+}
+
+static zx_value avoid_shown(zx_value state, zx_value args) {
+  u_set(state, "event", u_at(args, 0));
+  return avoid_update(state);
+}
+
+static zx_value avoid_hidden(zx_value state, zx_value args) {
+  (void)args;
+  u_set(state, "event", zxv_undefined());
+  return avoid_update(state);
+}
+
+static zx_value avoid_placed(zx_value state, zx_value args) {
+  zx_value event = u_at(args, 0), old = u_get(state, "frame"),
+           frame = u_get(u_get(event, "nativeEvent"), "layout"),
+           told = u_get(u_get(state, "props"), "onLayout");
+  u_set(state, "frame", frame);
+  if (!u_num(state, "whole")) {
+    u_number(state, "whole", u_num(frame, "height"));
+  }
+  if (!u_is_object(old) || u_num(old, "height") != u_num(frame, "height")) {
+    avoid_update(state);
+  }
+  return u_is_function(told) ? zxv_call1(told, event) : zxv_undefined();
+}
+
+static zx_value avoid_unwatch(zx_value watches, zx_value ignored) {
+  (void)ignored;
+  for (size_t i = 0; i < u_length(watches); i++) {
+    zxv_method0(u_at(watches, i), "remove");
+  }
+  return zxv_undefined();
+}
+
+/* Only a phone has a keyboard to ask for its place. Elsewhere its events are enough. */
+static zx_value avoid_hears(const char *event, zx_value listener) {
+  zx_value name = zxv_string(event);
+  return zxv_truth(android_host)
+             ? observe_system(zxv_string("keyboard"), zxv_list(name, listener))
+             : zxv_method2(system_events, "addListener", name, listener);
+}
+
+static zx_value avoid_watch(zx_value state, zx_value args) {
+  (void)args;
+  zx_value shown = keyboard_metrics();
+  if (u_is_object(shown)) {
+    u_set(state, "event", zxv_record("endCoordinates", shown));
+    avoid_update(state);
+  }
+  return zxv_bind(
+      avoid_unwatch,
+      zxv_list(avoid_hears("keyboardDidShow", zxv_bind(avoid_shown, state)),
+               avoid_hears("keyboardDidHide", zxv_bind(avoid_hidden, state))));
 }
 
 static zx_value avoiding_view(zx_value props) {
-  int enabled =
-      zxv_truth(android_host) && !zxv_equal(u_get(props, "enabled"), zxv_boolean(0));
-  zx_value state =
-      zxv_call1(state_hook, enabled ? zxv_callback(keyboard_metrics) : zxv_undefined());
-  zxv_call2(system_effect,
-            zxv_bind(keyboard_watch, enabled ? u_at(state, 1) : zxv_undefined()),
-            zxv_list(zxv_boolean(enabled)));
-  zx_value keyboard = u_at(state, 0), behavior = u_get(props, "behavior");
-  if (!enabled || !u_is_object(keyboard) || u_num(keyboard, "height") <= 0 ||
-      !zxv_is_string(behavior)) {
-    return view(props);
-  }
-  double overlap =
-      u_max(0, u_num(window_size(), "height") - u_num(keyboard, "screenY") +
-                   u_num(props, "keyboardVerticalOffset"));
-  zx_value input = zxv_object(), style = zxv_object();
+  zx_value state = u_get(zxv_call1(gesture_ref, zxv_object()), "current"),
+           hook = zxv_call1(state_hook, zxv_number(0)),
+           behavior = u_get(props, "behavior");
+  u_set(state, "props", props);
+  u_set(state, "set", u_at(hook, 1));
+  zxv_call2(system_effect, zxv_bind(avoid_watch, state), zxv_array());
+  double bottom =
+      zxv_equal(u_get(props, "enabled"), zxv_boolean(0)) ? 0 : u_num(state, "bottom");
+  zx_value input = zxv_object(), style = zxv_object(), place = zxv_undefined();
   merge(input, props);
-  merge(style, u_read(props, "style"));
+  if (zxv_is_string(behavior)) {
+    place = zxv_bind(avoid_placed, state);
+    u_set(input, "onLayout", place);
+  }
   if (u_is(behavior, "position")) {
     zx_value inner = zxv_record("style",
                                 zxv_list(u_get(props, "contentContainerStyle"),
                                          zxv_record("position", zxv_string("relative"),
-                                                    "bottom", zxv_number(overlap))),
+                                                    "bottom", zxv_number(bottom))),
                                 "children", content(props));
     u_set(input, "children", u_children(view(inner)));
-  } else if (u_is(behavior, "height")) {
-    u_number(
-        style, "height",
-        u_max(0, anim_num(style, "height", u_num(window_size(), "height")) - overlap));
+  } else if (u_is(behavior, "height") && u_is_object(u_get(state, "frame")) &&
+             bottom > 0) {
+    u_number(style, "height", u_max(0, u_num(state, "whole") - bottom));
     u_number(style, "flex", 0);
-  } else {
-    u_number(style, "paddingBottom", anim_num(style, "paddingBottom", 0) + overlap);
+    u_set(input, "style", zxv_list(u_get(props, "style"), style));
+  } else if (u_is(behavior, "padding")) {
+    u_number(style, "paddingBottom", bottom);
+    u_set(input, "style", zxv_list(u_get(props, "style"), style));
   }
-  u_set(input, "style", style);
-  return view(input);
+  return zxv_call1(avoiding_box, input);
 }
 
 static zx_value progress_frame(zx_value state, zx_value args) {

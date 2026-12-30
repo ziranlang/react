@@ -12,11 +12,37 @@ static zx_value registered_app(zx_value key) {
   return zxv_get(applications, key);
 }
 
+/* What a program may put around every application: a component, and a style for the
+ * root view. A hook may make the component of each application in its own way. */
+static zx_value app_wrapper, app_style, app_hook;
+
+static zx_value set_app_wrapper(zx_value provider) {
+  app_wrapper = provider;
+  return zxv_undefined();
+}
+
+static zx_value set_app_style(zx_value provider) {
+  app_style = provider;
+  return zxv_undefined();
+}
+
+static zx_value set_app_hook(zx_value hook) {
+  app_hook = hook;
+  return zxv_undefined();
+}
+
 static zx_value render_app(zx_value state, zx_value args) {
   (void)args;
-  zx_value component = u_get(state, "component");
-  return u_is_function(component) ? zxv_call1(component, u_get(state, "props"))
-                                  : zxv_null();
+  zx_value component = u_get(state, "component"), wrapper = u_get(state, "wrapper");
+  if (!u_is_function(component)) {
+    return zxv_null();
+  }
+  zx_value node = zxv_call1(component, u_get(state, "props"));
+  if (!u_is_function(wrapper)) {
+    return node;
+  }
+  return zxv_call1(
+      wrapper, zxv_record("initialProps", u_get(state, "initial"), "children", node));
 }
 
 static zx_value unmount_app(zx_value tag) {
@@ -28,6 +54,9 @@ static zx_value unmount_app(zx_value tag) {
   }
   return zxv_undefined();
 }
+
+static zx_value notice_tag;
+static void add_notices(zx_value children, zx_value tag);
 
 static zx_value app_view(zx_value tag) {
   zx_value state = zxv_get(mounted_apps, zxv_to_string(tag));
@@ -41,45 +70,70 @@ static zx_value app_view(zx_value tag) {
   zx_value view = u_get(u_get(state, "root"), "refresh");
   /* A key reaches the document handler even when nothing has the focus. Only scroll
    * views close the keyboard at a tap. */
-  zx_value taps = zxv_record("persistTaps", zxv_string("always"));
+  zx_value taps = zxv_record("persistTaps", zxv_string("always")),
+           children = zxv_list(view), own = u_get(state, "style"),
+           style = zxv_string("display:flex;flex-direction:column;"
+                              "width:100%;height:100%;"
+                              "min-width:0;min-height:0");
+  add_notices(children, tag);
+  if (u_is_object(own)) {
+    zx_value more = zxv_object();
+    merge(more, own);
+    native_style(more);
+    style = zxv_concat(u_suffix(style, ";"), style_text(more));
+  }
   return u_element(zxv_string("div"),
                    zxv_record("onDocumentKeyDown", back_callback, "scrollRules", taps,
-                              "style",
-                              zxv_string("display:flex;flex-direction:column;"
-                                         "width:100%;height:100%;"
-                                         "min-width:0;min-height:0")),
-                   zxv_list(view));
+                              "style", style),
+                   children);
 }
 
-static zx_value mount_app(zx_value provider, zx_value args) {
+static zx_value mount_app(zx_value app, zx_value args) {
   zx_value parameters = u_at(args, 0), tag = u_get(parameters, "rootTag");
   zx_value props = u_get(parameters, "initialProps");
   if (!zxv_is_number(tag)) {
     zxv_throw(zxv_error(zxv_string("AppRegistry requires a numeric rootTag")));
   }
-  zx_value component = zxv_call0(provider);
+  zx_value provider = u_get(app, "provider");
+  zx_value component = u_is_function(app_hook)
+                           ? zxv_call2(app_hook, provider, zxv_object())
+                           : zxv_call0(provider);
   if (!u_is_function(component)) {
     zxv_throw(zxv_error(zxv_string("AppRegistry provider must return a component")));
   }
   zx_value state = zxv_get(mounted_apps, zxv_to_string(tag));
-  props = u_is_object(props) ? props : zxv_object();
+  zx_value initial = u_is_object(props) ? props : zxv_object();
+  props = zxv_object();
+  merge(props, initial);
+  u_set(props, "rootTag", tag);
   /* A surface update reuses the root, including hooks and effect cleanups. */
   if (u_is_object(state) && zxv_equal(u_get(state, "type"), component)) {
     u_set(state, "props", props);
+    u_set(state, "initial", initial);
     zxv_call0(u_get(u_get(state, "root"), "invalidate"));
     return zxv_undefined();
   }
   unmount_app(tag);
-  state = zxv_record("type", component, "component",
-                     zxv_call1(wrap_component, component), "props", props);
+  state =
+      zxv_record("type", component, "component", zxv_call1(wrap_component, component),
+                 "props", props, "initial", initial);
+  if (u_is_function(app_wrapper)) {
+    zx_value wrapper = zxv_call2(app_wrapper, parameters, u_get(app, "key"));
+    u_set(state, "wrapper",
+          u_is_function(wrapper) ? zxv_call1(wrap_component, wrapper) : wrapper);
+  }
+  if (u_is_function(app_style)) {
+    u_set(state, "style", zxv_call1(app_style, parameters));
+  }
   u_set(state, "root",
         zxv_call3(make_root, zxv_bind(render_app, state), root_context, tag));
   zxv_set(mounted_apps, zxv_to_string(tag), state);
+  notice_tag = tag;
   return zxv_undefined();
 }
 
 static zx_value register_component(zx_value key, zx_value provider, zx_value section) {
-  zx_value run = zxv_bind(mount_app, provider);
+  zx_value run = zxv_bind(mount_app, zxv_record("key", key, "provider", provider));
   zxv_set(applications, key, run);
   if (zxv_truth(section)) {
     zxv_set(section_apps, key, run);
@@ -228,5 +282,8 @@ static zx_value app_registry(void) {
   u_set(api, "cancelHeadlessTask", zxv_callback(cancel_task));
   u_set(api, "runApplication", zxv_bind(run_application_args, zxv_undefined()));
   u_set(api, "unmountApplicationComponentAtRootTag", zxv_callback(unmount_app));
+  u_set(api, "setWrapperComponentProvider", zxv_callback(set_app_wrapper));
+  u_set(api, "setRootViewStyleProvider", zxv_callback(set_app_style));
+  u_set(api, "setComponentProviderInstrumentationHook", zxv_callback(set_app_hook));
   return api;
 }

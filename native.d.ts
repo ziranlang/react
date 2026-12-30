@@ -17,7 +17,7 @@ export interface NativeEventSubscription {
 
 export type AppStateStatus =
   "active" | "background" | "inactive" | "unknown" | "extension";
-export type ColorSchemeName = "light" | "dark" | null;
+export type ColorSchemeName = "light" | "dark";
 
 export interface KeyboardMetrics {
   screenX: number;
@@ -45,7 +45,51 @@ export interface AlertOptions {
   onDismiss?: () => void;
 }
 
-export type Permission = string;
+export type Permission =
+  | "android.permission.ACCEPT_HANDOVER"
+  | "android.permission.ACCESS_BACKGROUND_LOCATION"
+  | "android.permission.ACCESS_COARSE_LOCATION"
+  | "android.permission.ACCESS_FINE_LOCATION"
+  | "android.permission.ACCESS_LOCAL_NETWORK"
+  | "android.permission.ACCESS_MEDIA_LOCATION"
+  | "android.permission.ACTIVITY_RECOGNITION"
+  | "android.permission.ANSWER_PHONE_CALLS"
+  | "android.permission.BLUETOOTH_ADVERTISE"
+  | "android.permission.BLUETOOTH_CONNECT"
+  | "android.permission.BLUETOOTH_SCAN"
+  | "android.permission.BODY_SENSORS"
+  | "android.permission.BODY_SENSORS_BACKGROUND"
+  | "android.permission.CALL_PHONE"
+  | "android.permission.CAMERA"
+  | "android.permission.GET_ACCOUNTS"
+  | "android.permission.NEARBY_WIFI_DEVICES"
+  | "android.permission.POST_NOTIFICATIONS"
+  | "android.permission.PROCESS_OUTGOING_CALLS"
+  | "android.permission.READ_CALENDAR"
+  | "android.permission.READ_CALL_LOG"
+  | "android.permission.READ_CONTACTS"
+  | "android.permission.READ_EXTERNAL_STORAGE"
+  | "android.permission.READ_MEDIA_AUDIO"
+  | "android.permission.READ_MEDIA_IMAGES"
+  | "android.permission.READ_MEDIA_VIDEO"
+  | "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+  | "android.permission.READ_PHONE_NUMBERS"
+  | "android.permission.READ_PHONE_STATE"
+  | "android.permission.READ_SMS"
+  | "android.permission.RECEIVE_MMS"
+  | "android.permission.RECEIVE_SMS"
+  | "android.permission.RECEIVE_WAP_PUSH"
+  | "android.permission.RECORD_AUDIO"
+  | "android.permission.SEND_SMS"
+  | "android.permission.USE_SIP"
+  | "android.permission.UWB_RANGING"
+  | "android.permission.WRITE_CALENDAR"
+  | "android.permission.WRITE_CALL_LOG"
+  | "android.permission.WRITE_CONTACTS"
+  | "android.permission.WRITE_EXTERNAL_STORAGE"
+  | "com.android.voicemail.permission.ADD_VOICEMAIL"
+  | "com.android.voicemail.permission.READ_VOICEMAIL"
+  | "com.android.voicemail.permission.WRITE_VOICEMAIL";
 
 export interface Rationale {
   title: string;
@@ -2383,6 +2427,8 @@ export interface TextStyle {
   writingDirection?: string;
 }
 
+export type TextInputInstance = HostInstance;
+
 export interface ButtonProps {
   onStartShouldSetResponderCapture?: (arg0: GestureResponderEvent) => boolean;
   onStartShouldSetResponder?: (arg0: GestureResponderEvent) => boolean;
@@ -2839,6 +2885,23 @@ export interface UIManagerStatic {
     arg1: string | number,
     arg2?: readonly any[]
   ) => void;
+  measureLayoutRelativeToParent: (
+    arg0: number,
+    arg1: () => void,
+    arg2: MeasureInWindowOnSuccessCallback
+  ) => void;
+  viewIsDescendantOf: (
+    arg0: number,
+    arg1: number,
+    arg2: (arg0: boolean[]) => void
+  ) => void;
+  findSubviewIn: (
+    arg0: number,
+    arg1: readonly number[],
+    arg2: (arg0: number, arg1: number, arg2: number, arg3: number, arg4: number) => void
+  ) => void;
+  sendAccessibilityEvent: (arg0: number, arg1: number) => void;
+  setLayoutAnimationEnabledExperimental: (arg0: boolean) => void;
 }
 
 export interface ViewManagerConfig {
@@ -3121,6 +3184,9 @@ export interface AppRegistryStatic {
   startHeadlessTask: (arg0: number, arg1: string, arg2: any) => void;
   cancelHeadlessTask: (arg0: number, arg1: string) => void;
   unmountApplicationComponentAtRootTag: (arg0: any) => void;
+  setWrapperComponentProvider: (arg0: unknown) => void;
+  setRootViewStyleProvider: (arg0: unknown) => void;
+  setComponentProviderInstrumentationHook: (arg0: unknown) => void;
 }
 
 export type ComponentProvider = () => any;
@@ -3681,7 +3747,6 @@ export interface NativeColorValue {
 
 export type OpaqueColorValue = NativeColorValue;
 export type SwitchInstance = HostInstance;
-export type TextInputInstance = HostInstance;
 export type TouchableOpacityProps = TouchableProps;
 export type TouchableHighlightProps = TouchableProps;
 export type TouchableWithoutFeedbackProps = PressableProps;
@@ -3863,8 +3928,6 @@ export interface JSXIgnored {
     | "textBreakStrategy";
   ScrollView:
     | "StickyHeaderComponent"
-    | "disableScrollViewPanResponder"
-    | "endFillColor"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
@@ -3873,8 +3936,6 @@ export interface JSXIgnored {
     | "scrollsChildToFocus";
   FlatList:
     | "StickyHeaderComponent"
-    | "disableScrollViewPanResponder"
-    | "endFillColor"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
@@ -3883,8 +3944,6 @@ export interface JSXIgnored {
     | "scrollsChildToFocus";
   VirtualizedList:
     | "StickyHeaderComponent"
-    | "disableScrollViewPanResponder"
-    | "endFillColor"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
@@ -3893,8 +3952,6 @@ export interface JSXIgnored {
     | "scrollsChildToFocus";
   SectionList:
     | "StickyHeaderComponent"
-    | "disableScrollViewPanResponder"
-    | "endFillColor"
     | "fadingEdgeLength"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
@@ -4414,6 +4471,10 @@ export interface AlertStatic {
   ) => void;
 }
 
+export type WrapperComponentProvider = unknown;
+export type RootViewStyleProvider = unknown;
+export type ComponentProviderInstrumentationHook = unknown;
+
 export declare function react_resource(arg0: any): any;
 
 export declare function react_android_sync(arg0: any, arg1: any): any;
@@ -4488,13 +4549,13 @@ export declare const AccessibilityInfo: {
   addEventListener: (arg0: string, arg1: (arg0: any) => any) => NativeEventSubscription;
 };
 
-export declare function useColorScheme(): ColorSchemeName;
+export declare function useColorScheme(): ColorSchemeName | null;
 
 export declare const Appearance: {
   setColorScheme: (
     arg0: "light" | "dark" | "auto" | "unspecified" | null | undefined
   ) => void;
-  getColorScheme: () => ColorSchemeName;
+  getColorScheme: () => ColorSchemeName | null;
   addChangeListener: (
     arg0: (arg0: { colorScheme: ColorSchemeName }) => any
   ) => NativeEventSubscription;
@@ -4592,6 +4653,8 @@ export declare const PermissionsAndroid: {
   PERMISSIONS: Record<string, Permission>;
   RESULTS: { GRANTED: "granted"; DENIED: "denied"; NEVER_ASK_AGAIN: "never_ask_again" };
   check: (arg0: Permission) => Promise<boolean>;
+  checkPermission: (arg0: Permission) => Promise<boolean>;
+  requestPermission: (arg0: Permission, arg1?: Rationale) => Promise<boolean>;
   request: (arg0: Permission, arg1?: Rationale) => Promise<PermissionStatus>;
   requestMultiple: (
     arg0: Permission[]
@@ -4721,7 +4784,14 @@ export declare const AssetRegistry: {
 
 export declare function Switch(arg0: SwitchProps): any;
 
-export declare function TextInput(arg0: TextInputProps): any;
+export declare const TextInput: ((arg0: TextInputProps) => any) & {
+  State: {
+    currentlyFocusedInput: () => TextInputInstance | null;
+    currentlyFocusedField: () => number | null;
+    focusTextInput: (arg0: TextInputInstance | null) => void;
+    blurTextInput: (arg0: TextInputInstance | null) => void;
+  };
+};
 
 export declare function Button(arg0: ButtonProps): any;
 

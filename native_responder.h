@@ -14,19 +14,19 @@ static zx_value responder_view, asked_view;
 static int responder_asked, responder_blocks;
 
 /* Which functions of a program its component answers itself in React Native. The press
- * of a touchable or a text goes through native_gestures.h. */
+ * of a touchable goes through native_gestures.h. A text tells its own ones, too. */
 static int responder_own(int kind, const char *name) {
-  enum { PRESS = 1 << RESPONDS_PRESS, TEXT = 1 << RESPONDS_TEXT };
+  enum { PRESS = 1 << RESPONDS_PRESS };
 
   enum { SWITCH = 1 << RESPONDS_SWITCH, SCROLL = 1 << RESPONDS_SCROLL };
 
   static const struct {
     const char *name;
     int kinds;
-  } own[] = {{"onResponderGrant", PRESS | TEXT},
-             {"onResponderMove", PRESS | TEXT},
-             {"onResponderRelease", PRESS | TEXT},
-             {"onResponderTerminate", PRESS | TEXT},
+  } own[] = {{"onResponderGrant", PRESS},
+             {"onResponderMove", PRESS},
+             {"onResponderRelease", PRESS},
+             {"onResponderTerminate", PRESS},
              {"onStartShouldSetResponder", PRESS | SWITCH | SCROLL},
              {"onResponderTerminationRequest", PRESS | SWITCH | SCROLL},
              {"onStartShouldSetResponderCapture", SCROLL},
@@ -74,7 +74,8 @@ static int responder_leaves(void) {
 
 static void responder_takes(int kind, int rank, zx_value props) {
   int blocks =
-      zxv_equal(responder_call(kind, props, "onResponderGrant"), zxv_boolean(1));
+      zxv_equal(responder_call(kind, props, "onResponderGrant"), zxv_boolean(1)) &&
+      kind != RESPONDS_TEXT;
   if (u_is_object(responder_props)) {
     if (!responder_leaves()) {
       responder_call(kind, props, "onResponderReject");

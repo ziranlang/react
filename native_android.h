@@ -280,15 +280,21 @@ static zx_value task_retry(zx_value id) {
 
 static zx_value accessibility_focus(zx_value tag) {
   zx_value handle = mounted_handle(tag);
-  return u_is_object(handle) ? ref_focus(handle, zxv_undefined()) : zxv_undefined();
+  return u_is_object(handle) ? ref_focus(zxv_undefined(), zxv_list(handle))
+                             : zxv_undefined();
 }
 
 static zx_value accessibility_event(zx_value handle, zx_value kind) {
-  return u_is(kind, "focus") && u_is_object(handle) ? ref_focus(handle, zxv_undefined())
-                                                    : zxv_undefined();
+  return u_is(kind, "focus") && u_is_object(handle)
+             ? ref_focus(zxv_undefined(), zxv_list(handle))
+             : zxv_undefined();
 }
 
-static zx_value announce_with_options(zx_value text) {
+/* Only Android has a screen reader to tell. Without one React Native is silent, too. */
+static zx_value announce(zx_value text) {
+  if (!zxv_truth(android_host)) {
+    return zxv_undefined();
+  }
   return host_sync(zxv_string("announceForAccessibility"), zxv_list(text));
 }
 

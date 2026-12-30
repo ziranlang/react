@@ -75,6 +75,10 @@ static void scroll_motion(zx_value out, zx_value props) {
   if (zxv_equal(taps, zxv_boolean(1))) {
     taps = zxv_string("always");
   }
+  /* Without its own responder a scroll view leaves every tap to what lies under it. */
+  if (zxv_equal(u_read(props, "disableScrollViewPanResponder"), zxv_boolean(1))) {
+    taps = zxv_string("always");
+  }
   u_set(rules, "persistTaps",
         u_is(taps, "always") || u_is(taps, "handled") ? taps : zxv_string("never"));
   if (u_is_object(refresh) && refresh_ready(refresh)) {

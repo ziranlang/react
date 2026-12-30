@@ -19,6 +19,28 @@ static zx_value get_asset(zx_value id) {
  * as a URI, so each resource gets a name that leads back to it. */
 static zx_value resources;
 
+/* The name that Android's resources give a file: its folders and its own name in small
+ * letters, without the folder that all assets are in. */
+static zx_value asset_name(zx_value asset) {
+  zx_value folder = u_get(asset, "httpServerLocation"),
+           path = zxv_is_string(folder) ? folder : zxv_string(""),
+           name = zxv_string("");
+  path = zxv_concat(path, zxv_concat(zxv_string("/"), u_get(asset, "name")));
+  path = zxv_method0(path, "toLowerCase");
+  zx_value parts = zxv_method1(path, "split", zxv_string("/"));
+  int first = 1;
+  for (size_t i = 0; i < u_length(parts); i++) {
+    zx_value part = u_at(parts, i);
+    if (u_is(part, "") || (first && u_is(part, "assets"))) {
+      first = first && u_is(part, "");
+      continue;
+    }
+    first = 0;
+    name = u_is(name, "") ? part : zxv_concat(name, zxv_concat(zxv_string("_"), part));
+  }
+  return name;
+}
+
 /* Describe a registered asset with the scale that suits this screen. */
 static zx_value packager_asset(zx_value asset) {
   if (u_is_undefined(asset)) {
@@ -34,6 +56,7 @@ static zx_value packager_asset(zx_value asset) {
     }
   }
   u_number(result, "scale", picked);
+  u_set(result, "uri", asset_name(asset));
   return result;
 }
 

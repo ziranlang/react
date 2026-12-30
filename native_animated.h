@@ -778,6 +778,33 @@ static zx_value anim_frame(zx_value view, zx_value args) {
   return next > time ? zxv_record("nextFrame", zxv_number(next)) : zxv_boolean(0);
 }
 
+/* The drawn view moves. A component in between hands the values on, see taken_over. */
+static void anim_attach(zx_value view, zx_value node) {
+  zx_value attrs = u_get(node, "props"), base = u_get(attrs, "style");
+  if (!zxv_is_string(u_get(node, "tag"))) {
+    u_set(attrs, "movingView", view);
+    return;
+  }
+  u_set(view, "style", zxv_is_string(base) ? base : zxv_string(""));
+  u_set(attrs, "style", zxv_bind(anim_paint, view));
+  u_set(attrs, "onFrame", zxv_bind(anim_frame, view));
+  anim_ahead(view, attrs, anim_time, 1);
+}
+
+static zx_value moves_on(zx_value render, zx_value args) {
+  zx_value node = zxv_call(render, args), view = u_get(u_at(args, 0), "movingView");
+  if (u_is_object(view)) {
+    anim_attach(view, node);
+  }
+  return node;
+}
+
+/* A component that a view, text, picture or scroll view may become with some of its
+ * properties. */
+static zx_value taken_over(zx_value render) {
+  return zxv_call1(wrap_component, zxv_bind(moves_on, render));
+}
+
 static zx_value anim_render(zx_value target, zx_value args) {
   zx_value component = u_get(target, "component"), props = zxv_object(),
            deps = zxv_array(), moving = zxv_object(), style = zxv_object(),
@@ -804,12 +831,7 @@ static zx_value anim_render(zx_value target, zx_value args) {
             redraw);
   zx_value node = zxv_call1(component, props);
   if (u_length(deps)) {
-    zx_value attrs = u_get(node, "props"), base = u_get(attrs, "style"),
-             view = zxv_record("deps", deps, "moving", moving, "style",
-                               zxv_is_string(base) ? base : zxv_string(""));
-    u_set(attrs, "style", zxv_bind(anim_paint, view));
-    u_set(attrs, "onFrame", zxv_bind(anim_frame, view));
-    anim_ahead(view, attrs, anim_time, 1);
+    anim_attach(zxv_record("deps", deps, "moving", moving), node);
   }
   return node;
 }

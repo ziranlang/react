@@ -615,6 +615,7 @@ static zx_value text_input(zx_value props) {
   u_set(state, "redraw", u_at(zxv_call1(state_hook, zxv_number(0)), 1));
   if (u_is_object(u_get(props, "fieldHandle"))) {
     u_set(u_get(props, "fieldHandle"), "_field", state);
+    u_set(state, "handle", u_get(props, "fieldHandle"));
   }
   field_text(out, props, state, first);
   field_selection(out, props, state);
@@ -939,7 +940,20 @@ static zx_value scroll_element(zx_value props, zx_value children, zx_value extra
     container =
         view(zxv_record("style", inner, "children", children, "placeHandler", placed));
   }
-  return native_box("div", out, u_children(container));
+  zx_value parts = u_children(container),
+           rest = color_css(u_read(props, "endFillColor"));
+  if (zxv_is_string(rest)) {
+    /* Android paints what lies past the end of short contents. */
+    u_push(parts,
+           u_element(zxv_string("div"),
+                     zxv_record("aria-hidden", zxv_boolean(1), "style",
+                                u_suffix(zxv_concat(zxv_string("flex:1 1 0px;"
+                                                               "background-color:"),
+                                                    rest),
+                                         ";")),
+                     zxv_array()));
+  }
+  return native_box("div", out, parts);
 }
 
 static zx_value scroll(zx_value props, zx_value children) {
@@ -1108,6 +1122,7 @@ static void field_underline(zx_value out, zx_value props) {
 
 #include "native_logbox.h"
 #include "native_registry.h"
+#include "native_notices.h"
 #include "native_info.h"
 #include "native_sections.h"
 #include "native_gestures.h"
@@ -1496,14 +1511,53 @@ static void zx_module_init(void) {
       "| null; animated?: boolean; showHideTransition?: \"fade\" | \"slide\" | "
       "\"none\" | null; }\n"
       "export type PermissionStatus = \"granted\" | \"denied\" | \"never_ask_again\";\n"
-      "export type Permission = string;\n"
+      "export type Permission = \"android.permission.ACCEPT_HANDOVER\" | "
+      "\"android.permission.ACCESS_BACKGROUND_LOCATION\" | "
+      "\"android.permission.ACCESS_COARSE_LOCATION\" | "
+      "\"android.permission.ACCESS_FINE_LOCATION\" | "
+      "\"android.permission.ACCESS_LOCAL_NETWORK\" | "
+      "\"android.permission.ACCESS_MEDIA_LOCATION\" | "
+      "\"android.permission.ACTIVITY_RECOGNITION\" | "
+      "\"android.permission.ANSWER_PHONE_CALLS\" | "
+      "\"android.permission.BLUETOOTH_ADVERTISE\" | "
+      "\"android.permission.BLUETOOTH_CONNECT\" | "
+      "\"android.permission.BLUETOOTH_SCAN\" | "
+      "\"android.permission.BODY_SENSORS\" | "
+      "\"android.permission.BODY_SENSORS_BACKGROUND\" | "
+      "\"android.permission.CALL_PHONE\" | \"android.permission.CAMERA\" | "
+      "\"android.permission.GET_ACCOUNTS\" | "
+      "\"android.permission.NEARBY_WIFI_DEVICES\" | "
+      "\"android.permission.POST_NOTIFICATIONS\" | "
+      "\"android.permission.PROCESS_OUTGOING_CALLS\" | "
+      "\"android.permission.READ_CALENDAR\" | "
+      "\"android.permission.READ_CALL_LOG\" | "
+      "\"android.permission.READ_CONTACTS\" | "
+      "\"android.permission.READ_EXTERNAL_STORAGE\" | "
+      "\"android.permission.READ_MEDIA_AUDIO\" | "
+      "\"android.permission.READ_MEDIA_IMAGES\" | "
+      "\"android.permission.READ_MEDIA_VIDEO\" | "
+      "\"android.permission.READ_MEDIA_VISUAL_USER_SELECTED\" | "
+      "\"android.permission.READ_PHONE_NUMBERS\" | "
+      "\"android.permission.READ_PHONE_STATE\" | "
+      "\"android.permission.READ_SMS\" | \"android.permission.RECEIVE_MMS\" | "
+      "\"android.permission.RECEIVE_SMS\" | "
+      "\"android.permission.RECEIVE_WAP_PUSH\" | "
+      "\"android.permission.RECORD_AUDIO\" | \"android.permission.SEND_SMS\" "
+      "| \"android.permission.USE_SIP\" | \"android.permission.UWB_RANGING\" "
+      "| \"android.permission.WRITE_CALENDAR\" | "
+      "\"android.permission.WRITE_CALL_LOG\" | "
+      "\"android.permission.WRITE_CONTACTS\" | "
+      "\"android.permission.WRITE_EXTERNAL_STORAGE\" | "
+      "\"com.android.voicemail.permission.ADD_VOICEMAIL\" | "
+      "\"com.android.voicemail.permission.READ_VOICEMAIL\" | "
+      "\"com.android.voicemail.permission.WRITE_VOICEMAIL\";\n"
       "export interface Rationale { title: string; message: string; buttonPositive?: "
       "string; buttonNegative?: string; buttonNeutral?: string; }\n"
       "export interface AlertButton { text?: string; onPress?: (value?: any) => any; "
       "style?: \"default\" | \"cancel\" | \"destructive\"; isPreferred?: boolean; }\n"
       "export interface AlertOptions { cancelable?: boolean; userInterfaceStyle?: "
       "\"unspecified\" | \"light\" | \"dark\"; onDismiss?: () => void; }\n"
-      "export type ColorSchemeName = \"light\" | \"dark\" | null;\n"
+      "export type ColorSchemeName = \"light\" | \"dark\";\n"
       "export interface KeyboardMetrics { screenX: number; screenY: number; width: "
       "number; height: number; }\n"
       "export interface KeyboardEvent { endCoordinates: KeyboardMetrics; duration: "
@@ -1693,7 +1747,14 @@ static void zx_module_init(void) {
       "MeasureInWindowOnSuccessCallback): void; getViewManagerConfig(name: string): "
       "ViewManagerConfig | null; hasViewManagerConfig(name: string): boolean; "
       "dispatchViewManagerCommand(target: any, command: string | number, args?: "
-      "ReadonlyArray<any>): void; }\n"
+      "ReadonlyArray<any>): void; measureLayoutRelativeToParent(tag: number, onFail: "
+      "() => void, onSuccess: MeasureInWindowOnSuccessCallback): void; "
+      "viewIsDescendantOf(tag: number, ancestor: number, callback: (result: "
+      "boolean[]) => void): void; findSubviewIn(tag: number, point: "
+      "ReadonlyArray<number>, callback: (tag: number, left: number, top: number, "
+      "width: number, height: number) => void): void; "
+      "sendAccessibilityEvent(tag: number, type: number): void; "
+      "setLayoutAnimationEnabledExperimental(enabled: boolean): void; }\n"
       "type Insets = number | { top?: number; left?: number; bottom?: number; "
       "right?: number };\n"
       "interface ViewBase extends GestureResponderHandlers { [name: string]: any; "
@@ -2004,7 +2065,11 @@ static void zx_module_init(void) {
       "provider: TaskProvider, cancel: () => () => void): void; "
       "startHeadlessTask(id: number, key: string, data: any): void; "
       "cancelHeadlessTask(id: number, key: string): void; "
-      "unmountApplicationComponentAtRootTag(tag: any): void; }\n"
+      "unmountApplicationComponentAtRootTag(tag: any): void; "
+      "setWrapperComponentProvider(provider: WrapperComponentProvider): void; "
+      "setRootViewStyleProvider(provider: RootViewStyleProvider): void; "
+      "setComponentProviderInstrumentationHook(hook: "
+      "ComponentProviderInstrumentationHook): void; }\n"
       "export interface EasingStatic { step0: EasingFunction; step1: EasingFunction; "
       "linear: EasingFunction; ease: EasingFunction; quad: EasingFunction; cubic: "
       "EasingFunction; sin: EasingFunction; circle: EasingFunction; exp: "
@@ -2055,7 +2120,10 @@ static void zx_module_init(void) {
       "export declare const TouchableWithoutFeedback: (props: PressableProps) => any;\n"
       "export declare const Pressable: (props: PressableProps) => any;\n"
       "export declare const Button: (props: ButtonProps) => any;\n"
-      "export declare const TextInput: (props: TextInputProps) => any;\n"
+      "export declare const TextInput: ((props: TextInputProps) => any) & { State: { "
+      "currentlyFocusedInput(): TextInputInstance | null; currentlyFocusedField(): "
+      "number | null; focusTextInput(input: TextInputInstance | null): void; "
+      "blurTextInput(input: TextInputInstance | null): void } };\n"
       "export declare const Switch: (props: SwitchProps) => any;\n"
       "export declare const AssetRegistry: { registerAsset: (asset: any) => number; "
       "getAssetByID: (id: number) => any };\n"
@@ -2125,6 +2193,8 @@ static void zx_module_init(void) {
       "export declare const PermissionsAndroid: { PERMISSIONS: Record<string, "
       "Permission>; RESULTS: { GRANTED: \"granted\"; DENIED: \"denied\"; "
       "NEVER_ASK_AGAIN: \"never_ask_again\" }; check(permission: Permission): "
+      "Promise<boolean>; checkPermission(permission: Permission): Promise<boolean>; "
+      "requestPermission(permission: Permission, rationale?: Rationale): "
       "Promise<boolean>; request(permission: Permission, rationale?: Rationale): "
       "Promise<PermissionStatus>; requestMultiple(permissions: Permission[]): "
       "Promise<Record<Permission, PermissionStatus>>; };\n"
@@ -2164,9 +2234,9 @@ static void zx_module_init(void) {
       "scheduleLayoutAnimation(event: KeyboardEvent): void; };\n"
       "export declare const Appearance: { setColorScheme(scheme: \"light\" | "
       "\"dark\" | \"auto\" | \"unspecified\" | null | undefined): void; "
-      "getColorScheme(): ColorSchemeName; addChangeListener(listener: (event: { "
+      "getColorScheme(): ColorSchemeName | null; addChangeListener(listener: (event: { "
       "colorScheme: ColorSchemeName }) => any): NativeEventSubscription; };\n"
-      "export declare const useColorScheme: () => ColorSchemeName;\n"
+      "export declare const useColorScheme: () => ColorSchemeName | null;\n"
       "export declare const AccessibilityInfo: { isScreenReaderEnabled(): "
       "Promise<boolean>; isAccessibilityServiceEnabled(): Promise<boolean>; "
       "isReduceMotionEnabled(): Promise<boolean>; isGrayscaleEnabled(): "
@@ -2246,7 +2316,9 @@ static void zx_module_init(void) {
   zxv_export("codegenNativeCommands", zxv_callback(codegen_commands));
   zxv_export("NativeComponentRegistry",
              zxv_record("get", zxv_callback(component_get),
-                        "unstable_hasStaticViewConfig", zxv_callback(has_view)));
+                        "unstable_hasStaticViewConfig", zxv_callback(has_view),
+                        "getWithFallback_DEPRECATED", zxv_callback(component_or_none),
+                        "setRuntimeConfigProvider", zxv_callback(component_choose)));
   zxv_export("UIManager", manager_api());
   zxv_export("registerCallableModule", zxv_callback(register_callable));
   zx_value view_component = register_view("RCTView", zxv_callback(view)),
@@ -2261,18 +2333,21 @@ static void zx_module_init(void) {
   zxv_export("TouchableHighlight",
              touch_view(zxv_call1(wrap_component, zxv_callback(touch_highlight))));
   captured_button = zxv_call1(wrap_component, zxv_callback(pressable_capture));
-  captured_text = zxv_call1(wrap_component, zxv_callback(text_capture));
+  captured_text = taken_over(zxv_callback(text_capture));
   captured_child = zxv_call1(wrap_component, zxv_callback(child_capture));
   zxv_export("TouchableWithoutFeedback", with_layout(zxv_callback(touch_child)));
   feedback_button = zxv_call1(wrap_component, zxv_callback(pressable_feedback));
   zxv_export("Pressable", touch_view(zxv_callback(touch_pressable)));
   zxv_export("Button", zxv_callback(titled_button));
-  zxv_export("TextInput", register_view("AndroidTextInput", zxv_callback(text_input)));
+  zx_value input_component =
+      register_view("AndroidTextInput", zxv_callback(text_input));
+  u_set(input_component, "State", field_state());
+  zxv_export("TextInput", input_component);
   zxv_export("Switch", register_view("AndroidSwitch", zxv_callback(switch_view)));
   zxv_export("AssetRegistry", asset_registry());
   zx_value image_component = image_static();
   zxv_export("Image", image_component);
-  refreshing_scroll = zxv_call1(wrap_component, zxv_callback(refresh_view));
+  refreshing_scroll = taken_over(zxv_callback(refresh_view));
   refresh_disc_view = zxv_call1(wrap_component, zxv_callback(refresh_disc));
   zxv_export("RefreshControl", zxv_callback(refresh_control));
   ripple_button = touch_native();
@@ -2283,7 +2358,7 @@ static void zx_module_init(void) {
   list_cell = pure_component(zxv_callback(render_cell));
   outer_list = zxv_import("./react.c", "react_read_context");
   list_context = zxv_call1(make_context, zxv_null());
-  keyboard_scroll = zxv_call1(wrap_component, zxv_callback(scroll_with_keyboard));
+  keyboard_scroll = taken_over(zxv_callback(scroll_with_keyboard));
   zx_value scroll_component =
       register_view("RCTScrollView", zxv_callback(scroll_control));
   zxv_export("ScrollView", scroll_component);
@@ -2350,8 +2425,9 @@ static void zx_module_init(void) {
   animated_dialog = anim_component(dialog);
   zxv_export("Modal", zxv_call1(wrap_component, zxv_callback(modal)));
   zxv_export("SafeAreaView", register_view("RCTSafeAreaView", zxv_callback(safe_area)));
+  avoiding_box = with_layout(zxv_callback(view));
   zxv_export("KeyboardAvoidingView",
-             with_layout(zxv_call1(wrap_component, zxv_callback(avoiding_view))));
+             zxv_call1(wrap_component, zxv_callback(avoiding_view)));
   zx_value indicator = zxv_call1(wrap_component, zxv_callback(progress_indicator));
   zxv_export(
       "ActivityIndicator",

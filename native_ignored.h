@@ -12,18 +12,16 @@
   "\"inlineImageLeft\" | \"inlineImagePadding\" | \"nativeBackgroundAndroid\" | " \
   "\"nativeForegroundAndroid\" | \"returnKeyLabel\" | \"selectionHandleColor\" | " \
   "\"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | " \
-  "\"disableScrollViewPanResponder\" | \"endFillColor\" | \"fadingEdgeLength\" | " \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | " \
-  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollsChildToFocus\"; " \
-  "FlatList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
-  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
+  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
+  "| \"scrollsChildToFocus\"; FlatList: \"StickyHeaderComponent\" | " \
+  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
   "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
   "| \"scrollsChildToFocus\"; VirtualizedList: \"StickyHeaderComponent\" | " \
-  "\"disableScrollViewPanResponder\" | \"endFillColor\" | \"fadingEdgeLength\" | " \
-  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | " \
-  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollsChildToFocus\"; " \
-  "SectionList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
-  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
+  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
+  "| \"scrollsChildToFocus\"; SectionList: \"StickyHeaderComponent\" | " \
+  "\"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
   "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
   "| \"scrollsChildToFocus\"; Pressable: IgnoredView | \"android_disableSound\"; " \
   "TouchableOpacity: \"touchSoundDisabled\"; TouchableHighlight: " \

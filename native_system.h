@@ -5,12 +5,15 @@ static zx_value layout_api;
 /* The device emitter carries what the platform reports, under React Native's names. */
 static zx_value system_events;
 
-/* Desktops and browsers have no vibration motor or on-screen keyboard, and a color
- * scheme that the application chose lasts as long as the application. */
+/* Desktops and browsers have no vibration motor or on-screen keyboard, take the reading
+ * direction from the language, and a color scheme that the application chose lasts as
+ * long as the application. */
 static zx_value chosen_scheme;
 
 static zx_value desktop_reply(zx_value op, zx_value args) {
-  if (u_is(op, "vibrate") || u_is(op, "cancel") || u_is(op, "dismiss")) {
+  if (u_is(op, "vibrate") || u_is(op, "cancel") || u_is(op, "dismiss") ||
+      u_is(op, "allowRTL") || u_is(op, "forceRTL") ||
+      u_is(op, "swapLeftAndRightInRTL")) {
     return zxv_object();
   }
   /* No link opened a desktop program. */
@@ -115,7 +118,10 @@ static zx_value async_method(const char *name) {
 
 static zx_value alert_selected(zx_value original, zx_value choice) {
   int index = (int)u_value_number(choice);
-  zx_value source = index < 0 ? u_at(original, 3) : u_at(u_at(original, 2), index),
+  zx_value buttons = u_at(original, 2);
+  zx_value source = index < 0             ? u_at(original, 3)
+                    : is_nothing(buttons) ? buttons
+                                          : u_at(buttons, index),
            callback = u_is_object(source)
                           ? u_get(source, index < 0 ? "onDismiss" : "onPress")
                           : zxv_undefined();
@@ -125,18 +131,41 @@ static zx_value alert_selected(zx_value original, zx_value choice) {
   return zxv_undefined();
 }
 
+static zx_value permission_told(zx_value answer, zx_value status) {
+  zxv_awaitable_settle(answer, zxv_boolean(u_is(status, "granted")), 0);
+  return zxv_undefined();
+}
+
+/* The old name only tells whether the user agreed. */
+static zx_value permission_asked(zx_value permission, zx_value rationale) {
+  zx_value answer = zxv_awaitable_new();
+  on_value(host_async(zxv_string("request"), zxv_list(permission, rationale)),
+           permission_told, answer);
+  return answer;
+}
+
+static zx_value open_alert(zx_value title, zx_value message, zx_value labels,
+                           int cancelable, zx_value args);
+
 static zx_value show_alert(zx_value ignored, zx_value args) {
   (void)ignored;
   zx_value buttons = u_at(args, 2), labels = zxv_array();
   for (size_t i = 0; i < u_length(buttons) && i < 3; i++) {
     zx_value label = u_get(u_at(buttons, i), "text");
-    u_push(labels, zxv_is_string(label) ? label : zxv_string(""));
+    int last = i == 2 || i + 1 == u_length(buttons);
+    u_push(labels, zxv_truth(label) ? label : zxv_string(last ? "OK" : ""));
   }
-  zx_value message = u_at(args, 1), options = u_at(args, 3);
+  if (is_nothing(buttons)) {
+    u_push(labels, zxv_string("OK"));
+  }
+  zx_value title = u_at(args, 0), message = u_at(args, 1), options = u_at(args, 3);
+  title = zxv_is_string(title) ? title : zxv_string("");
+  message = zxv_is_string(message) ? message : zxv_string("");
   int cancelable = u_is_object(options) && zxv_truth(u_get(options, "cancelable"));
-  zx_value payload =
-      zxv_list(u_at(args, 0), zxv_is_string(message) ? message : zxv_string(""), labels,
-               zxv_boolean(cancelable));
+  if (!zxv_truth(android_host)) {
+    return open_alert(title, message, labels, cancelable, args);
+  }
+  zx_value payload = zxv_list(title, message, labels, zxv_boolean(cancelable));
   zx_value result = host_async(zxv_string("alert"), payload);
   on_value(result, alert_selected, args);
   return zxv_undefined();

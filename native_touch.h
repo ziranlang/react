@@ -35,7 +35,8 @@ static zx_value touch_feedback(zx_value props, int highlight) {
   zx_value out = touch_attributes(props, BOX_VIEW), children = content(props);
   press_handlers(out, props);
   track_press(out, touch_config(props), u_at(state, 1), highlight);
-  int active = zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"));
+  int active = (zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"))) ||
+               (highlight && zxv_truth(u_get(props, "testOnly_pressed")));
   zx_value alpha = u_read(props, "activeOpacity");
   if (!zxv_is_number(alpha)) {
     alpha = zxv_number(highlight ? 0.85 : 0.2);
@@ -187,8 +188,9 @@ static void attach_ripple(zx_value out, zx_value props, zx_value owner) {
 static zx_value pressable_feedback(zx_value props) {
   zx_value hook = zxv_call1(state_hook, zxv_boolean(0));
   int disabled = zxv_truth(u_read(props, "disabled"));
-  zx_value state =
-      zxv_record("pressed", zxv_boolean(!disabled && zxv_truth(u_at(hook, 0))));
+  int pressed = (!disabled && zxv_truth(u_at(hook, 0))) ||
+                zxv_truth(u_get(props, "testOnly_pressed"));
+  zx_value state = zxv_record("pressed", zxv_boolean(pressed));
   zx_value view = props, children = zxv_array(), items = content(props);
   zx_value style = u_get(props, "style");
   if (u_is_function(style)) {
@@ -240,14 +242,14 @@ static zx_value pressable_capture(zx_value props) {
   return node;
 }
 
-/* A text also tells its own responder handlers, after it dealt with the press. */
+/* A text also tells its own responder handlers, through native_responder.h. */
 static zx_value text_capture(zx_value props) {
   zx_value node = text_box(props), attrs = u_get(node, "props"),
            click = u_get(props, "onPress");
   if (u_is_function(click)) {
     u_set(attrs, "onClick", zxv_bind(press, click));
   }
-  u_set(capture_press(attrs, props), "own", props);
+  capture_press(attrs, props);
   u_set(attrs, "onResponder", zxv_bind(text_responds, props));
   return node;
 }

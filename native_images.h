@@ -422,7 +422,7 @@ static zx_value image_static(void) {
   picture_requests = zxv_object();
   image_layout = zxv_import("./react.c", "react_layout");
   image_ref = zxv_import("./react.c", "react_ref");
-  image_loader = zxv_call1(wrap_component, zxv_callback(loading_image));
+  image_loader = taken_over(zxv_callback(loading_image));
   zx_value api = register_view("RCTImageView", zxv_callback(image));
   u_set(api, "resolveAssetSource", zxv_callback(resolve_asset));
   u_set(api, "getSize", zxv_bind(image_size, zxv_boolean(0)));
