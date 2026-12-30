@@ -200,7 +200,10 @@
   "ScrollViewImperativeMethods {}\n"                                                   \
   "export type FlatListInstance = FlatList;\n"                                         \
   "export interface SectionListInstance { scrollToLocation(params: "                   \
-  "ScrollToLocationParamsType): void; }\n"                                             \
+  "ScrollToLocationParamsType): void; getScrollResponder(): "                          \
+  "ScrollResponderType | null; getScrollableNode(): any; "                             \
+  "flashScrollIndicators(): void; recordInteraction(): void; "                         \
+  "setNativeProps(props: any): void; }\n"                                              \
   "export type AccessibilityProps = Pick<ViewProps, \"accessible\" | "                 \
   "\"accessibilityLabel\" | \"accessibilityHint\" | \"accessibilityRole\" | "          \
   "\"accessibilityState\" | \"accessibilityValue\" | \"accessibilityActions\""         \

@@ -1117,6 +1117,7 @@ static void field_underline(zx_value out, zx_value props) {
 #include "native_animated.h"
 #include "native_motion.h"
 #include "native_managers.h"
+#include "native_list_handle.h"
 
 /* Public signatures share the C99 descriptor used by every frontend. */
 
@@ -1923,7 +1924,10 @@ static void zx_module_init(void) {
       "null; index: number; viewOffset?: number; viewPosition?: number }): void; "
       "scrollToItem(params: { animated?: boolean | null; item: ItemT; viewOffset?: "
       "number; viewPosition?: number }): void; scrollToOffset(params: { animated?: "
-      "boolean | null; offset: number }): void; }\n"
+      "boolean | null; offset: number }): void; getNativeScrollRef(): any; "
+      "getScrollResponder(): ScrollResponderType | null; getScrollableNode(): any; "
+      "flashScrollIndicators(): void; recordInteraction(): void; "
+      "setNativeProps(props: any): void; }\n"
       "export interface ViewToken<T = any> { item: T; key: string; index: number | "
       "null; isViewable: boolean; section?: any; }\n"
       "interface ListBase<T = any> extends ScrollViewProps { ref?: any; extraData?: "

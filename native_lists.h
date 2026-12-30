@@ -117,17 +117,30 @@ static zx_value list_touched(zx_value state, zx_value args) {
   return zxv_undefined();
 }
 
+static void list_views(zx_value handle, zx_value state);
+static void list_host_gone(zx_value state);
+
+/* Properties that a program sets on the view itself stay over those of the list. */
+static zx_value list_restyled(zx_value state, zx_value args) {
+  u_set(state, "native", u_at(args, 0));
+  draw_list(state);
+  return zxv_undefined();
+}
+
 static zx_value list_handle(zx_value state, zx_value args) {
   (void)args;
-  zx_value touched = zxv_bind(list_touched, state);
+  zx_value touched = zxv_bind(list_touched, state), handle;
   if (zxv_is_array(u_get(state, "offsets"))) {
-    return zxv_record("scrollToLocation", zxv_bind(list_to_location, state),
-                      "recordInteraction", touched);
+    handle = zxv_record("scrollToLocation", zxv_bind(list_to_location, state),
+                        "recordInteraction", touched);
+  } else {
+    handle = zxv_record("scrollToIndex", zxv_bind(list_to_index, state),
+                        "scrollToOffset", zxv_bind(list_to_offset, state),
+                        "scrollToEnd", zxv_bind(list_to_end, state), "scrollToItem",
+                        zxv_bind(list_to_item, state), "recordInteraction", touched);
   }
-  return zxv_record("scrollToIndex", zxv_bind(list_to_index, state), "scrollToOffset",
-                    zxv_bind(list_to_offset, state), "scrollToEnd",
-                    zxv_bind(list_to_end, state), "scrollToItem",
-                    zxv_bind(list_to_item, state), "recordInteraction", touched);
+  list_views(handle, state);
+  return handle;
 }
 
 static void first_scroll(zx_value state) {
@@ -296,6 +309,7 @@ static zx_value list_gone(zx_value state, zx_value args) {
   (void)args;
   u_set(state, "gone", zxv_boolean(1));
   cancel_cell_timer(state);
+  list_host_gone(state);
   zx_value outer = u_get(state, "outer");
   if (u_is_object(outer)) {
     zx_value inner = u_get(outer, "inner"), left = zxv_array();
@@ -699,7 +713,14 @@ static zx_value list_refresh(zx_value props) {
 static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                             double count) {
   zx_value state = list_state(props, items, getter, count), rows = zxv_array(),
-           turned = mirror(state);
+           turned = mirror(state), set = u_get(state, "native");
+  if (u_is_object(set)) {
+    zx_value own = zxv_object();
+    merge(own, props);
+    merge(own, set);
+    u_set(own, "style", zxv_list(u_read(props, "style"), u_get(set, "style")));
+    props = own;
+  }
   list_component(
       rows, u_get(props, "ListHeaderComponent"), "$header",
       zxv_list(turned, u_get(props, "ListHeaderComponentStyle")), zxv_undefined(),

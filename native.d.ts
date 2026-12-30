@@ -3643,10 +3643,21 @@ export type FlatList<ItemT = any> = {
     viewPosition?: number;
   }) => void;
   scrollToOffset: (arg0: { animated?: boolean | null; offset: number }) => void;
+  getNativeScrollRef: () => any;
+  getScrollResponder: () => ScrollResponderType | null;
+  getScrollableNode: () => any;
+  flashScrollIndicators: () => void;
+  recordInteraction: () => void;
+  setNativeProps: (arg0: any) => void;
 };
 
 export interface SectionListInstance {
   scrollToLocation: (arg0: ScrollToLocationParamsType) => void;
+  getScrollResponder: () => ScrollResponderType | null;
+  getScrollableNode: () => any;
+  flashScrollIndicators: () => void;
+  recordInteraction: () => void;
+  setNativeProps: (arg0: any) => void;
 }
 
 export type AccessibilityProps = Pick<
