@@ -484,7 +484,8 @@ static zx_value stuck_mode(zx_value state, int sticks) {
   if (u_is_undefined(below)) {
     below = u_get(props, "inverted");
   }
-  return zxv_number(zxv_truth(below) ? 2 : 1);
+  int hides = zxv_truth(u_read(props, "stickyHeaderHiddenOnScroll"));
+  return zxv_number((zxv_truth(below) ? 2 : 1) + (hides ? 4 : 0));
 }
 
 static zx_value cell_contents(zx_value props) {

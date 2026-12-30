@@ -365,6 +365,7 @@ static zx_value render_handle(zx_value entry, zx_value args) {
     }
   }
   watch_layout(input, handle);
+  watch_detail(input, handle, kind);
   u_set(input, "ref", zxv_undefined());
   if (types) {
     u_set(input, "fieldHandle", handle);
@@ -387,8 +388,9 @@ static zx_value render_handle(zx_value entry, zx_value args) {
 
 static zx_value render_managed(zx_value entry, zx_value args) {
   zx_value props = u_at(args, 0), ref = u_get(props, "ref");
-  int mounted =
-      u_is_function(ref) || u_is_object(ref) || u_is_function(u_get(props, "onLayout"));
+  int mounted = u_is_function(ref) || u_is_object(ref) ||
+                u_is_function(u_get(props, "onLayout")) ||
+                watches_detail(props, u_get(u_get(entry, "config"), "uiViewClassName"));
   return zxv_call1(u_get(entry, mounted ? "withRef" : "render"), props);
 }
 

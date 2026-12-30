@@ -3835,13 +3835,7 @@ export type IgnoredView =
 
 export interface JSXIgnored {
   View: IgnoredView;
-  Text:
-    | "adjustsFontSizeToFit"
-    | "android_hyphenationFrequency"
-    | "dataDetectorType"
-    | "onTextLayout"
-    | "selectionColor"
-    | "textBreakStrategy";
+  Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
   Image: IgnoredView | "blurRadius";
   ImageBackground: IgnoredView | "blurRadius";
   TextInput:
@@ -3853,8 +3847,6 @@ export interface JSXIgnored {
     | "inlineImagePadding"
     | "nativeBackgroundAndroid"
     | "nativeForegroundAndroid"
-    | "onContentSizeChange"
-    | "onScroll"
     | "returnKeyLabel"
     | "selectionHandleColor"
     | "textBreakStrategy";
@@ -3867,8 +3859,7 @@ export interface JSXIgnored {
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll";
+    | "scrollsChildToFocus";
   FlatList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
@@ -3878,9 +3869,7 @@ export interface JSXIgnored {
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "progressViewOffset"
-    | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll";
+    | "scrollsChildToFocus";
   VirtualizedList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
@@ -3890,9 +3879,7 @@ export interface JSXIgnored {
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "progressViewOffset"
-    | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll";
+    | "scrollsChildToFocus";
   SectionList:
     | "StickyHeaderComponent"
     | "disableScrollViewPanResponder"
@@ -3902,14 +3889,12 @@ export interface JSXIgnored {
     | "nativeForegroundAndroid"
     | "onResponderStart"
     | "persistentScrollbar"
-    | "progressViewOffset"
-    | "scrollsChildToFocus"
-    | "stickyHeaderHiddenOnScroll";
+    | "scrollsChildToFocus";
   Pressable: IgnoredView | "android_disableSound";
   TouchableOpacity: "touchSoundDisabled";
   TouchableHighlight: "touchSoundDisabled";
   TouchableWithoutFeedback: "touchSoundDisabled";
-  TouchableNativeFeedback: "background" | "touchSoundDisabled" | "useForeground";
+  TouchableNativeFeedback: "touchSoundDisabled" | "useForeground";
   Button: "touchSoundDisabled";
   Switch: IgnoredView;
   ActivityIndicator: IgnoredView;

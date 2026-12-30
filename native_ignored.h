@@ -4,38 +4,33 @@
 #define IGNORED_TYPES \
   "type IgnoredView = \"experimental_accessibilityOrder\" | " \
   "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\";\nexport interface " \
-  "JSXIgnored { View: IgnoredView; Text: \"adjustsFontSizeToFit\" | " \
-  "\"android_hyphenationFrequency\" | \"dataDetectorType\" | \"onTextLayout\" | " \
-  "\"selectionColor\" | \"textBreakStrategy\"; Image: IgnoredView | " \
+  "JSXIgnored { View: IgnoredView; Text: \"android_hyphenationFrequency\" | " \
+  "\"dataDetectorType\" | \"textBreakStrategy\"; Image: IgnoredView | " \
   "\"blurRadius\"; ImageBackground: IgnoredView | \"blurRadius\"; TextInput: " \
   "\"contextMenuHidden\" | \"disableFullscreenUI\" | " \
   "\"experimental_acceptDragAndDropTypes\" | \"importantForAutofill\" | " \
   "\"inlineImageLeft\" | \"inlineImagePadding\" | \"nativeBackgroundAndroid\" | " \
-  "\"nativeForegroundAndroid\" | \"onContentSizeChange\" | \"onScroll\" | " \
-  "\"returnKeyLabel\" | \"selectionHandleColor\" | \"textBreakStrategy\"; " \
-  "ScrollView: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
-  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
-  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
-  "| \"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; FlatList: " \
-  "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
-  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
-  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
-  "| \"progressViewOffset\" | \"scrollsChildToFocus\" | " \
-  "\"stickyHeaderHiddenOnScroll\"; VirtualizedList: \"StickyHeaderComponent\" | " \
+  "\"nativeForegroundAndroid\" | \"returnKeyLabel\" | \"selectionHandleColor\" | " \
+  "\"textBreakStrategy\"; ScrollView: \"StickyHeaderComponent\" | " \
   "\"disableScrollViewPanResponder\" | \"endFillColor\" | \"fadingEdgeLength\" | " \
   "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | " \
-  "\"onResponderStart\" | \"persistentScrollbar\" | \"progressViewOffset\" | " \
-  "\"scrollsChildToFocus\" | \"stickyHeaderHiddenOnScroll\"; SectionList: " \
-  "\"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
+  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollsChildToFocus\"; " \
+  "FlatList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
   "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
   "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
-  "| \"progressViewOffset\" | \"scrollsChildToFocus\" | " \
-  "\"stickyHeaderHiddenOnScroll\"; Pressable: IgnoredView | " \
-  "\"android_disableSound\"; TouchableOpacity: \"touchSoundDisabled\"; " \
-  "TouchableHighlight: \"touchSoundDisabled\"; TouchableWithoutFeedback: " \
-  "\"touchSoundDisabled\"; TouchableNativeFeedback: \"background\" | " \
-  "\"touchSoundDisabled\" | \"useForeground\"; Button: \"touchSoundDisabled\"; " \
-  "Switch: IgnoredView; ActivityIndicator: IgnoredView; ProgressBarAndroid: " \
-  "IgnoredView; Modal: \"navigationBarTranslucent\" | \"statusBarTranslucent\"; " \
-  "RefreshControl: IgnoredView; KeyboardAvoidingView: IgnoredView; " \
-  "DrawerLayoutAndroid: IgnoredView | \"statusBarBackgroundColor\"; }\n"
+  "| \"scrollsChildToFocus\"; VirtualizedList: \"StickyHeaderComponent\" | " \
+  "\"disableScrollViewPanResponder\" | \"endFillColor\" | \"fadingEdgeLength\" | " \
+  "\"nativeBackgroundAndroid\" | \"nativeForegroundAndroid\" | " \
+  "\"onResponderStart\" | \"persistentScrollbar\" | \"scrollsChildToFocus\"; " \
+  "SectionList: \"StickyHeaderComponent\" | \"disableScrollViewPanResponder\" | " \
+  "\"endFillColor\" | \"fadingEdgeLength\" | \"nativeBackgroundAndroid\" | " \
+  "\"nativeForegroundAndroid\" | \"onResponderStart\" | \"persistentScrollbar\" " \
+  "| \"scrollsChildToFocus\"; Pressable: IgnoredView | \"android_disableSound\"; " \
+  "TouchableOpacity: \"touchSoundDisabled\"; TouchableHighlight: " \
+  "\"touchSoundDisabled\"; TouchableWithoutFeedback: \"touchSoundDisabled\"; " \
+  "TouchableNativeFeedback: \"touchSoundDisabled\" | \"useForeground\"; Button: " \
+  "\"touchSoundDisabled\"; Switch: IgnoredView; ActivityIndicator: IgnoredView; " \
+  "ProgressBarAndroid: IgnoredView; Modal: \"navigationBarTranslucent\" | " \
+  "\"statusBarTranslucent\"; RefreshControl: IgnoredView; KeyboardAvoidingView: " \
+  "IgnoredView; DrawerLayoutAndroid: IgnoredView | \"statusBarBackgroundColor\"; " \
+  "}\n"

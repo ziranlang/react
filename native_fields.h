@@ -233,6 +233,7 @@ static void field_props(zx_value out, zx_value props) {
   if (!zxv_is_string(caret)) {
     caret = color_css(u_read(props, "selectionColor"));
   }
+  selected_color(out, props);
   if (zxv_truth(u_read(props, "caretHidden"))) {
     caret = zxv_string("transparent");
   }

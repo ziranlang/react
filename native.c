@@ -199,6 +199,9 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   zx_value place = u_get(props, "placeHandler");
   if (u_is_function(place)) {
     u_set(out, "onLayout", place);
+    if (zxv_is_string(u_get(props, "layoutDetail"))) {
+      u_set(out, "layoutDetail", u_get(props, "layoutDetail"));
+    }
   }
   int access_groups = attach_listeners(out, props, box);
   /* className is a ZX extension. The app's stylesheet then decides the look, and
@@ -223,6 +226,11 @@ static zx_value styled_attributes(zx_value props, int box, zx_value style) {
   } else if (zxv_equal(focusable, zxv_boolean(1)) ||
              zxv_equal(focusable, zxv_boolean(0))) {
     u_number(out, "tabIndex", zxv_truth(focusable) ? 0 : -1);
+  }
+  if (zxv_equal(u_read(props, "hasTVPreferredFocus"), zxv_boolean(1))) {
+    /* As setTVPreferredFocus of Android's ReactViewManager. */
+    u_number(out, "tabIndex", 0);
+    u_set(out, "autoFocus", zxv_boolean(1));
   }
   zx_value text = box_style(out, props, box, style);
   if (!u_is_undefined(column)) {
@@ -335,21 +343,49 @@ static int text_selects(zx_value props) {
                                : zxv_truth(u_read(props, "selectable"));
 }
 
+static zx_value color_css(zx_value input);
+
+static void selected_color(zx_value out, zx_value props) {
+  zx_value color = color_css(u_read(props, "selectionColor"));
+  if (zxv_is_string(color)) {
+    u_set(out, "selectionColor", color);
+  }
+}
+
+/* The size to which adjustsFontSizeToFit may go down. */
+static double smallest_text(zx_value props) {
+  enum { LEAST = 4, USUAL = 14 };
+
+  zx_value part = u_read(props, "minimumFontScale"),
+           size = u_get(flatten(u_read(props, "style")), "fontSize");
+  if (!zxv_is_number(part)) {
+    return LEAST;
+  }
+  return fmax(1, u_value_number(part) *
+                     (zxv_is_number(size) ? u_value_number(size) : USUAL) *
+                     font_scale());
+}
+
 static zx_value text_box(zx_value props) {
   zx_value out = attributes(props, BOX_TEXT);
   double lines = u_num(props, "numberOfLines");
-  if (lines == 1) {
+  int fits = zxv_truth(u_read(props, "adjustsFontSizeToFit"));
+  if (fits) {
+    u_number(out, "textFit", smallest_text(props));
+  }
+  if (lines == 1 && !fits) {
     int clip = u_is(u_read(props, "ellipsizeMode"), "clip");
     add_style(out, zxv_record("whiteSpace", zxv_string("nowrap"), "overflow",
                               zxv_string("hidden"), "textOverflow",
                               zxv_string(clip ? "clip" : "ellipsis")));
-  } else if (lines > 1) {
+  } else if (lines >= 1) {
     zx_value clamp = zxv_to_string(zxv_number(lines));
     if (u_is(u_read(props, "ellipsizeMode"), "clip")) {
       clamp = u_suffix(clamp, " no-ellipsis");
     }
     add_style(out, zxv_record("overflow", zxv_string("hidden"), "lineClamp", clamp));
   }
+  selected_color(out, props);
   if (text_selects(props)) {
     /* A selection stays in its own text, as in an Android text view. */
     add_style(out, zxv_record("userSelect", zxv_string("contain")));
@@ -950,8 +986,10 @@ static zx_value scroll_view(zx_value props) {
   zx_value children = content(props), indices = u_read(props, "stickyHeaderIndices");
   if (zxv_is_array(indices) && u_length(indices)) {
     children = zxv_array();
-    int below = zxv_truth(u_read(props, "invertStickyHeaders"));
-    sticky_children(children, content(props), indices, zxv_number(below ? 2 : 1));
+    int below = zxv_truth(u_read(props, "invertStickyHeaders")),
+        hides = zxv_truth(u_read(props, "stickyHeaderHiddenOnScroll"));
+    sticky_children(children, content(props), indices,
+                    zxv_number((below ? 2 : 1) + (hides ? 4 : 0)));
   }
   return scroll_element(props, children, extra);
 }
