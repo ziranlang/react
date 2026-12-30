@@ -164,6 +164,8 @@ static zx_value layout_tree(zx_value run, zx_value old, zx_value node) {
   zx_value copy = zxv_object(), props = zxv_object();
   merge(copy, node);
   merge(props, u_get(node, "props"));
+  /* Events name the view by the attributes it was drawn with. */
+  u_set(props, "_from", u_get(node, "props"));
   u_set(copy, "props", props);
   u_set(copy, "drawn", zxv_undefined());
   if (!zxv_truth(u_get(run, "attached")) && !u_is(u_get(node, "tag"), "window")) {
