@@ -3919,8 +3919,8 @@ export type FontVariant =
   | "stylistic-twenty";
 
 export interface JSXIgnored {
-  Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
-  TextInput: "inlineImageLeft" | "inlineImagePadding" | "textBreakStrategy";
+  Text: "android_hyphenationFrequency";
+  TextInput: "inlineImageLeft" | "inlineImagePadding";
   Pressable: "screenReaderFocusable";
   Modal: "navigationBarTranslucent" | "statusBarTranslucent";
 }
@@ -4396,6 +4396,7 @@ export type Section<T = any> = {
     ((arg0: { item: T; index: number; section: any; separators: any }) => any) | null;
   ItemSeparatorComponent?: any;
 };
+export type ErrorUtils = any;
 export type JSXRoot = "AppRegistry";
 
 export interface DimensionSizes {
@@ -4700,6 +4701,30 @@ export declare const Settings: {
   set: (arg0: object) => void;
   watchKeys: (arg0: string | string[], arg1: () => void) => number;
   clearWatch: (arg0: number) => void;
+};
+export declare const ErrorUtils: {
+  setGlobalHandler: (arg0: (arg0: any, arg1: boolean) => void) => void;
+  getGlobalHandler: () => (arg0: any, arg1: boolean) => void;
+  reportError: (arg0: any) => void;
+  reportFatalError: (arg0: any) => void;
+  applyWithGuard: (
+    arg0: (...arg0: any[]) => any,
+    arg1?: any,
+    arg2?: any[] | null,
+    arg3?: null,
+    arg4?: string | null
+  ) => any;
+  applyWithGuardIfNeeded: (
+    arg0: (...arg0: any[]) => any,
+    arg1?: any,
+    arg2?: any[] | null
+  ) => any;
+  inGuard: () => boolean;
+  guard: (
+    arg0: (...arg0: any[]) => any,
+    arg1?: string | null,
+    arg2?: any
+  ) => ((...arg0: any[]) => any) | null;
 };
 export declare const LogBox: {
   install: () => void;
