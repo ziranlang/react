@@ -72,6 +72,12 @@ static zx_value trail_to(zx_value nodes, zx_value id) {
   return zxv_undefined();
 }
 
+/* What the root FRAME shows, or is about to. */
+static zx_value page_view(zx_value frame) {
+  zx_value drawn = u_get(frame, "drawnView");
+  return u_is_undefined(drawn) ? u_get(frame, "layoutView") : drawn;
+}
+
 /* The trail of HANDLE from its own node outwards, with the root that holds it. */
 static zx_value element_trail(zx_value handle) {
   zx_value around = u_get(handle, "_parent");
@@ -101,8 +107,12 @@ static zx_value element_trail(zx_value handle) {
   zx_value roots = u_get(layout_requests, "roots");
   for (size_t i = 0; i < u_length(roots); i++) {
     zx_value frame = u_at(roots, i), top = zxv_array(), trail = zxv_array();
-    push_children(top, u_get(frame, "layoutView"));
-    if (!zxv_equal(u_get(handle, "_frame"), frame)) {
+    if (u_is_object(u_get(handle, "_frame")) &&
+        !zxv_equal(u_get(handle, "_frame"), frame)) {
+      continue;
+    }
+    push_children(top, page_view(frame));
+    if (!u_is_object(u_get(handle, "_frame"))) {
       trail = trail_to(top, u_get(handle, "_id"));
     }
     if (zxv_is_array(trail)) {
@@ -153,6 +163,9 @@ static zx_value child_instance(zx_value parent, zx_value list, size_t place) {
   if (!u_is_object(child)) {
     child = with_prototype(zxv_record("_parent", parent, "_place", zxv_number(place)),
                            element_node(node) ? element_prototype : text_prototype);
+    if (element_node(node) && zxv_is_string(node_id(node))) {
+      u_set(child, "id", node_id(node));
+    }
     zxv_set(kept, name, child);
   }
   return child;
@@ -273,9 +286,12 @@ static zx_value element_name(zx_value handle) {
       {"RCTSafeAreaView", "RN:View"},
       {"RCTActivityIndicatorView", "RN:AndroidProgressBar"}};
   if (!zxv_is_string(name)) {
-    return zxv_string(u_is(u_get(node, "tag"), "img") ? "RN:Image"
-                      : has_class(node, "rn-scroll")  ? "RN:ScrollView"
-                                                      : "RN:View");
+    zx_value tag = u_get(node, "tag");
+    return zxv_string(u_is(tag, "img")                              ? "RN:Image"
+                      : u_is(tag, "input") || u_is(tag, "textarea") ? "RN:TextInput"
+                      : has_class(node, "rn-scroll")                ? "RN:ScrollView"
+                      : has_class(node, "rn-switch-view")           ? "RN:Switch"
+                                                                    : "RN:View");
   }
   for (size_t i = 0; i < u_count(names); i++) {
     if (u_is(name, names[i][0])) {
@@ -559,6 +575,101 @@ static zx_value pointer_capture(zx_value action, zx_value args) {
 static void define_getter(zx_value prototype, zx_value key, zx_value get) {
   zxv_define_property(prototype, key,
                       zxv_record("get", get, "enumerable", zxv_boolean(1),
+                                 "configurable", zxv_boolean(1)));
+}
+
+static int same_element(zx_value node, zx_value wanted) {
+  zx_value attrs = u_get(node, "props");
+  if (zxv_is_string(wanted)) {
+    /* The host knows a focused element by its id, or by the name it gave it. */
+    return zxv_equal(u_get(attrs, "id"), wanted) ||
+           zxv_equal(u_get(node, "place"), wanted);
+  }
+  while (u_is_object(attrs) && !zxv_equal(attrs, wanted)) {
+    attrs = u_get(attrs, "_from");
+  }
+  return u_is_object(attrs);
+}
+
+static int holds_element(zx_value content, zx_value wanted) {
+  zx_value nodes = zxv_array();
+  push_children(nodes, content);
+  for (size_t i = 0; i < u_length(nodes); i++) {
+    zx_value node = u_at(nodes, i);
+    if (!zxv_is_string(node) && (same_element(node, wanted) ||
+                                 holds_element(u_get(node, "children"), wanted))) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* The public instance of the element with the attributes WANTED among NODES, the
+ * children of PARENT. What a control paints with counts as the control. */
+static zx_value instance_of(zx_value parent, zx_value nodes, zx_value wanted) {
+  for (size_t i = 0; i < u_length(nodes); i++) {
+    zx_value node = u_at(nodes, i);
+    if (zxv_is_string(node)) {
+      continue;
+    }
+    if (root_node(node)) {
+      zx_value found = instance_of(parent, node_children(node), wanted);
+      if (u_is_object(found)) {
+        return found;
+      }
+    } else if (same_element(node, wanted) ||
+               (zxv_truth(u_get(u_get(node, "props"), "_rnLeaf")) &&
+                holds_element(u_get(node, "children"), wanted))) {
+      return child_instance(parent, nodes, i);
+    } else {
+      zx_value list = node_children(node);
+      if (u_length(list)) {
+        zx_value found = instance_of(child_instance(parent, nodes, i), list, wanted);
+        if (u_is_object(found)) {
+          return found;
+        }
+      }
+    }
+  }
+  return zxv_null();
+}
+
+/* Programs read these seldom, so the view is looked up then. It is the one of the page
+ * that the event met, also when the program has drawn another page since. */
+static zx_value event_view(zx_value name, zx_value args) {
+  zx_value views = u_get(u_at(args, 0), "_views");
+  if (!u_is_object(views)) {
+    return zxv_null();
+  }
+  zx_value found = zxv_get(views, name);
+  if (!u_is_undefined(found)) {
+    return found;
+  }
+  zx_value wanted = u_get(views, u_is(name, "target") ? "hit" : "own"),
+           pages = u_get(views, "pages");
+  found = zxv_null();
+  for (size_t i = 0;
+       i < u_length(pages) && !u_is_object(found) && !u_is_undefined(wanted); i++) {
+    zx_value page = u_at(pages, i), top = zxv_array();
+    push_children(top, u_at(page, 1));
+    found = instance_of(document_element(u_at(page, 0)), top, wanted);
+  }
+  if (u_is_null(found) && u_is(name, "target")) {
+    found = event_view(zxv_string("currentTarget"), args);
+  }
+  zxv_set(views, name, found);
+  return found;
+}
+
+static void event_views(zx_value event, zx_value hit, zx_value own) {
+  zx_value roots = u_get(layout_requests, "roots"), pages = zxv_array();
+  for (size_t i = 0; i < u_length(roots); i++) {
+    zx_value frame = u_at(roots, i);
+    u_push(pages, zxv_list(frame, page_view(frame)));
+  }
+  zxv_define_property(event, zxv_string("_views"),
+                      zxv_record("value",
+                                 zxv_record("hit", hit, "own", own, "pages", pages),
                                  "configurable", zxv_boolean(1)));
 }
 

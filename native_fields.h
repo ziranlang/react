@@ -69,8 +69,8 @@ static zx_value selection_changed(zx_value state, zx_value args) {
            selection = zxv_record("start", zxv_number(fmin(anchor, caret)), "end",
                                   zxv_number(fmax(anchor, caret)));
   if (u_is_function(handler)) {
-    zxv_call1(handler, target_event(zxv_string("onSelectionChange"),
-                                    zxv_record("selection", selection), EVENT_DIRECT));
+    zxv_call1(handler, field_event(state, "onSelectionChange",
+                                   zxv_record("selection", selection), EVENT_DIRECT));
   }
   merge(state, selection);
   if (u_is_object(u_read(props, "selection"))) {

@@ -82,6 +82,8 @@ static zx_value touch_without_feedback(zx_value props) {
     u_set(out, "onLayout", u_get(props, "onLayout"));
   }
   press_handlers(out, props);
+  /* What the listeners of the child know as their own. */
+  u_set(out, "_from", u_get(child, "props"));
   u_set(node, "props", out);
   return node;
 }

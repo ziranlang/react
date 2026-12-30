@@ -9,6 +9,8 @@ static struct {
 
 /* The properties of the responder, or undefined, and the event that all of them see. */
 static zx_value responder_props, responder_packet, responder_updates;
+/* The attributes of the responder's element, and of the one the host asks. */
+static zx_value responder_view, asked_view;
 static int responder_asked, responder_blocks;
 
 /* Which functions of a program its component answers itself in React Native. The press
@@ -42,7 +44,10 @@ static zx_value responder_call(int kind, zx_value props, const char *name) {
   if (responder_own(kind, name) || !u_is_function(u_get(props, name))) {
     return zxv_undefined();
   }
-  return call_responder(props, name, responder_told(responder_packet, name));
+  zx_value event = responder_told(responder_packet, name);
+  event_views(event, u_get(u_get(responder_packet, "source"), "element"),
+              zxv_equal(props, responder_props) ? responder_view : asked_view);
+  return call_responder(props, name, event);
 }
 
 static int responder_presses(int kind) {
@@ -80,6 +85,7 @@ static void responder_takes(int kind, int rank, zx_value props) {
   responder.kind = kind;
   responder.rank = rank;
   responder_props = props;
+  responder_view = asked_view;
   responder_blocks = blocks;
   press_lost |= !responder_presses(kind);
 }
@@ -141,8 +147,10 @@ static zx_value responds(int kind, zx_value props, zx_value args) {
     press_box = u_get(source, "box");
   }
   int taken = u_is_object(responder_props);
+  asked_view = u_get(source, "listener");
   if (taken && responder.rank == rank) {
     responder_props = props;
+    responder_view = asked_view;
   }
   if ((start || move) && !responder_asked && (!taken || rank < responder.rank) &&
       responder_wants(kind, props, start, inwards)) {

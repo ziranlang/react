@@ -267,6 +267,8 @@ static zx_value view(zx_value props) {
   return native_box("div", attributes(props, BOX_VIEW), content(props));
 }
 
+static zx_value responder_told(zx_value packet, const char *name);
+
 /* Keep the host click modifiers on both direct and captured desktop presses. */
 static void press_modifiers(zx_value event, zx_value source) {
   if (zxv_truth(u_get(source, "ctrlKey"))) {
@@ -290,7 +292,9 @@ static zx_value press(zx_value fn, zx_value args) {
     u_set(event, "locationY", u_get(source, "offsetY"));
   }
   u_number(event, "timestamp", zxv_now());
-  return zxv_call1(fn, zxv_record("nativeEvent", event));
+  return zxv_call1(fn,
+                   responder_told(zxv_record("nativeEvent", event, "source", source),
+                                  "onResponderRelease"));
 }
 
 static void press_handlers(zx_value out, zx_value props) {
@@ -389,6 +393,7 @@ static zx_value press_key(zx_value binding, zx_value args) {
   zx_value event = u_at(args, 0), key = u_get(event, "key"),
            click = u_get(attrs, "onClick");
   if ((u_is(key, "Enter") || u_is(key, " ")) && u_is_function(click)) {
+    u_set(event, "element", attrs);
     zxv_call1(click, event);
     return zxv_boolean(1);
   }
@@ -416,6 +421,15 @@ static zx_value button(zx_value props) {
                    u_is_undefined(title) ? content(props) : u_children(title));
 }
 
+/* An event of the field or switch that STATE belongs to. */
+static zx_value field_event(zx_value state, const char *name, zx_value payload,
+                            int mode) {
+  zx_value event = target_event(zxv_string(name), payload, mode),
+           view = u_get(state, "view");
+  event_views(event, view, view);
+  return event;
+}
+
 static zx_value input_event(zx_value state, zx_value args) {
   zx_value props = u_get(state, "props"), value = u_at(args, 0);
   int toggle = u_is(u_get(state, "key"), "value");
@@ -424,7 +438,7 @@ static zx_value input_event(zx_value state, zx_value args) {
   if (u_is_function(change)) {
     zx_value event = zxv_object();
     zxv_set(event, u_get(state, "key"), value);
-    zxv_call1(change, target_event(zxv_string("onChange"), event, EVENT_PHASED));
+    zxv_call1(change, field_event(state, "onChange", event, EVENT_PHASED));
   }
   zx_value set = toggle ? u_get(props, "onValueChange") : u_get(props, "onChangeText");
   return u_is_function(set) ? zxv_call1(set, value) : zxv_undefined();
@@ -434,7 +448,7 @@ static void text_event(zx_value state, const char *name, zx_value text) {
   zx_value handler = u_get(u_get(state, "props"), name);
   if (u_is_function(handler)) {
     zxv_call1(handler,
-              target_event(zxv_string(name), zxv_record("text", text), EVENT_PHASED));
+              field_event(state, name, zxv_record("text", text), EVENT_PHASED));
   }
 }
 
@@ -470,8 +484,8 @@ static zx_value field_key(zx_value state, zx_value args) {
   int typed = u_is(key, "Enter") || u_is(key, "Backspace") ||
               (zxv_length(key) == 1 && !zxv_truth(u_get(u_at(args, 0), "ctrlKey")));
   if (typed && u_is_function(press)) {
-    zxv_call1(press, target_event(zxv_string("onKeyPress"), zxv_record("key", key),
-                                  EVENT_PHASED));
+    zxv_call1(press,
+              field_event(state, "onKeyPress", zxv_record("key", key), EVENT_PHASED));
   }
   int action = return_key(props, is_multiline(props));
   if (!u_is(key, "Enter") || action == RETURN_NEWLINE) {
@@ -500,9 +514,9 @@ static void set_input_focus(zx_value state, int focused) {
 }
 
 static void field_focus_event(zx_value state, zx_value text, int focused) {
-  zx_value props = u_get(state, "props"),
-           name = zxv_string(focused ? "onFocus" : "onBlur");
-  zx_value event = target_event(name, zxv_record("text", text), EVENT_PHASED);
+  const char *type = focused ? "onFocus" : "onBlur";
+  zx_value props = u_get(state, "props"), name = zxv_string(type);
+  zx_value event = field_event(state, type, zxv_record("text", text), EVENT_PHASED);
   notify_target(zxv_get(props, u_suffix(name, "Capture")), event);
   set_input_focus(state, focused);
   notify_target(zxv_get(props, name), event);
@@ -537,6 +551,7 @@ static zx_value text_input(zx_value props) {
   zx_value state = u_at(
       zxv_call1(state_hook, zxv_record("key", zxv_string("text"), "last", first)), 0);
   u_set(state, "props", props);
+  u_set(state, "view", out);
   u_set(state, "redraw", u_at(zxv_call1(state_hook, zxv_number(0)), 1));
   if (u_is_object(u_get(props, "fieldHandle"))) {
     u_set(u_get(props, "fieldHandle"), "_field", state);
@@ -815,13 +830,15 @@ static zx_value image_background(zx_value props) {
 
 #include "native_scroll.h"
 
-static zx_value scroll_reported(zx_value handler, zx_value node) {
+static zx_value scroll_reported(zx_value handler, zx_value source) {
+  zx_value report = scroll_event(u_get(source, "currentTarget"));
   return zxv_boolean(notify_target(
-      handler, target_event(zxv_string("onScroll"), scroll_event(node), EVENT_DIRECT)));
+      handler,
+      event_from(target_event(zxv_string("onScroll"), report, EVENT_DIRECT), source)));
 }
 
 static zx_value view_scrolled(zx_value handler, zx_value args) {
-  return scroll_reported(handler, u_get(u_at(args, 0), "currentTarget"));
+  return scroll_reported(handler, u_at(args, 0));
 }
 
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
@@ -1774,6 +1791,7 @@ static void zx_module_init(void) {
       "progressViewOffset?: number; size?: \"default\" | \"large\"; title?: string; "
       "titleColor?: ColorValue; }\n"
       "export interface NativeSyntheticEvent<T = any> { nativeEvent: T; type:string; "
+      "target: HostInstance; currentTarget: HostInstance; "
       "bubbles:boolean; cancelable:boolean; defaultPrevented:boolean; "
       "eventPhase:number; isTrusted:boolean; dispatchConfig:any; timeStamp:number; "
       "persist():void; preventDefault():void; stopPropagation():void; "
@@ -2208,6 +2226,8 @@ static void zx_module_init(void) {
   read_window = zxv_import("./window-state.c", "windowState");
   listen_window = zxv_import("./window-state.c", "onWindowState");
   install_event_methods();
+  element_getter(native_event_prototype, "target", event_view);
+  element_getter(native_event_prototype, "currentTarget", event_view);
   install_touch_history();
   react_updates = zxv_import("./react.c", "react_update_count");
   react_paint = zxv_import("./react.c", "react_paint");

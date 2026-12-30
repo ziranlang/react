@@ -181,6 +181,8 @@ static int attach_frame(zx_value node, zx_value binding, zx_value frame) {
       zx_value key = u_at(keys, i);
       zxv_set(props, key, zxv_get(source, key));
     }
+    /* Events of the native adapter still know the attributes of the first one. */
+    u_set(props, "_from", source);
     u_set(binding, "handler", u_get(props, "onFrame"));
     u_set(props, "onFrame", frame);
     if (native_pages()) {

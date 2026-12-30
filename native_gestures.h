@@ -15,7 +15,7 @@ static zx_value responder_event(zx_value source, int finished) {
     merge(event, u_at(changed, 0));
     u_set(event, "touches", touches);
     u_set(event, "changedTouches", changed);
-    return zxv_record("nativeEvent", event);
+    return zxv_record("nativeEvent", event, "source", source);
   }
   zx_value point = zxv_record(
       "pageX", u_get(source, "clientX"), "pageY", u_get(source, "clientY"), "locationX",
@@ -26,7 +26,7 @@ static zx_value responder_event(zx_value source, int finished) {
   press_modifiers(event, source);
   u_set(event, "touches", finished ? zxv_array() : zxv_list(point));
   u_set(event, "changedTouches", zxv_list(point));
-  return zxv_record("nativeEvent", event);
+  return zxv_record("nativeEvent", event, "source", source);
 }
 
 #include "native_responder_event.h"
@@ -532,9 +532,11 @@ static zx_value capture_cancel(zx_value owner, zx_value args) {
 static void press_cancelled(zx_value event) {
   zx_value owner = pressing;
   if (u_is_object(owner)) {
+    zx_value told = responder_told(event, "onResponderTerminate"),
+             start = u_get(owner, "start");
+    event_views(told, u_get(start, "element"), u_get(start, "listener"));
     end_capture(owner);
-    send_capture(owner, "onResponderTerminate",
-                 responder_told(event, "onResponderTerminate"));
+    send_capture(owner, "onResponderTerminate", told);
   }
 }
 

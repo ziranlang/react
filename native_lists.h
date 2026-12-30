@@ -228,7 +228,7 @@ static zx_value list_scrolled(zx_value state, zx_value args) {
            handler = u_get(u_get(state, "props"), "onScroll"),
            updates = zxv_call0(react_updates);
   if (u_is_function(handler)) {
-    scroll_reported(handler, node);
+    scroll_reported(handler, u_at(args, 0));
   }
   read_scroll(state, node);
   u_set(state, "moving", zxv_boolean(0));

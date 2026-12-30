@@ -492,6 +492,8 @@ export type MeasureOnSuccessCallback = (
 export type NativeSyntheticEvent<T = any> = {
   nativeEvent: T;
   type: string;
+  target: HostInstance;
+  currentTarget: HostInstance;
   bubbles: boolean;
   cancelable: boolean;
   defaultPrevented: boolean;

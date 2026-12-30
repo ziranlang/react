@@ -50,6 +50,17 @@ static void install_event_methods(void) {
 
 enum { EVENT_DIRECT, EVENT_PHASED, EVENT_BOUNDARY };
 
+/* What EVENT gives as `target` and `currentTarget`: the views whose elements have the
+ * attributes HIT and OWN. */
+static void event_views(zx_value event, zx_value hit, zx_value own);
+
+/* The same for an event of the host, which names both. */
+static zx_value event_from(zx_value event, zx_value source) {
+  zx_value hit = u_get(source, "element"), own = u_get(source, "listener");
+  event_views(event, hit, u_is_object(own) ? own : hit);
+  return event;
+}
+
 static zx_value target_event(zx_value name, zx_value payload, int mode) {
   zx_value config;
   if (mode == EVENT_DIRECT) {

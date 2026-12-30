@@ -146,7 +146,10 @@ static void image_ask_for(zx_value loader) {
 static void tell_image(zx_value loader, const char *name, zx_value event) {
   zx_value handler = u_get(u_get(u_get(loader, "props"), "current"), name);
   if (u_is_function(handler)) {
-    zxv_call1(handler, target_event(zxv_string(name), event, EVENT_DIRECT));
+    zx_value told = target_event(zxv_string(name), event, EVENT_DIRECT),
+             view = u_get(loader, "view");
+    event_views(told, view, view);
+    zxv_call1(handler, told);
   }
 }
 
@@ -266,7 +269,9 @@ static zx_value loading_image(zx_value props) {
     }
   }
   u_set(inner, "shown", u_is_object(shown) ? shown : zxv_null());
-  return image(inner);
+  zx_value node = image(inner);
+  u_set(loader, "view", u_get(node, "props"));
+  return node;
 }
 
 /* The functions of Image */

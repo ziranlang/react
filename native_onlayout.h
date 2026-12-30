@@ -16,10 +16,11 @@ static zx_value laid_out(zx_value handle, zx_value args) {
   for (size_t i = 0; i < 4; i++) {
     u_set(layout, sides[i], u_get(place, sides[i]));
   }
-  u_set(handle, "layout", place);
+  u_set(handle, "layout", layout);
   zx_value payload =
       zxv_record("layout", layout, "target", u_get(handle, "_nativeTag"));
-  zxv_call1(fn, target_event(zxv_string("onLayout"), payload, EVENT_DIRECT));
+  zxv_call1(fn, event_from(target_event(zxv_string("onLayout"), payload, EVENT_DIRECT),
+                           place));
   return zxv_boolean(1);
 }
 

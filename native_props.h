@@ -24,14 +24,14 @@ static zx_value touch_told(zx_value props, zx_value args) {
     return zxv_boolean(changed);
   }
   zx_value data = u_get(responder_event(source, kind > 1), "nativeEvent");
-  changed |= notify_target(
-      handler, target_event(zxv_string(names[0][kind]), data, EVENT_PHASED));
+  zx_value event = target_event(zxv_string(names[0][kind]), data, EVENT_PHASED);
+  changed |= notify_target(handler, event_from(event, source));
   return zxv_boolean(changed);
 }
 
 static zx_value focus_told(zx_value handlers, zx_value args) {
-  (void)args;
   zx_value event = target_event(u_at(handlers, 2), zxv_object(), EVENT_PHASED);
+  event_views(event, u_at(args, 0), u_at(handlers, 3));
   int used = notify_target(u_at(handlers, 0), event);
   used |= notify_target(u_at(handlers, 1), event);
   return zxv_boolean(used);
@@ -40,7 +40,8 @@ static zx_value focus_told(zx_value handlers, zx_value args) {
 /* A press action replaces the bubbling click listener on Pressability controls. */
 static zx_value click_told(zx_value handlers, zx_value args) {
   zx_value data = u_get(responder_event(u_at(args, 0), 1), "nativeEvent");
-  zx_value event = target_event(zxv_string("onClick"), data, EVENT_PHASED);
+  zx_value event = event_from(target_event(zxv_string("onClick"), data, EVENT_PHASED),
+                              u_at(args, 0));
   int used = notify_target(u_at(handlers, 0), event);
   used |= notify_target(u_at(handlers, 1), event);
   zx_value action = u_at(handlers, 2);
@@ -199,13 +200,13 @@ static int attach_listeners(zx_value out, zx_value props, int box) {
       u_set(out, "onFocusCapture",
             zxv_bind(focus_told,
                      zxv_list(u_get(props, "onFocusCapture"), u_get(props, "onFocus"),
-                              zxv_string("onFocus"))));
+                              zxv_string("onFocus"), out)));
     } else if (third == 'B' && box != BOX_FIELD &&
                (u_is(name, "onBlur") || u_is(name, "onBlurCapture"))) {
-      u_set(
-          out, "onBlurCapture",
-          zxv_bind(focus_told, zxv_list(u_get(props, "onBlurCapture"),
-                                        u_get(props, "onBlur"), zxv_string("onBlur"))));
+      u_set(out, "onBlurCapture",
+            zxv_bind(focus_told,
+                     zxv_list(u_get(props, "onBlurCapture"), u_get(props, "onBlur"),
+                              zxv_string("onBlur"), out)));
     } else if (third == 'H' && u_is_function(zxv_get(props, name)) &&
                (u_is(name, "onHoverIn") || u_is(name, "onHoverOut"))) {
       u_set(out, length == 9 ? "onPointerEnter" : "onPointerLeave",

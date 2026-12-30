@@ -397,14 +397,22 @@ static int native_pages(void) {
   return u_is_object(layout_queue);
 }
 
+/* View references look their parents and children up in these roots, also from an
+ * effect of this drawing. */
+static void list_root(zx_value frame, zx_value view) {
+  if (!u_is_object(layout_queue) || u_is_object(u_get(frame, "dom"))) {
+    return;
+  }
+  if (!zxv_truth(u_get(frame, "listed"))) {
+    u_set(frame, "listed", zxv_boolean(1));
+    u_push(u_get(layout_queue, "roots"), frame);
+  }
+  u_set(frame, "drawnView", view);
+}
+
 static zx_value committed_layout(zx_value frame, zx_value view) {
   if (!u_is_object(layout_queue) || u_is_object(u_get(frame, "dom"))) {
     return view;
-  }
-  if (!zxv_truth(u_get(frame, "listed"))) {
-    /* View references look their parents and children up in these roots. */
-    u_set(frame, "listed", zxv_boolean(1));
-    u_push(u_get(layout_queue, "roots"), frame);
   }
   zx_value next = u_get(layout_queue, "next"), run = u_get(frame, "layoutRun");
   if (u_is_object(next)) {
@@ -421,6 +429,7 @@ static zx_value committed_layout(zx_value frame, zx_value view) {
     }
   }
   u_set(frame, "layoutView", view);
+  u_set(frame, "drawnView", zxv_undefined());
   return view;
 }
 
@@ -447,6 +456,7 @@ static zx_value refresh(zx_value frame, zx_value args) {
                                             !u_is_object(u_get(frame, "layoutRun")));
   for (unsigned pass = 0; pass < 25; pass++) {
     zx_value view = draw(frame, zxv_undefined(), zxv_undefined(), 1);
+    list_root(frame, view);
     commit(frame, "insertion");
     commit(frame, "layout");
     flush_removed_effects(frame);
@@ -481,6 +491,7 @@ static zx_value unmount_surface(zx_value frame, zx_value args) {
   u_set(frame, "render", zxv_undefined());
   u_set(frame, "layoutRun", zxv_undefined());
   u_set(frame, "layoutView", zxv_undefined());
+  u_set(frame, "drawnView", zxv_undefined());
   if (zxv_truth(u_get(frame, "listed"))) {
     zx_value roots = u_get(layout_queue, "roots");
     for (size_t i = 0; i < u_length(roots); i++) {

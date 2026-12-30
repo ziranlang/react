@@ -35,10 +35,11 @@ static void access_field(zx_value out, zx_value props, zx_value aria,
   }
 }
 
-static zx_value access_action(zx_value handler, zx_value args) {
-  zx_value event = zxv_record("actionName", u_at(args, 0));
-  return zxv_call1(
-      handler, target_event(zxv_string("onAccessibilityAction"), event, EVENT_DIRECT));
+static zx_value access_action(zx_value binding, zx_value args) {
+  zx_value event = target_event(zxv_string("onAccessibilityAction"),
+                                zxv_record("actionName", u_at(args, 0)), EVENT_DIRECT);
+  event_views(event, u_at(binding, 1), u_at(binding, 1));
+  return zxv_call1(u_at(binding, 0), event);
 }
 
 /* Each view already visits its keys to install listeners. Remember which
@@ -78,7 +79,7 @@ static void access_actions(zx_value out, zx_value props) {
     zx_value handler = u_get(props, "onAccessibilityAction");
     zx_value record = zxv_record("items", actions);
     if (u_is_function(handler)) {
-      u_set(record, "perform", zxv_bind(access_action, handler));
+      u_set(record, "perform", zxv_bind(access_action, zxv_list(handler, out)));
     }
     u_set(out, "accessibilityActions", record);
   }

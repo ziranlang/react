@@ -34,7 +34,7 @@ static zx_value switch_view(zx_value props) {
     click_handlers(
         out, props,
         zxv_bind(switch_toggle, zxv_record("props", props, "key", zxv_string("value"),
-                                           "on", zxv_boolean(on))),
+                                           "on", zxv_boolean(on), "view", out)),
         0);
   }
   zx_value track =

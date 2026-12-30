@@ -7,8 +7,9 @@ const App = () => (
       <Pressable
         key={name}
         style={{ height: 60, backgroundColor: "#ffff00" }}
-        onLongPress={() => console.log("held", name)}
-        onPress={() => console.log("pressed", name)}
+        nativeID={name}
+        onLongPress={(event) => console.log("held", event.currentTarget.id)}
+        onPress={(event) => console.log("pressed", event.currentTarget.id)}
       >
         <Text>{name}</Text>
       </Pressable>

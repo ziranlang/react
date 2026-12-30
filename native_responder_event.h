@@ -85,7 +85,7 @@ static zx_value responder_made(zx_value packet, zx_value type, zx_value config,
       "cancelBubble", zxv_boolean(0), "timeStamp", zxv_number(zxv_now()),
       "touchHistory", touch_history);
   zxv_set_prototype(event, native_event_prototype);
-  return event;
+  return event_from(event, u_get(packet, "source"));
 }
 
 /* The event of PACKET for the callback NAME. */
@@ -107,7 +107,7 @@ static zx_value responder_told(zx_value packet, const char *name) {
           1);
       u_set(packet, "asked", asked);
     }
-    return asked;
+    return event_from(asked, u_get(packet, "source"));
   }
   zx_value type = zxv_concat(zxv_string("r"), zxv_string(name + 3));
   return responder_made(packet, type,

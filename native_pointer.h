@@ -4,6 +4,8 @@
 static zx_value pointer_data(zx_value packet) {
   zx_value event = zxv_object();
   merge(event, packet);
+  zxv_delete_property(event, zxv_string("element"));
+  zxv_delete_property(event, zxv_string("listener"));
   zx_value x = u_get(packet, "clientX"), y = u_get(packet, "clientY");
   u_set(event, "x", x);
   u_set(event, "pageX", x);
@@ -32,7 +34,7 @@ static int pointer_contact(zx_value props, zx_value source, int kind, int captur
         target_event(zxv_string(names[0][kind]), pointer_data(source), EVENT_PHASED);
     u_set(source, "rnPointerEvent", event);
   }
-  return notify_target(handler, event);
+  return notify_target(handler, event_from(event, source));
 }
 
 static zx_value pointer_told(zx_value binding, zx_value args) {
@@ -44,6 +46,7 @@ static zx_value pointer_told(zx_value binding, zx_value args) {
     int boundary = u_is(name, "onPointerEnter") || u_is(name, "onPointerLeave");
     zx_value synthetic =
         target_event(name, event, boundary ? EVENT_BOUNDARY : EVENT_PHASED);
+    event_from(synthetic, u_at(args, 0));
     changed |= notify_target(u_at(pair, 1), synthetic);
     changed |= notify_target(u_at(pair, 2), synthetic);
   }
