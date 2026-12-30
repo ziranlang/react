@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `ErrorUtils` is there to import, with a handler for errors that a program reports or that a guarded function throws. Other uncaught errors don't reach the handler yet.
 - `dataDetectorType` turns the web and mail addresses and telephone numbers of a text into links, and `textBreakStrategy="balanced"` breaks its lines evenly.
 - `filter` in every form React Native takes, `mixBlendMode`, `isolation` and, on a `View`, `backfaceVisibility`.
 - References of `Button`, `TouchableNativeFeedback`, `RefreshControl` and `StatusBar` are set, and like that of a `KeyboardAvoidingView` they know the properties. `LayoutAnimation` tells of its end after its common duration also when a part starts later, and no longer throws at an incomplete configuration. `setNativeProps` leaves a `Modal` at its place.

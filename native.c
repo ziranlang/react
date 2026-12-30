@@ -1234,6 +1234,7 @@ static void field_underline(zx_value out, zx_value props) {
 }
 
 #include "native_logbox.h"
+#include "native_guard.h"
 #include "native_registry.h"
 #include "native_notices.h"
 #include "native_info.h"
@@ -2262,6 +2263,15 @@ static void zx_module_init(void) {
       "export declare const NativeAppEventEmitter: DeviceEventEmitterStatic;\n"
       "export declare const StyleSheet: StyleSheetStatic;\n"
       "export declare const Platform: PlatformStatic;\n"
+      "export declare const ErrorUtils: { setGlobalHandler(handler: (error: any, "
+      "isFatal: boolean) => void): void; getGlobalHandler(): (error: any, isFatal: "
+      "boolean) => void; reportError(error: any): void; reportFatalError(error: any): "
+      "void; applyWithGuard(run: (...args: any[]) => any, context?: any, args?: any[] "
+      "| null, unusedOnError?: null, unusedName?: string | null): any; "
+      "applyWithGuardIfNeeded(run: (...args: any[]) => any, context?: any, args?: "
+      "any[] | null): any; inGuard(): boolean; guard(run: (...args: any[]) => any, "
+      "name?: string | null, context?: any): ((...args: any[]) => any) | null; };\n"
+      "export type ErrorUtils = typeof ErrorUtils;\n"
       "export declare const LogBox: { install(): void; uninstall(): void; "
       "isInstalled(): boolean; ignoreLogs(patterns: ReadonlyArray<any>): void; "
       "ignoreAllLogs(value?: boolean): void; clearAllLogs(): void; addLog(log: any): "
@@ -2521,6 +2531,7 @@ static void zx_module_init(void) {
   system_effect = zxv_import("./react.c", "react_effect");
   zxv_export("Platform", platform_api);
   zxv_export("LogBox", log_box());
+  zxv_export("ErrorUtils", error_utils());
   apple_events = events;
   system_events = events;
   zxv_export("Settings", preference_api());
