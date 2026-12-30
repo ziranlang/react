@@ -123,6 +123,14 @@ static void scroll_motion(zx_value out, zx_value props) {
   if (zxv_truth(u_read(props, "disableIntervalMomentum"))) {
     u_set(rules, "snapOne", zxv_boolean(1));
   }
+  zx_value fading = u_read(props, "fadingEdgeLength");
+  if (zxv_is_number(fading)) {
+    u_set(rules, "fadeStart", fading);
+    u_set(rules, "fadeEnd", fading);
+  } else if (u_is_object(fading)) {
+    u_set(rules, "fadeStart", u_get(fading, "start"));
+    u_set(rules, "fadeEnd", u_get(fading, "end"));
+  }
   if (zxv_truth(u_read(props, "persistentScrollbar"))) {
     u_set(rules, "barStays", zxv_boolean(1));
   }

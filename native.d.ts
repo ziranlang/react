@@ -3915,10 +3915,6 @@ export type FontVariant =
 export interface JSXIgnored {
   Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
   TextInput: "inlineImageLeft" | "inlineImagePadding" | "textBreakStrategy";
-  ScrollView: "fadingEdgeLength";
-  FlatList: "fadingEdgeLength";
-  VirtualizedList: "fadingEdgeLength";
-  SectionList: "fadingEdgeLength";
   Pressable: "screenReaderFocusable";
   TouchableNativeFeedback: "useForeground";
   Modal: "navigationBarTranslucent" | "statusBarTranslucent";
@@ -4660,6 +4656,7 @@ export declare const StatusBar: any;
 export declare const DevMenu: { show: () => void };
 export declare const DevSettings: {
   reload: (arg0?: string) => void;
+  onFastRefresh: () => void;
   addMenuItem: (arg0: string, arg1: () => any) => void;
 };
 

@@ -60,11 +60,17 @@ static zx_value consume(zx_value context, zx_value args) {
   if (u_length(content) != 1) {
     zxv_throw(zxv_string("A context consumer requires one render function"));
   }
-  zx_value render = u_eval(u_at(content, 0));
+  zx_value render = u_at(content, 0);
+  /* JSX puts the function behind a getter, which takes nothing. createElement doesn't.
+   */
   if (!u_is_function(render)) {
     zxv_throw(zxv_string("The context consumer child must be a function"));
   }
-  return zxv_call1(render, react_read_context(context));
+  if (u_num(render, "length") == 0) {
+    render = zxv_call0(render);
+  }
+  return u_is_function(render) ? zxv_call1(render, react_read_context(context))
+                               : render;
 }
 
 zx_value react_context(zx_value initial) {

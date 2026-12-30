@@ -247,7 +247,6 @@ static void install_binary(zx_value events) {
   blobs = zxv_object();
   sockets = zxv_object();
   socket_blobs = zxv_object();
-  byte_buffer = zxv_import("ziran/bytes/buffer", "Buffer");
   zx_value api = zxv_record("connect", zxv_bind(socket_open, zxv_null()), "send",
                             zxv_bind(socket_write, zxv_string("text")), "sendBinary",
                             zxv_bind(socket_write, zxv_string("binary")), "ping",

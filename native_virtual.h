@@ -341,14 +341,19 @@ static zx_value collection_view(zx_value binding, zx_value args) {
   if (zxv_is_array(render)) {
     render = u_at(render, 0);
   }
+  /* JSX puts the function behind a getter, which takes nothing. createElement doesn't.
+   */
+  if (u_is_function(render) && u_num(render, "length") == 0) {
+    render = zxv_call0(render);
+  }
   for (double i = 0; i < mounted; i++) {
     zx_value item = zxv_method1(items, "at", zxv_number(i)),
              key = item_key(props, item);
-    zx_value view =
-        u_element(virtual_component,
-                  zxv_record("nativeID", key, "key", key, "removeClippedSubviews",
-                             u_get(props, "removeClippedSubviews")),
-                  u_children(zxv_call2(u_eval(render), item, key)));
+    zx_value view = u_element(
+        virtual_component,
+        zxv_record("nativeID", key, "key", key, "removeClippedSubviews",
+                   u_get(props, "removeClippedSubviews")),
+        u_children(u_is_function(render) ? zxv_call2(render, item, key) : render));
     u_set(view, "key", key);
     u_push(views, view);
   }
@@ -471,6 +476,12 @@ static zx_value scroll_parent(zx_value node) {
     return node;
   }
   zx_value scroll = u_get(node, "scrollParent");
+  while (!u_is_object(scroll) && u_is_object(node)) {
+    if (u_is_function(u_get(node, "getScrollResponder"))) {
+      return node;
+    }
+    node = zxv_get(node, zxv_string("parentElement"));
+  }
   return u_is_object(scroll) ? scroll : zxv_null();
 }
 

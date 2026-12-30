@@ -1,5 +1,12 @@
 import React from "../index.c";
-import { AppRegistry, Image, Text, View, renderApplication } from "../native.c";
+import {
+  AppRegistry,
+  Image,
+  ScrollView,
+  Text,
+  View,
+  renderApplication
+} from "../native.c";
 
 /* Shadows, grounds and places of texts that React Native writes as objects. Each stands
  * in a square of its own. tests/ui/react_looks.py looks at the window. */
@@ -102,6 +109,15 @@ function Screen() {
       </Cell>
       <Cell>
         <Image source={halves} style={cell} fadeDuration={0} blurRadius={20} />
+      </Cell>
+      <Cell>
+        <ScrollView
+          style={cell}
+          fadingEdgeLength={{ start: 20, end: 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={{ height: 300, backgroundColor: "#000000" }} />
+        </ScrollView>
       </Cell>
     </View>
   );

@@ -2271,6 +2271,7 @@ static void zx_module_init(void) {
       "export declare const DynamicColorIOS: (colors: DynamicColorIOSTuple) => { "
       "dynamic: DynamicColorIOSTuple };\n"
       "export declare const DevSettings: { reload(reason?: string): void; "
+      "onFastRefresh(): void; "
       "addMenuItem(title: string, handler: () => any): void };\n"
       "export declare const DevMenu: { show(): void };\n"
       "export declare const Systrace: { isEnabled(): boolean; setEnabled(value: "
@@ -2512,9 +2513,10 @@ static void zx_module_init(void) {
   zxv_export("DynamicColorIOS", zxv_callback(dynamic_color));
   developer_items = zxv_object();
   zxv_export("DevSettings",
-             zxv_record("reload", optional_args(zxv_callback(developer_reload)),
-                        "addMenuItem", zxv_callback(developer_item)));
-  zxv_export("DevMenu", zxv_record("show", zxv_callback(developer_menu)));
+             zxv_record("reload", optional_args(zxv_callback(reload_program)),
+                        "addMenuItem", zxv_callback(add_menu_item), "onFastRefresh",
+                        zxv_callback(refreshed_program)));
+  zxv_export("DevMenu", zxv_record("show", zxv_callback(show_menu)));
   zxv_export("StatusBar", status_bar());
   zxv_export("Systrace", systrace());
   back_listeners = zxv_array();

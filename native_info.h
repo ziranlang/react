@@ -1,6 +1,8 @@
 static zx_value device_constants(void) {
-  return zxv_record("Dimensions", zxv_record("window", window_size(), "screen",
-                                             dimensions(zxv_string("screen"))));
+  return zxv_record(
+      "Dimensions",
+      zxv_record("window", window_size(), "screen", dimensions(zxv_string("screen"))),
+      "isEdgeToEdge", zxv_boolean(0));
 }
 
 /* The version describes the targeted React Native API, independent from the

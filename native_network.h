@@ -53,6 +53,14 @@ static zx_value network_body(zx_value value) {
     return value;
   }
   zx_value blob = u_get(value, "blob"), parts = u_get(value, "formData");
+  const char *kinds[] = {"string", "base64", "uri"};
+  int filled = u_is_object(blob) || zxv_is_array(parts);
+  for (size_t i = 0; i < u_count(kinds); i++) {
+    filled = filled || !is_nothing(u_get(value, kinds[i]));
+  }
+  if (!filled) {
+    return zxv_null();
+  }
   if (u_is_object(blob)) {
     return zxv_record("base64", zxv_method1(blob_codec, "encode", blob), "headers",
                       u_get(value, "headers"));
@@ -67,8 +75,8 @@ static zx_value network_body(zx_value value) {
   return value;
 }
 
-static zx_value network_send(zx_value native, zx_value args) {
-  int raw = zxv_truth(native);
+static zx_value network_send(zx_value unused, zx_value args) {
+  (void)unused;
   zx_value headers = u_at(args, 3), type = u_at(args, 5);
   if (zxv_is_array(headers)) {
     zx_value result = zxv_object();
@@ -78,19 +86,15 @@ static zx_value network_send(zx_value native, zx_value args) {
     }
     headers = result;
   }
-  zx_value payload = zxv_list(u_at(args, 0), u_at(args, raw ? 1 : 2), headers,
-                              network_body(u_at(args, 4)),
-                              u_is(type, "blob") ? zxv_string("base64") : type,
-                              u_at(args, 6), u_at(args, 7), u_at(args, raw ? 8 : 9));
+  zx_value payload =
+      zxv_list(u_at(args, 0), u_at(args, 1), headers, network_body(u_at(args, 4)),
+               u_is(type, "blob") ? zxv_string("base64") : type, u_at(args, 6),
+               u_at(args, 7), u_at(args, 8));
   zx_value id = host_sync(zxv_string("networkStart"), payload);
   zxv_set(network_requests, zxv_to_string(id),
-          zxv_record("id", raw ? u_at(args, 2) : id, "native", native, "blob",
-                     zxv_boolean(u_is(type, "blob"))));
+          zxv_record("id", u_at(args, 2), "blob", zxv_boolean(u_is(type, "blob"))));
   u_push(network_pending, id);
   after_delay(1, network_poll, id);
-  if (!raw) {
-    zxv_call1(u_at(args, 8), id);
-  }
   return zxv_undefined();
 }
 
@@ -103,8 +107,7 @@ static zx_value native_network_abort(zx_value external) {
   for (size_t i = 0; i < u_length(network_pending); i++) {
     zx_value id = u_at(network_pending, i),
              request = zxv_get(network_requests, zxv_to_string(id));
-    if (zxv_truth(u_get(request, "native")) &&
-        zxv_equal(external, u_get(request, "id"))) {
+    if (zxv_equal(external, u_get(request, "id"))) {
       return network_abort(id);
     }
   }
@@ -121,12 +124,77 @@ static zx_value network_clear(zx_value callback) {
   return zxv_undefined();
 }
 
+static double network_number;
+
+static zx_value header_pairs(zx_value headers) {
+  zx_value names = u_is_object(headers) ? zxv_keys(headers) : zxv_array(),
+           pairs = zxv_array();
+  for (size_t i = 0; i < u_length(names); i++) {
+    u_push(pairs, zxv_list(u_at(names, i), zxv_get(headers, u_at(names, i))));
+  }
+  return pairs;
+}
+
+/* The body in the words of the phone's module. */
+static zx_value request_body(zx_value body) {
+  if (zxv_is_string(body)) {
+    return zxv_record("string", body);
+  }
+  zx_value result = zxv_object();
+  if (!u_is_object(body)) {
+    return result;
+  }
+  if (u_is_object(u_get(body, "data")) && u_is_function(u_get(body, "slice"))) {
+    return zxv_record("blob", u_get(body, "data"));
+  }
+  if (u_is_function(u_get(body, "getParts"))) {
+    zx_value parts = zxv_method0(body, "getParts"), sent = zxv_array();
+    for (size_t i = 0; i < u_length(parts); i++) {
+      zx_value part = zxv_object();
+      merge(part, u_at(parts, i));
+      u_set(part, "headers", header_pairs(u_get(part, "headers")));
+      u_push(sent, part);
+    }
+    return zxv_record("formData", sent);
+  }
+  if (zxv_is_number(u_get(body, "byteLength"))) {
+    return zxv_record("base64", binary_text(zxv_method1(byte_buffer, "concat",
+                                                        zxv_list(zxv_new_bytes(body))),
+                                            "base64"));
+  }
+  merge(result, body);
+  return result;
+}
+
+static zx_value network_ask(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value id = zxv_number(++network_number), body = request_body(u_at(args, 4));
+  u_set(body, "trackingName", u_at(args, 1));
+  /* Only the tools of React Native give requests such a number. */
+  u_set(body, "devToolsRequestId", zxv_undefined());
+  ask_module("Networking", "sendRequest",
+             zxv_list(u_at(args, 0), u_at(args, 2), id, header_pairs(u_at(args, 3)),
+                      body, u_at(args, 5), u_at(args, 6), u_at(args, 7),
+                      u_at(args, 9)));
+  zxv_call1(u_at(args, 8), id);
+  return zxv_undefined();
+}
+
+static zx_value network_stop(zx_value id) {
+  return ask_module("Networking", "abortRequest", zxv_list(id));
+}
+
+static zx_value network_forget_cookies(zx_value done) {
+  return ask_module("Networking", "clearCookies", zxv_list(done));
+}
+
 static zx_value networking(zx_value events) {
   network_events = events;
+  byte_buffer = zxv_import("ziran/bytes/buffer", "Buffer");
   network_pending = zxv_array();
   network_requests = zxv_object();
   return zxv_record("addListener", u_get(events, "addListener"), "sendRequest",
-                    zxv_bind(network_send, zxv_null()), "abortRequest",
-                    zxv_callback(network_abort), "clearCookies",
-                    zxv_callback(network_clear));
+                    zxv_bind(network_ask, zxv_undefined()), "abortRequest",
+                    zxv_callback(network_stop), "clearCookies",
+                    zxv_callback(network_forget_cookies));
 }

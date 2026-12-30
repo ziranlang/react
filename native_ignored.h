@@ -4,8 +4,6 @@
 #define IGNORED_TYPES \
   "export interface JSXIgnored { Text: \"android_hyphenationFrequency\" | " \
   "\"dataDetectorType\" | \"textBreakStrategy\"; TextInput: \"inlineImageLeft\" " \
-  "| \"inlineImagePadding\" | \"textBreakStrategy\"; ScrollView: " \
-  "\"fadingEdgeLength\"; FlatList: \"fadingEdgeLength\"; VirtualizedList: " \
-  "\"fadingEdgeLength\"; SectionList: \"fadingEdgeLength\"; Pressable: " \
+  "| \"inlineImagePadding\" | \"textBreakStrategy\"; Pressable: " \
   "\"screenReaderFocusable\"; TouchableNativeFeedback: \"useForeground\"; Modal: " \
   "\"navigationBarTranslucent\" | \"statusBarTranslucent\"; }\n"

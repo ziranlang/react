@@ -546,6 +546,18 @@ static zx_value component_or_none(zx_value name, zx_value provider) {
   return there ? component_get(name, provider) : zxv_callback(component_missing);
 }
 
+/* A command gives both places, first the one across. The method takes a record. */
+static zx_value scroll_command(zx_value command, zx_value args) {
+  if (u_is(command, "scrollTo") && zxv_is_number(u_at(args, 0))) {
+    return zxv_list(
+        zxv_record("x", u_at(args, 0), "y", u_at(args, 1), "animated", u_at(args, 2)));
+  }
+  if (u_is(command, "scrollToEnd") && zxv_equal(u_at(args, 0), zxv_boolean(0))) {
+    return zxv_list(zxv_record("animated", zxv_boolean(0)));
+  }
+  return args;
+}
+
 static zx_value dispatch_command(zx_value ref, zx_value command, zx_value args) {
   zx_value target = mounted_handle(ref);
   if (!u_is_object(target) && u_is_object(ref)) {
@@ -557,7 +569,7 @@ static zx_value dispatch_command(zx_value ref, zx_value command, zx_value args) 
     }
     zx_value method = zxv_get(target, command);
     if (u_is_function(method)) {
-      return zxv_call(method, args);
+      return zxv_method2(method, "apply", target, scroll_command(command, args));
     }
   }
   zxv_throw(zxv_error(
@@ -643,8 +655,31 @@ static zx_value manager_nothing(void) {
   return zxv_undefined();
 }
 
+/* React Native 0.88 has nothing to tell here on Android. */
+static zx_value manager_null(void) {
+  return zxv_null();
+}
+
+static zx_value manager_empty(void) {
+  return zxv_object();
+}
+
+static zx_value manager_list(void) {
+  return zxv_array();
+}
+
+static zx_value manager_command(zx_value tag, zx_value command, zx_value args) {
+  if (!zxv_is_number(tag)) {
+    zxv_throw(zxv_error(zxv_string("dispatchViewManagerCommand: found null reactTag")));
+  }
+  return dispatch_command(tag, command, args);
+}
+
 static zx_value manager_api(void) {
   return zxv_record(
+      "getConstants", zxv_callback(manager_null), "getConstantsForViewManager",
+      zxv_callback(manager_empty), "getDefaultEventTypes", zxv_callback(manager_list),
+      "configureNextLayoutAnimation", u_get(layout_api, "configureNext"),
       "measureLayoutRelativeToParent", zxv_callback(measure_parent),
       "viewIsDescendantOf", zxv_callback(view_within), "findSubviewIn",
       zxv_callback(view_at), "sendAccessibilityEvent", zxv_callback(accessibility_code),
@@ -653,7 +688,7 @@ static zx_value manager_api(void) {
       "measureLayout", zxv_bind(measure_relative, zxv_undefined()),
       "getViewManagerConfig", zxv_callback(view_config), "hasViewManagerConfig",
       zxv_callback(has_view), "dispatchViewManagerCommand",
-      optional_args(zxv_callback(dispatch_command)));
+      optional_args(zxv_callback(manager_command)));
 }
 
 /* Only a native side calls these modules, and here nothing does. */

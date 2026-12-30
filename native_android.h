@@ -294,6 +294,48 @@ static zx_value setting_off(void) {
   return settled(zxv_boolean(0));
 }
 
+/* What a program asks of the developer menu. */
+static zx_value reload_program(zx_value reason) {
+  return ask_module(
+      "DevSettings", "reloadWithReason",
+      zxv_list(is_nothing(reason) ? zxv_string("Uncategorized from JS") : reason));
+}
+
+static zx_value refreshed_program(void) {
+  return ask_module("DevSettings", "onFastRefresh", zxv_array());
+}
+
+static zx_value show_menu(void) {
+  return ask_module("DevMenu", "show", zxv_array());
+}
+
+static zx_value menu_listeners;
+
+static zx_value menu_pressed(zx_value binding, zx_value args) {
+  if (zxv_equal(u_get(u_at(args, 0), "title"), u_get(binding, "title"))) {
+    zxv_call0(u_get(binding, "handler"));
+  }
+  return zxv_undefined();
+}
+
+/* A second item with the same title replaces the first one. */
+static zx_value add_menu_item(zx_value title, zx_value handler) {
+  if (!u_is_object(menu_listeners)) {
+    menu_listeners = zxv_object();
+  }
+  zx_value before = zxv_get(menu_listeners, title);
+  if (u_is_object(before)) {
+    zxv_method0(before, "remove");
+  } else {
+    ask_module("DevSettings", "addMenuItem", zxv_list(title));
+  }
+  zxv_set(menu_listeners, title,
+          zxv_method2(
+              system_events, "addListener", zxv_string("didPressMenuItem"),
+              zxv_bind(menu_pressed, zxv_record("title", title, "handler", handler))));
+  return zxv_undefined();
+}
+
 #include "native_driver.h"
 #include "native_images.h"
 
@@ -319,6 +361,14 @@ static void install_modules(void) {
   u_set(native_modules, "SoundManager",
         zxv_record("playTouchSound", phone ? host_method("touchSound") : silent));
   if (!phone) {
+    u_set(native_modules, "DevSettings",
+          zxv_record("reloadWithReason", silent, "addMenuItem", silent, "onFastRefresh",
+                     silent));
+    u_set(native_modules, "DevMenu", zxv_record("show", silent));
+    u_set(native_modules, "Networking",
+          zxv_record("sendRequest", zxv_bind(network_send, zxv_undefined()),
+                     "abortRequest", zxv_callback(native_network_abort), "clearCookies",
+                     zxv_callback(network_clear)));
     u_set(native_modules, "AccessibilityInfo",
           zxv_record("announceForAccessibility", silent));
     u_set(native_modules, "StatusBarManager",
@@ -330,7 +380,7 @@ static void install_android(zx_value events, zx_value toast, zx_value clipboard,
                             zx_value appearance) {
   android_events = events;
   event_module("Networking",
-               zxv_record("sendRequest", zxv_bind(network_send, zxv_boolean(1)),
+               zxv_record("sendRequest", zxv_bind(network_send, zxv_undefined()),
                           "abortRequest", zxv_callback(native_network_abort),
                           "clearCookies", zxv_callback(network_clear)));
   install_binary(events);
