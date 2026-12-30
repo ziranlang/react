@@ -28,7 +28,15 @@ function Screen() {
       () => second.current!.blur(),
       () => console.log("ready")
     ];
-    steps.forEach((step, index) => setTimeout(step, 200 * (index + 1)));
+    // One after the other: timers that wait for a late first picture come all at once.
+    const next = (index: number) =>
+      setTimeout(() => {
+        steps[index]();
+        if (index + 1 < steps.length) {
+          next(index + 1);
+        }
+      }, 200);
+    next(0);
   }, []);
   return (
     <View style={{ width: 300 }}>

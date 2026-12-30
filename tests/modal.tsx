@@ -9,7 +9,9 @@ const App = () => {
   const [type, setType] = useState<"none" | "slide" | "fade" | null>(null);
   const [last, setLast] = useState<"none" | "slide" | "fade">("none");
   show = (next) => {
-    if (next) setLast(next);
+    if (next) {
+      setLast(next);
+    }
     setType(next);
   };
   return (
@@ -49,7 +51,8 @@ function next(at: number) {
   show(steps[at][0]);
   setTimeout(() => next(at + 1), 800);
 }
-setTimeout(() => next(0), 1000);
+// On a busy computer the first picture takes a while.
+setTimeout(() => next(0), 4000);
 
 export default () => (
   <window title="Modal" w={400} h={600}>

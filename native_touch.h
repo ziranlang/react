@@ -362,6 +362,14 @@ static zx_value touch_child(zx_value props) {
     u_set(chosen, "id", zxv_undefined());
     props = chosen;
   }
+  if (!is_nothing(u_read(props, "accessibilityLiveRegion")) &&
+      !is_nothing(u_read(props, "aria-live"))) {
+    /* The same holds for these two names. */
+    zx_value chosen = zxv_object();
+    merge(chosen, props);
+    u_set(chosen, "aria-live", zxv_undefined());
+    props = chosen;
+  }
   return needs_capture(props) || u_is_object(only_component(props))
              ? zxv_call1(captured_child, props)
              : touch_without_feedback(props);
