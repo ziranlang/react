@@ -30,10 +30,19 @@ static zx_value touch_config(zx_value props) {
   return config;
 }
 
+/* A screen reader stops once at whatever a press reaches and reads all of it, unless
+ * the program says that it is not accessible. */
+static void one_stop(zx_value out, zx_value props) {
+  if (!zxv_equal(u_read(props, "accessible"), zxv_boolean(0))) {
+    u_set(out, "accessible", zxv_boolean(1));
+  }
+}
+
 static zx_value touch_feedback(zx_value props, int highlight) {
   zx_value state = zxv_call1(state_hook, zxv_boolean(0));
   zx_value out = touch_attributes(props, BOX_VIEW), children = content(props);
   press_handlers(out, props);
+  one_stop(out, props);
   track_press(out, touch_config(props), u_at(state, 1), highlight);
   int active = (zxv_truth(u_at(state, 0)) && !zxv_truth(u_get(out, "disabled"))) ||
                (highlight && zxv_truth(u_get(props, "testOnly_pressed")));
@@ -90,6 +99,7 @@ static zx_value touch_without_feedback(zx_value props) {
     u_set(out, "onLayout", u_get(props, "onLayout"));
   }
   press_handlers(out, props);
+  one_stop(out, props);
   /* What the listeners of the child know as their own. */
   u_set(out, "_from", u_get(child, "props"));
   u_set(node, "props", out);
@@ -210,6 +220,7 @@ static zx_value pressable_feedback(zx_value props) {
   }
   zx_value out = attributes(view, BOX_VIEW);
   press_handlers(out, props);
+  one_stop(out, props);
   zx_value owner = track_press(out, props, u_at(hook, 1), 0);
   attach_ripple(out, props, owner);
   return press_surface(out, props, children);
@@ -232,6 +243,7 @@ static int takes_state(zx_value value) {
 static zx_value pressable(zx_value props) {
   zx_value out = attributes(props, BOX_VIEW);
   press_handlers(out, props);
+  one_stop(out, props);
   return press_surface(out, props, content(props));
 }
 
@@ -294,6 +306,8 @@ static zx_value component_child(zx_value props, zx_value child) {
   if (u_is_object(handlers)) {
     merge(out, handlers);
   }
+  u_set(out, "accessible",
+        zxv_boolean(!zxv_equal(u_read(props, "accessible"), zxv_boolean(0))));
   u_set(node, "props", out);
   return node;
 }

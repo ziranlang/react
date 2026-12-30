@@ -407,7 +407,8 @@ static double smallest_text(zx_value props) {
   enum { LEAST = 4, USUAL = 14 };
 
   zx_value part = u_read(props, "minimumFontScale"),
-           size = u_get(flatten(u_read(props, "style")), "fontSize");
+           style = flatten(u_read(props, "style")),
+           size = u_is_object(style) ? u_get(style, "fontSize") : zxv_undefined();
   if (!zxv_is_number(part)) {
     return LEAST;
   }
@@ -805,7 +806,19 @@ static int waits_for_image(zx_value props) {
 
 static zx_value image_loader;
 
+static void require(int holds, const char *message);
+
 static zx_value image(zx_value props) {
+  require(
+      is_nothing(u_get(props, "children")),
+      "The <Image> component cannot contain children. If you want to render content "
+      "on top of the image, consider using the <ImageBackground> component or "
+      "absolute positioning.");
+  require(
+      is_nothing(u_get(props, "defaultSource")) ||
+          is_nothing(u_get(props, "loadingIndicatorSource")),
+      "The <Image> component cannot have defaultSource and loadingIndicatorSource at "
+      "the same time. Please use either defaultSource or loadingIndicatorSource.");
   zx_value source = image_source(props), resource = image_resource(source),
            shown = u_get(props, "shown");
   int own = u_is_object(resource);
@@ -910,8 +923,10 @@ static zx_value image_background(zx_value props) {
   zx_value wrapper = zxv_record("style", outer, "key", u_get(props, "key"),
                                 "importantForAccessibility",
                                 u_get(props, "importantForAccessibility"));
-  /* ImageBackground retains a reference to its enclosing View. */
-  u_set(wrapper, "ref", zxv_object());
+  /* The reference of the program is the box, which keeps one even without a program's.
+   */
+  zx_value ref = u_get(props, "ref");
+  u_set(wrapper, "ref", is_nothing(ref) ? zxv_object() : ref);
   return u_element(require_component(zxv_string("RCTView")), wrapper, layers);
 }
 
@@ -928,8 +943,11 @@ static zx_value view_scrolled(zx_value handler, zx_value args) {
   return scroll_reported(handler, u_at(args, 0));
 }
 
+static zx_value placed_content(int horizontal, zx_value children);
+
 static zx_value scroll_element(zx_value props, zx_value children, zx_value extra) {
   int horizontal = zxv_truth(u_read(props, "horizontal"));
+  children = placed_content(horizontal, children);
   zx_value out = attributes(props, BOX_SCROLL);
   add_style(out, zxv_record("overflowX", zxv_string(horizontal ? "auto" : "hidden"),
                             "overflowY", zxv_string(horizontal ? "hidden" : "auto")));
@@ -2069,7 +2087,10 @@ static void zx_module_init(void) {
       "number; viewPosition?: number }): void; scrollToOffset(params: { animated?: "
       "boolean | null; offset: number }): void; getNativeScrollRef(): any; "
       "getScrollResponder(): ScrollResponderType | null; getScrollableNode(): any; "
-      "flashScrollIndicators(): void; recordInteraction(): void; "
+      "flashScrollIndicators(): void; scrollResponderZoomTo(rect: any, animated?: "
+      "boolean): void; scrollResponderScrollNativeHandleToKeyboard(field: any, "
+      "additionalOffset?: number, preventNegativeScrollOffset?: boolean): void; "
+      "recordInteraction(): void; "
       "setNativeProps(props: any): void; }\n"
       "export interface ViewToken<T = any> { item: T; key: string; index: number | "
       "null; isViewable: boolean; section?: any; }\n"
@@ -2444,6 +2465,7 @@ static void zx_module_init(void) {
   keyboard_scroll = taken_over(zxv_callback(scroll_with_keyboard));
   zx_value scroll_component =
       register_view("RCTScrollView", zxv_callback(scroll_control));
+  u_set(scroll_component, "Context", place_context);
   zxv_export("ScrollView", scroll_component);
   observers = zxv_array();
   watch_system = zxv_import("./react.c", "react_watch");
@@ -2496,7 +2518,7 @@ static void zx_module_init(void) {
   zxv_method2(events, "addListener", zxv_string("hardwareBackPress"),
               optional_args(zxv_callback(back_event)));
   zxv_export("BackHandler", zxv_record("addEventListener", zxv_callback(add_back),
-                                       "exitApp", host_method("exitApp")));
+                                       "exitApp", zxv_callback(exit_app)));
   drawer_base =
       u_get(handle_view("AndroidDrawerLayout", zxv_callback(view)), "component");
   drawer_imperative = zxv_import("./react.c", "react_imperative");
@@ -2519,8 +2541,9 @@ static void zx_module_init(void) {
   zxv_export("ProgressBarAndroid", register_view("AndroidProgressBar", indicator));
   zxv_export("Networking", networking(events));
 #include "native_system_exports.h"
+  install_modules();
   if (zxv_truth(android_host)) {
-    install_android(events, linking, toast, clipboard, appearance);
+    install_android(events, toast, clipboard, appearance);
   }
   zxv_export("processColor", zxv_callback(process_color));
   zxv_export("PlatformColor", zxv_bind(platform_color, zxv_undefined()));
@@ -2531,11 +2554,6 @@ static void zx_module_init(void) {
   zxv_export("PixelRatio", pixel_ratio());
   zx_value device = zxv_record("getConstants", zxv_callback(device_constants));
   u_set(native_modules, "DeviceInfo", device);
-  if (!zxv_truth(android_host)) {
-    /* Only Android has a sound for a press. */
-    u_set(native_modules, "SoundManager",
-          zxv_record("playTouchSound", zxv_callback(no_sound)));
-  }
   zxv_export("DeviceInfo", device);
   zxv_export("NativeModules", native_modules);
   zxv_export("TurboModuleRegistry", registry());

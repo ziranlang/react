@@ -407,10 +407,12 @@ static zx_value keyboard_remove(zx_value event) {
 static zx_value keyboard_layout(zx_value event) {
   double duration = u_num(event, "duration");
   zx_value easing = u_get(event, "easing");
+  if (!zxv_is_string(easing) ||
+      u_is_undefined(zxv_get(u_get(layout_api, "Types"), easing))) {
+    easing = zxv_string("keyboard");
+  }
   if (duration) {
-    zx_value phase =
-        zxv_record("duration", zxv_number(duration), "type",
-                   zxv_is_string(easing) ? easing : zxv_string("keyboard"));
+    zx_value phase = zxv_record("duration", zxv_number(duration), "type", easing);
     zxv_call(u_get(layout_api, "configureNext"),
              zxv_list(zxv_record("duration", zxv_number(duration), "update", phase)));
   }
@@ -433,6 +435,19 @@ static zx_value vibrate(zx_value pattern, zx_value repeat) {
                    zxv_list(pattern, zxv_boolean(zxv_truth(repeat))));
 }
 
+/* Android doesn't tell which application took it. */
+static zx_value shared(zx_value answer, zx_value result) {
+  zx_value told = zxv_record("activityType", zxv_null());
+  merge(told, result);
+  zxv_awaitable_settle(answer, told, 0);
+  return zxv_undefined();
+}
+
+static zx_value unshared(zx_value answer, zx_value error) {
+  zxv_awaitable_settle(answer, error, 1);
+  return zxv_undefined();
+}
+
 static zx_value share_content(zx_value sheet, zx_value options) {
   require_true(u_is_object(sheet), "Content to share must be a valid object");
   require_true(zxv_is_string(u_get(sheet, "url")) ||
@@ -442,7 +457,28 @@ static zx_value share_content(zx_value sheet, zx_value options) {
     options = zxv_object();
   }
   require_true(u_is_object(options), "Options must be a valid object");
-  return host_async(zxv_string("share"), zxv_list(sheet, options));
+  zx_value title = u_get(sheet, "title"), message = u_get(sheet, "message");
+  require_true(is_nothing(title) || zxv_is_string(title),
+               "Invalid title: title should be a string.");
+  zx_value content = zxv_record("title", title, "message",
+                                zxv_is_string(message) ? message : zxv_undefined());
+  zx_value answer = zxv_awaitable_new();
+  zxv_awaitable_react(ask_module("ShareModule", "share",
+                                 zxv_list(content, u_get(options, "dialogTitle"))),
+                      zxv_callback(shared), zxv_callback(unshared), answer);
+  return answer;
+}
+
+static zx_value open_settings(void) {
+  return ask_module("IntentAndroid", "openSettings", zxv_array());
+}
+
+static zx_value send_intent(zx_value action, zx_value extras) {
+  return ask_module("IntentAndroid", "sendIntent", zxv_list(action, extras));
+}
+
+static zx_value exit_app(void) {
+  return ask_module("DeviceEventManager", "invokeDefaultBackPressHandler", zxv_array());
 }
 
 /* Check the address before the platform sees it. */
@@ -453,7 +489,7 @@ static zx_value link_url(zx_value op, zx_value args) {
                                    zxv_to_string(url))));
   }
   require_true(u_length(url) > 0, "Invalid URL: cannot be empty");
-  return host_async(op, args);
+  return zxv_call(zxv_get(u_get(native_modules, "IntentAndroid"), op), args);
 }
 
 static zx_value scheme_changed(zx_value setter, zx_value args) {

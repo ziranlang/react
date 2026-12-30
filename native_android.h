@@ -79,11 +79,6 @@ static zx_value android_bar_constants(void) {
                     host_sync(zxv_string("barColor"), zxv_array()));
 }
 
-static zx_value android_share(zx_value content, zx_value title) {
-  return host_async(zxv_string("share"),
-                    zxv_list(content, zxv_record("dialogTitle", title)));
-}
-
 static zx_value native_dialog_result(zx_value callbacks, zx_value button) {
   zx_value callback = u_get(callbacks, "action");
   if (u_is_null(button)) {
@@ -292,10 +287,7 @@ static zx_value accessibility_event(zx_value handle, zx_value kind) {
 
 /* Only Android has a screen reader to tell. Without one React Native is silent, too. */
 static zx_value announce(zx_value text) {
-  if (!zxv_truth(android_host)) {
-    return zxv_undefined();
-  }
-  return host_sync(zxv_string("announceForAccessibility"), zxv_list(text));
+  return ask_module("AccessibilityInfo", "announceForAccessibility", zxv_list(text));
 }
 
 static zx_value setting_off(void) {
@@ -305,8 +297,37 @@ static zx_value setting_off(void) {
 #include "native_driver.h"
 #include "native_images.h"
 
-static void install_android(zx_value events, zx_value linking, zx_value toast,
-                            zx_value clipboard, zx_value appearance) {
+static zx_value share_native(zx_value content, zx_value title) {
+  return host_async(zxv_string("share"),
+                    zxv_list(content, zxv_record("dialogTitle", title)));
+}
+
+/* The modules that React Native's own code asks on every host. A computer has no reader
+ * for announcements, no status bar and no sound for a press, and refuses to share. */
+static void install_modules(void) {
+  int phone = zxv_truth(android_host);
+  zx_value silent = zxv_callback(no_sound), empty = constants(zxv_object());
+  u_set(native_modules, "DeviceEventManager",
+        zxv_record("invokeDefaultBackPressHandler", host_method("exitApp")));
+  u_set(native_modules, "IntentAndroid",
+        zxv_record("getInitialURL", async_method("getInitialURL"), "canOpenURL",
+                   async_method("canOpenURL"), "openURL", async_method("openURL"),
+                   "openSettings", async_method("openSettings"), "sendIntent",
+                   async_method("sendIntent")));
+  u_set(native_modules, "ShareModule",
+        zxv_record("getConstants", empty, "share", zxv_callback(share_native)));
+  u_set(native_modules, "SoundManager",
+        zxv_record("playTouchSound", phone ? host_method("touchSound") : silent));
+  if (!phone) {
+    u_set(native_modules, "AccessibilityInfo",
+          zxv_record("announceForAccessibility", silent));
+    u_set(native_modules, "StatusBarManager",
+          zxv_record("getConstants", empty, "setStyle", silent, "setHidden", silent));
+  }
+}
+
+static void install_android(zx_value events, zx_value toast, zx_value clipboard,
+                            zx_value appearance) {
   android_events = events;
   event_module("Networking",
                zxv_record("sendRequest", zxv_bind(network_send, zxv_boolean(1)),
@@ -356,16 +377,9 @@ static void install_android(zx_value events, zx_value linking, zx_value toast,
         zxv_record("getConstants", host_method("sourceCode")));
   u_set(native_modules, "StatusBarManager",
         zxv_record("getConstants", zxv_callback(android_bar_constants), "setStyle",
-                   zxv_bind(bar_imperative, zxv_string("barStyle")), "setHidden",
-                   zxv_bind(bar_imperative, zxv_string("hidden"))));
-  u_set(native_modules, "DeviceEventManager",
-        zxv_record("invokeDefaultBackPressHandler", host_method("exitApp")));
+                   zxv_bind(bar_native, zxv_string("barStyle")), "setHidden",
+                   zxv_bind(bar_native, zxv_string("hidden"))));
   u_set(native_modules, "I18nManager", direction_manager());
-  u_set(native_modules, "IntentAndroid", linking);
-  u_set(native_modules, "SoundManager",
-        zxv_record("playTouchSound", host_method("touchSound")));
-  u_set(native_modules, "ShareModule",
-        zxv_record("getConstants", empty, "share", zxv_callback(android_share)));
   u_set(native_modules, "Vibration",
         zxv_record("getConstants", empty, "vibrate", host_method("vibrate"),
                    "vibrateByPattern", host_method("vibrate"), "cancel",

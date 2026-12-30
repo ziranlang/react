@@ -4,9 +4,9 @@
  *
  * The scroll view must offer itself to its children for this. That costs a
  * component per scroll view, so it starts with the first virtual view. */
-static zx_value scroll_context, text_context, read_context, begin_transition,
-    virtual_scroll, virtual_component, virtual_spacer;
-static int scroll_shared, text_shared;
+static zx_value scroll_context, text_context, place_context, read_context,
+    begin_transition, virtual_scroll, virtual_component, virtual_spacer;
+static int scroll_shared, text_shared, place_shared;
 
 enum { VIRTUAL_VISIBLE, VIRTUAL_PRERENDER, VIRTUAL_HIDDEN };
 
@@ -26,6 +26,13 @@ static zx_value share_text(void) {
   return zxv_boolean(first);
 }
 
+/* ScrollView.Context tells whether the scroll view around moves sideways. */
+static zx_value share_place(void) {
+  int first = !place_shared;
+  place_shared = 1;
+  return zxv_boolean(first);
+}
+
 static zx_value provided(zx_value context, zx_value value, zx_value children) {
   return zxv_list(
       u_element(u_get(context, "Provider"), zxv_record("value", value), children));
@@ -34,6 +41,13 @@ static zx_value provided(zx_value context, zx_value value, zx_value children) {
 static zx_value text_content(zx_value props) {
   zx_value children = content(props);
   return text_shared ? provided(text_context, zxv_boolean(1), children) : children;
+}
+
+static zx_value placed_content(int horizontal, zx_value children) {
+  return place_shared
+             ? provided(place_context,
+                        zxv_record("horizontal", zxv_boolean(horizontal)), children)
+             : children;
 }
 
 static double box_edge(zx_value box, int horizontal, int end) {

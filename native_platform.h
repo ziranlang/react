@@ -1,5 +1,13 @@
 /* The host reports device metrics. Viewport sizes already use logical units. */
 static zx_value native_modules;
+
+/* React Native's own code asks the modules of the phone. A program can replace what is
+ * in there, so the same way is taken here. */
+static zx_value ask_module(const char *module, const char *name, zx_value args) {
+  zx_value ask = u_get(u_get(native_modules, module), name);
+  return u_is_function(ask) ? zxv_call(ask, args) : zxv_undefined();
+}
+
 static zx_value rn_version(void);
 
 static zx_value system_info(void) {

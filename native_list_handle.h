@@ -57,7 +57,16 @@ static zx_value list_native_props(zx_value state, zx_value args) {
   return ref_native_props(zxv_undefined(), zxv_list(list_host(state), u_at(args, 0)));
 }
 
+/* The properties as the program gave them last. */
+static zx_value list_props(zx_value state, zx_value args) {
+  (void)args;
+  zx_value props = u_get(state, "props"), given = u_get(props, "given");
+  return u_is_object(given) ? given : props;
+}
+
 static void list_views(zx_value handle, zx_value state) {
+  zxv_define_property(handle, zxv_string("props"),
+                      zxv_record("get", zxv_bind(list_props, state)));
   if (!zxv_is_array(u_get(state, "offsets"))) {
     u_set(handle, "getNativeScrollRef", zxv_bind(list_native_ref, state));
   }

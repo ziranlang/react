@@ -24,7 +24,8 @@ zx_value linking =
     zxv_record("getInitialURL", async_method("getInitialURL"), "canOpenURL",
                zxv_bind(link_url, zxv_string("canOpenURL")), "openURL",
                zxv_bind(link_url, zxv_string("openURL")), "openSettings",
-               async_method("openSettings"), "sendIntent", async_method("sendIntent"));
+               zxv_callback(open_settings), "sendIntent",
+               optional_args(zxv_callback(send_intent)));
 merge(linking, events);
 u_set(linking, "addEventListener", u_get(events, "addListener"));
 zxv_export("Linking", linking);

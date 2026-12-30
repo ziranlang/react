@@ -13,9 +13,16 @@ static zx_value scroll_event(zx_value node) {
   zx_value x = u_get(node, "scrollLeft"), y = u_get(node, "scrollTop"),
            width = u_get(node, "scrollWidth"), height = u_get(node, "scrollHeight"),
            across = u_get(node, "clientWidth"), down = u_get(node, "clientHeight");
-  return zxv_record("contentOffset", zxv_record("x", x, "y", y), "contentSize",
-                    zxv_record("width", width, "height", height), "layoutMeasurement",
-                    zxv_record("width", across, "height", down));
+  zx_value event =
+      zxv_record("contentOffset", zxv_record("x", x, "y", y), "contentSize",
+                 zxv_record("width", width, "height", height), "layoutMeasurement",
+                 zxv_record("width", across, "height", down));
+  /* Android has no inset, and a scroll never takes the touch from a view in it. */
+  u_set(event, "contentInset",
+        zxv_record("top", zxv_number(0), "bottom", zxv_number(0), "left", zxv_number(0),
+                   "right", zxv_number(0)));
+  u_set(event, "responderIgnoreScroll", zxv_boolean(1));
+  return event;
 }
 
 /* The velocity at the end of a drag is the finger's, against the offset's. */

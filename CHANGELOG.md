@@ -16,10 +16,11 @@
 - A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
 - `RefreshControl` starts at the same angle and color each time. Its disc moves over the list without shifting the rows. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
 - `ActivityIndicator` takes every way to write a color. A press makes the sound of Android, `StickyHeaderComponent`, `persistentScrollbar` and `scrollsChildToFocus` work, and a `TextInput` on Android takes `returnKeyLabel`, `selectionHandleColor`, `contextMenuHidden`, `disableFullscreenUI`, `importantForAutofill` and `experimental_acceptDragAndDropTypes`.
+- `ScrollView.Context`, the `props` of a list reference, `setNativeProps` of an `ImageBackground`, the style `auto` of a `StatusBar`, `scrollResponderScrollNativeHandleToKeyboard`, and `contentInset` in scroll events work. `Share` and `Linking` ask the native modules, which a program can replace.
 - `TextInput` has `selectTextOnFocus` and `selection`, and its ref `setSelection`, `clear`, `isFocused` and `getNativeRef`.
-- `Pressable` has `android_ripple`, with its color, `alpha`, `radius` and `borderless`.
+- `Pressable` has `android_ripple`, with its color, `alpha`, `radius` and `borderless`. Whatever can be pressed is one stop for a screen reader, unless it has `accessible={false}`.
 - `fadeDuration` works as on Android: 300 ms unless set, for every picture that isn't a file of the app, and only if the picture comes after its place is in sight. It takes no second render.
-- `<Image>` shows pictures that a service of the app opened again.
+- `<Image>` shows pictures that a service of the app opened again. With children, or with both `defaultSource` and `loadingIndicatorSource`, it fails with the message of React Native.
 - An `Image` or `TextInput` covers an absolute sibling that comes before it.
 - Drawing a row of three tiles again takes 11.6 ms on a Moto e6 play instead of 19.2: a text no longer asks Java for the font size, nor an element without accessibility properties for each of them. Drawing an element again takes 205 calls instead of 373, and the smallest React window 47,316 bytes instead of 51,404.
 - `<Image>` gives its picture to the window in its first render. It renders again only for a default source or a fade. An `<Image>` without a picture keeps its size when it has a border.

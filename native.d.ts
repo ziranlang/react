@@ -3713,11 +3713,18 @@ export type FlatList<ItemT = any> = {
   getScrollResponder: () => ScrollResponderType | null;
   getScrollableNode: () => any;
   flashScrollIndicators: () => void;
+  scrollResponderZoomTo: (arg0: any, arg1?: boolean) => void;
+  scrollResponderScrollNativeHandleToKeyboard: (
+    arg0: any,
+    arg1?: number,
+    arg2?: boolean
+  ) => void;
   recordInteraction: () => void;
   setNativeProps: (arg0: any) => void;
 };
 
 export interface SectionListInstance {
+  readonly props: any;
   scrollToLocation: (arg0: ScrollToLocationParamsType) => void;
   getScrollResponder: () => ScrollResponderType | null;
   getScrollableNode: () => any;
@@ -3904,73 +3911,18 @@ export type FontVariant =
   | "stylistic-eighteen"
   | "stylistic-nineteen"
   | "stylistic-twenty";
-export type IgnoredView =
-  | "experimental_accessibilityOrder"
-  | "nativeBackgroundAndroid"
-  | "nativeForegroundAndroid";
 
 export interface JSXIgnored {
-  View: IgnoredView;
   Text: "android_hyphenationFrequency" | "dataDetectorType" | "textBreakStrategy";
-  Image: IgnoredView | "blurRadius";
-  ImageBackground: IgnoredView | "blurRadius";
-  TextInput:
-    | "contextMenuHidden"
-    | "disableFullscreenUI"
-    | "experimental_acceptDragAndDropTypes"
-    | "importantForAutofill"
-    | "inlineImageLeft"
-    | "inlineImagePadding"
-    | "nativeBackgroundAndroid"
-    | "nativeForegroundAndroid"
-    | "returnKeyLabel"
-    | "selectionHandleColor"
-    | "textBreakStrategy";
-  ScrollView:
-    | "StickyHeaderComponent"
-    | "fadingEdgeLength"
-    | "nativeBackgroundAndroid"
-    | "nativeForegroundAndroid"
-    | "onResponderStart"
-    | "persistentScrollbar"
-    | "scrollsChildToFocus";
-  FlatList:
-    | "StickyHeaderComponent"
-    | "fadingEdgeLength"
-    | "nativeBackgroundAndroid"
-    | "nativeForegroundAndroid"
-    | "onResponderStart"
-    | "persistentScrollbar"
-    | "scrollsChildToFocus";
-  VirtualizedList:
-    | "StickyHeaderComponent"
-    | "fadingEdgeLength"
-    | "nativeBackgroundAndroid"
-    | "nativeForegroundAndroid"
-    | "onResponderStart"
-    | "persistentScrollbar"
-    | "scrollsChildToFocus";
-  SectionList:
-    | "StickyHeaderComponent"
-    | "fadingEdgeLength"
-    | "nativeBackgroundAndroid"
-    | "nativeForegroundAndroid"
-    | "onResponderStart"
-    | "persistentScrollbar"
-    | "scrollsChildToFocus";
-  Pressable: IgnoredView | "android_disableSound";
-  TouchableOpacity: "touchSoundDisabled";
-  TouchableHighlight: "touchSoundDisabled";
-  TouchableWithoutFeedback: "touchSoundDisabled";
-  TouchableNativeFeedback: "touchSoundDisabled" | "useForeground";
-  Button: "touchSoundDisabled";
-  Switch: IgnoredView;
-  ActivityIndicator: IgnoredView;
-  ProgressBarAndroid: IgnoredView;
+  Image: "blurRadius";
+  ImageBackground: "blurRadius";
+  TextInput: "inlineImageLeft" | "inlineImagePadding" | "textBreakStrategy";
+  ScrollView: "fadingEdgeLength";
+  FlatList: "fadingEdgeLength";
+  VirtualizedList: "fadingEdgeLength";
+  SectionList: "fadingEdgeLength";
+  TouchableNativeFeedback: "useForeground";
   Modal: "navigationBarTranslucent" | "statusBarTranslucent";
-  RefreshControl: IgnoredView;
-  KeyboardAvoidingView: IgnoredView;
-  DrawerLayoutAndroid: IgnoredView | "statusBarBackgroundColor";
 }
 
 export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";

@@ -232,6 +232,7 @@ static zx_value sections_view(zx_value props, int opaque) {
                               "setters", setters);
   zx_value list = zxv_object();
   merge(list, props);
+  u_set(list, "given", props);
   u_set(list, "keyExtractor", zxv_undefined());
   u_set(list, "renderItem", zxv_bind(section_render, state));
   u_set(list, "sectionOffsets", offsets);

@@ -195,6 +195,48 @@ static zx_value scroll_ref_end(zx_value unused, zx_value args) {
   return zxv_undefined();
 }
 
+/* Only iOS can zoom a scroll view. */
+static zx_value scroll_zoom(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
+  zxv_throw(zxv_error(zxv_string("zoomToRect is not implemented")));
+  return zxv_undefined();
+}
+
+static zx_value scroll_field_told(zx_value wish, zx_value place) {
+  zx_value keyboard = keyboard_metrics();
+  double edge = u_is_object(keyboard)
+                    ? u_num(keyboard, "screenY")
+                    : u_num(dimensions(zxv_string("window")), "height"),
+         y = u_at_number(place, 1) - edge + u_at_number(place, 3) +
+             u_num(wish, "extra");
+  if (zxv_truth(u_get(wish, "least"))) {
+    y = fmax(0, y);
+  }
+  scroll_view_to(u_get(u_get(wish, "handle"), "_id"), 0, y, 1);
+  return zxv_undefined();
+}
+
+static zx_value scroll_field_lost(void) {
+  return zxv_undefined();
+}
+
+/* Scrolls so far that a field ends where the keyboard begins. As in React Native, the
+ * view counts as one over the whole screen. */
+static zx_value scroll_to_keyboard(zx_value unused, zx_value args) {
+  (void)unused;
+  zx_value handle = scroll_host(args), field = u_at(args, 1),
+           wish = zxv_record("handle", handle, "extra",
+                             zxv_number(u_at_number(args, 2)), "least", u_at(args, 3));
+  if (zxv_is_number(field)) {
+    field = mounted_handle(field);
+  }
+  zx_value inner = scroll_inner(zxv_undefined(), zxv_list(handle));
+  return ref_relative(zxv_undefined(),
+                      zxv_list(field, inner, zxv_bind(scroll_field_told, wish),
+                               zxv_callback(scroll_field_lost)));
+}
+
 /* Ziran's scroll bars stay visible while there is something to scroll. */
 static zx_value scroll_ref_flash(zx_value unused, zx_value args) {
   (void)unused;
@@ -224,6 +266,9 @@ static void install_handles(void) {
   element_method(responder_prototype, "scrollTo", scroll_ref_to);
   element_method(responder_prototype, "scrollToEnd", scroll_ref_end);
   element_method(responder_prototype, "flashScrollIndicators", scroll_ref_flash);
+  element_method(responder_prototype, "scrollResponderZoomTo", scroll_zoom);
+  element_method(responder_prototype, "scrollResponderScrollNativeHandleToKeyboard",
+                 scroll_to_keyboard);
   element_method(responder_prototype, "getScrollResponder", scroll_responder);
   element_method(responder_prototype, "getNativeScrollRef", scroll_ref_self);
   element_method(responder_prototype, "getScrollableNode", scroll_ref_tag);

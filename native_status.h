@@ -17,7 +17,29 @@ static zx_value bar_entry(zx_value props) {
   return entry;
 }
 
-static void bar_apply(void) {
+static zx_value bar_shown, bar_hidden, bar_turn;
+
+/* Android gets the state of both at once. */
+static zx_value bar_native(zx_value key, zx_value args) {
+  zxv_set(bar_shown, key, u_at(args, 0));
+  return host_sync(zxv_string("statusBar"), zxv_list(bar_shown));
+}
+
+static zx_value bar_style(zx_value style) {
+  if (!u_is(style, "auto")) {
+    return style;
+  }
+  int dark = u_is(color_scheme(), "dark");
+  return zxv_string(dark ? "light-content" : "dark-content");
+}
+
+/* As in React Native, the phone hears once of all changes in a turn, and of the hiding
+ * only if that is different. */
+static zx_value bar_tell(zx_value turn, zx_value args) {
+  (void)args;
+  if (!zxv_equal(turn, bar_turn)) {
+    return zxv_undefined();
+  }
   zx_value merged = zxv_object();
   merge(merged, bar_defaults);
   for (size_t i = 0; i < u_length(bar_stack); i++) {
@@ -29,10 +51,19 @@ static void bar_apply(void) {
       }
     }
   }
-  if (!zxv_truth(android_host)) {
-    return;
+  zx_value hidden = u_get(merged, "hidden");
+  ask_module("StatusBarManager", "setStyle",
+             zxv_list(bar_style(u_get(merged, "barStyle"))));
+  if (!zxv_equal(hidden, bar_hidden)) {
+    ask_module("StatusBarManager", "setHidden", zxv_list(hidden));
   }
-  host_sync(zxv_string("statusBar"), zxv_list(merged));
+  bar_hidden = hidden;
+  return zxv_undefined();
+}
+
+static void bar_apply(void) {
+  bar_turn = zxv_number(u_value_number(bar_turn) + 1);
+  after_delay(0, bar_tell, bar_turn);
 }
 
 static zx_value bar_push(zx_value props) {
@@ -67,18 +98,32 @@ static zx_value bar_replace(zx_value entry, zx_value props) {
 }
 
 static zx_value bar_imperative(zx_value key, zx_value args) {
-  zxv_set(bar_defaults, key, u_at(args, 0));
+  zx_value value = u_at(args, 0);
+  int hides = u_is(key, "hidden");
+  zxv_set(bar_defaults, key, value);
+  return ask_module("StatusBarManager", hides ? "setHidden" : "setStyle",
+                    zxv_list(hides ? value : bar_style(value)));
+}
+
+static zx_value bar_scheme(zx_value unused, zx_value args) {
+  (void)unused;
+  (void)args;
   bar_apply();
   return zxv_undefined();
 }
 
 static zx_value bar_remove(zx_value slot, zx_value args) {
   (void)args;
+  zxv_method0(u_get(slot, "scheme"), "remove");
   return bar_pop(u_get(slot, "current"));
 }
 
 static zx_value bar_mount(zx_value slot, zx_value args) {
   (void)args;
+  /* The style "auto" follows the colors of the system. */
+  u_set(slot, "scheme",
+        observe_system(zxv_string("getColorScheme"),
+                       zxv_list(zxv_bind(bar_scheme, zxv_undefined()))));
   return zxv_bind(bar_remove, slot);
 }
 
@@ -102,6 +147,9 @@ static zx_value bar_component(zx_value props) {
 
 static zx_value status_bar(void) {
   bar_stack = zxv_array();
+  bar_shown = zxv_object();
+  bar_hidden = zxv_undefined();
+  bar_turn = zxv_number(0);
   bar_defaults =
       zxv_record("hidden", zxv_boolean(0), "barStyle", zxv_string("default"));
   zx_value api = zxv_call1(wrap_component, zxv_callback(bar_component));

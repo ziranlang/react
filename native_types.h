@@ -199,7 +199,8 @@
   "export interface ScrollViewInstance extends HostInstance, "                         \
   "ScrollViewImperativeMethods {}\n"                                                   \
   "export type FlatListInstance = FlatList;\n"                                         \
-  "export interface SectionListInstance { scrollToLocation(params: "                   \
+  "export interface SectionListInstance { readonly props: any; "                       \
+  "scrollToLocation(params: "                                                          \
   "ScrollToLocationParamsType): void; getScrollResponder(): "                          \
   "ScrollResponderType | null; getScrollableNode(): any; "                             \
   "flashScrollIndicators(): void; recordInteraction(): void; "                         \
