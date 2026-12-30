@@ -201,6 +201,9 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
     if (box == BOX_TEXT) {
       place_text(style);
     }
+    if (u_is(u_read(props, "textBreakStrategy"), "balanced")) {
+      u_set(style, "textWrapStyle", zxv_string("balance"));
+    }
     if (text || box == BOX_OTHER) {
       /* On Android only plain views have a back. */
       look_take(style, "backfaceVisibility");
@@ -1543,6 +1546,7 @@ extern AnimatedValue useAnimatedValue(double initialValue);
 #include "native_status.h"
 #include "native_refresh.h"
 #include "native_interactions.h"
+#include "native_links.h"
 #include "native_virtual.h"
 #include "native_drawer.h"
 static void event_module(const char *name, zx_value api);

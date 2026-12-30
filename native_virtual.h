@@ -39,7 +39,7 @@ static zx_value provided(zx_value context, zx_value value, zx_value children) {
 }
 
 static zx_value text_content(zx_value props) {
-  zx_value children = content(props);
+  zx_value children = link_content(props);
   return text_shared ? provided(text_context, zxv_boolean(1), children) : children;
 }
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `dataDetectorType` turns the web and mail addresses and telephone numbers of a text into links, and `textBreakStrategy="balanced"` breaks its lines evenly.
 - `filter` in every form React Native takes, `mixBlendMode`, `isolation` and, on a `View`, `backfaceVisibility`.
 - References of `Button`, `TouchableNativeFeedback`, `RefreshControl` and `StatusBar` are set, and like that of a `KeyboardAvoidingView` they know the properties. `LayoutAnimation` tells of its end after its common duration also when a part starts later, and no longer throws at an incomplete configuration. `setNativeProps` leaves a `Modal` at its place.
 - `android_ripple` and `background` draw their circle on every system, with color, radius, border and foreground, and `underlineColorAndroid` draws its line everywhere. LogBox reads React Native's component and call stacks. `PermissionsAndroid.request` shows the reason that a program gives, on Android too, and `requestPermission` gives a boolean again.
