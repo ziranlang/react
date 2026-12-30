@@ -161,6 +161,18 @@ static void place_text(zx_value style) {
   }
 }
 
+/* React Native's name for the CSS property `direction`. "auto" is the usual way. */
+static void direct_text(zx_value style) {
+  zx_value way = u_get(style, "writingDirection");
+  if (u_is_undefined(way)) {
+    return;
+  }
+  zxv_delete_property(style, zxv_string("writingDirection"));
+  if (u_is(way, "ltr") || u_is(way, "rtl")) {
+    u_set(style, "direction", way);
+  }
+}
+
 /* Images pass their own flattened style. Other views only need a private
  * object when they have declarations to process or add. */
 static zx_value box_style(zx_value out, zx_value props, int box, zx_value style) {
@@ -184,6 +196,7 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
     }
     if (text) {
       scale_text(out, style, props);
+      direct_text(style);
     }
     if (box == BOX_TEXT) {
       place_text(style);
