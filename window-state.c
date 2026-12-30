@@ -3,7 +3,7 @@
 /* The state of the program's window, "active" or "background". The host tells of a
  * change while it happens: Android while the activity pauses and a browser while it
  * hides or closes the page, so a listener can still save. Android also tells of
- * "focus" and "blur". A desktop window stays active. */
+ * "focus" and "blur". X11 reports when the window is hidden and restored. */
 static zx_value state, listeners;
 
 static zx_value state_changed(zx_value next) {

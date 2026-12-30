@@ -92,15 +92,30 @@ static int content_request(ZxRuntime *r, ZxValue request, ZxValue *result) {
 }
 #ifdef __ANDROID__
 #include "pictures_android.h"
+#endif
 
 typedef struct {
+#ifdef __ANDROID__
   ZxJavaService *java;
   PictureReader *reader;
   Pictures *pictures;
+#endif
   const char *window; /* "active" or "background" */
   ZxValue listener;   /* a function that takes each window state */
   ZxRoots root;
 } ReactHost;
+
+static ReactHost *react_host(ZxRuntime *r) {
+  ReactHost *host = calloc(1, sizeof *host);
+  if (!host) {
+    zx_error("cannot allocate the React Native service");
+  }
+  host->window = "active";
+  host->listener = zx_void();
+  host->root = (ZxRoots){r->roots, &host->listener, 1};
+  r->roots = &host->root;
+  return host;
+}
 
 static void react_window(ZxRuntime *r, void *state, const char *name) {
   ReactHost *host = state;
@@ -116,7 +131,7 @@ static void react_window(ZxRuntime *r, void *state, const char *name) {
 }
 
 /* {windowState: listener} answers with the present state. */
-static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
+static ZxValue window_request(ZxRuntime *r, void *state, ZxValue request) {
   ReactHost *host = state;
   if (request.type != ZX_OBJECT) {
     return zx_void();
@@ -129,6 +144,7 @@ static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
   return zx_utf8(r, host->window);
 }
 
+#ifdef __ANDROID__
 static ZxValue react_service(ZxRuntime *r, void *state, ZxValue request) {
   ReactHost *host = state;
   ZxValue result;
@@ -154,22 +170,15 @@ static void react_dispose(void *state) {
 
 void zx_react_prepare(ZxRuntime *r, void *platform) {
   JNIEnv *env = ((ZxAndroidContext *)platform)->env;
-  ReactHost *host = calloc(1, sizeof *host);
-  if (!host) {
-    zx_error("cannot allocate the React Native service");
-  }
+  ReactHost *host = react_host(r);
   host->java = zx_java_window_service(platform, "com/ziran/modules/ReactPlatform");
   host->reader = open_reader(env, host->java);
   char *folder = cache_folder(env, ((ZxAndroidContext *)platform)->application);
   host->pictures = pictures_open(r, host->reader, folder);
   free(folder);
-  host->window = "active";
-  host->listener = zx_void();
-  host->root = (ZxRoots){r->roots, &host->listener, 1};
-  r->roots = &host->root;
   zx_register_service(r, "react", react_service, host, react_dispose);
   zx_register_service_window(r, "react", react_window);
-  zx_register_value_service(r, "react", react_values, host, NULL);
+  zx_register_value_service(r, "react", window_request, host, NULL);
 }
 #else
 #ifdef _WIN32
@@ -197,12 +206,15 @@ static int matches(ZxValue value, const char *name) {
 }
 
 static ZxValue react_values(ZxRuntime *r, void *state, ZxValue request) {
-  (void)state;
   if (matches(request, "document")) {
     return zx_call(r, zx_builtin(r, ZX_BUILTIN_DOCUMENT), NULL, 0);
   }
   if (request.type != ZX_OBJECT) {
     return zx_void();
+  }
+  ZxValue answer = window_request(r, state, request);
+  if (answer.type != ZX_VOID) {
+    return answer;
   }
   ZxValue reset = zx_get(r, request, zx_utf8(r, "resetForm"));
   if (reset.type != ZX_VOID) {
@@ -302,6 +314,7 @@ void zx_react_prepare(ZxRuntime *r, void *host) {
   Pictures *pictures = pictures_open(r, NULL, folder);
   free(folder);
   zx_register_service(r, "react", react_service, pictures, dispose_pictures);
-  zx_register_value_service(r, "react", react_values, NULL, NULL);
+  zx_register_value_service(r, "react", react_values, react_host(r), free);
+  zx_register_service_lifecycle(r, "react", react_window);
 }
 #endif
