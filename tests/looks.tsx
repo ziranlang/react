@@ -119,6 +119,50 @@ function Screen() {
           <View style={{ height: 300, backgroundColor: "#000000" }} />
         </ScrollView>
       </Cell>
+      <Cell>
+        <Image
+          source={halves}
+          style={{ ...cell, filter: [{ invert: 1 }] }}
+          fadeDuration={0}
+        />
+      </Cell>
+      <Cell>
+        <View style={{ ...cell, backgroundColor: "#ff8000" }}>
+          <View
+            style={{ ...box, backgroundColor: "#808000", mixBlendMode: "multiply" }}
+          />
+        </View>
+      </Cell>
+      <Cell>
+        <View
+          style={{
+            ...box,
+            backgroundColor: "#ff0000",
+            backfaceVisibility: "hidden",
+            transform: [{ rotateY: "180deg" }]
+          }}
+        />
+        <View
+          style={{
+            ...box,
+            top: 0,
+            backgroundColor: "#0000ff",
+            backfaceVisibility: "hidden",
+            transform: [{ rotate: "180deg" }]
+          }}
+        />
+      </Cell>
+      <Cell>
+        <View
+          style={[
+            box,
+            {
+              backgroundColor: "#00ff00",
+              filter: [{ dropShadow: { offsetX: 10, offsetY: 10, color: "red" } }]
+            }
+          ]}
+        />
+      </Cell>
     </View>
   );
 }
@@ -127,7 +171,7 @@ AppRegistry.registerComponent("Looks", () => Screen);
 AppRegistry.runApplication("Looks", { rootTag: 1 });
 
 export default () => (
-  <window title="Looks" w={400} h={300}>
+  <window title="Looks" w={400} h={400}>
     {renderApplication(1)}
   </window>
 );

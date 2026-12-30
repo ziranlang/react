@@ -10,6 +10,8 @@ static int is_nothing(zx_value value);
 
 static zx_value color_rgba(zx_value input);
 
+static zx_value process_color(zx_value input);
+
 /* Takes the property NAME out of STYLE. */
 static zx_value look_take(zx_value style, const char *name) {
   zx_value value = u_get(style, name);
@@ -193,11 +195,15 @@ static zx_value origin_text(zx_value origin) {
   return look_word(look_length(u_at(origin, 0)), look_length(u_at(origin, 1)));
 }
 
+#include "native_effects.h"
+
 static zx_value look_names;
 
 /* STYLE is owned by the caller, like that of native_style. */
 static void native_looks(zx_value style) {
   static const char *const names[] = {"boxShadow",
+                                      "filter",
+                                      "backfaceVisibility",
                                       "elevation",
                                       "shadowColor",
                                       "textShadowOffset",
@@ -234,6 +240,7 @@ static void native_looks(zx_value style) {
   if (zxv_is_array(shadow)) {
     u_set(style, "boxShadow", look_list(shadow, shadow_text));
   }
+  native_effects(style);
   raise_box(style);
   text_shadow(style);
   look_from(style, "experimental_backgroundImage", "backgroundImage", image_text);

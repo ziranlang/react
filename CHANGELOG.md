@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `filter` in every form React Native takes, `mixBlendMode`, `isolation` and, on a `View`, `backfaceVisibility`.
 - References of `Button`, `TouchableNativeFeedback`, `RefreshControl` and `StatusBar` are set, and like that of a `KeyboardAvoidingView` they know the properties. `LayoutAnimation` tells of its end after its common duration also when a part starts later, and no longer throws at an incomplete configuration. `setNativeProps` leaves a `Modal` at its place.
 - `android_ripple` and `background` draw their circle on every system, with color, radius, border and foreground, and `underlineColorAndroid` draws its line everywhere. LogBox reads React Native's component and call stacks. `PermissionsAndroid.request` shows the reason that a program gives, on Android too, and `requestPermission` gives a boolean again.
 - `SectionList` tells `onViewableItemsChanged` the section, the place in it and the program's key. A list with sticky headers may hold virtual views, and an `Animated.ScrollView` follows its value again. A program's own `onFrame` no longer overflows the stack.

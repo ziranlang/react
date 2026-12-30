@@ -201,6 +201,10 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
     if (box == BOX_TEXT) {
       place_text(style);
     }
+    if (text || box == BOX_OTHER) {
+      /* On Android only plain views have a back. */
+      look_take(style, "backfaceVisibility");
+    }
     native_style(style);
   }
   /* The color prop overrides the processed background. */
