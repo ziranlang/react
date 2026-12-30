@@ -24,7 +24,9 @@ static int told_lines(zx_value handle, zx_value place) {
   }
   u_set(handle, "lines", known);
   notify_target(fn, event_from(target_event(zxv_string("onTextLayout"),
-                                            zxv_record("lines", out), EVENT_DIRECT),
+                                            zxv_record("lines", out, "target",
+                                                       u_get(handle, "_nativeTag")),
+                                            EVENT_DIRECT),
                                place));
   return 1;
 }

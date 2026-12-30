@@ -70,6 +70,7 @@ static void native_style(zx_value style) {
       zxv_set(style, key, zxv_call1(zxv_get(style_processors, key), value));
     }
   }
+  native_looks(style);
   ratio_style(style);
   zx_value height = u_get(style, "lineHeight");
   if (zxv_is_number(height)) {

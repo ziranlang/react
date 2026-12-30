@@ -332,6 +332,13 @@ static zx_value touch_pressable(zx_value props) {
 }
 
 static zx_value touch_child(zx_value props) {
+  if (!is_nothing(u_read(props, "nativeID")) && !is_nothing(u_read(props, "id"))) {
+    /* Only here nativeID comes before id, as React Native passes it on. */
+    zx_value chosen = zxv_object();
+    merge(chosen, props);
+    u_set(chosen, "id", zxv_undefined());
+    props = chosen;
+  }
   return needs_capture(props) || u_is_object(only_component(props))
              ? zxv_call1(captured_child, props)
              : touch_without_feedback(props);

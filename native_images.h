@@ -378,6 +378,11 @@ static zx_value image_prefetch(zx_value ignored, zx_value args) {
   return promise;
 }
 
+/* The names of the query and its view are for a log that React Native lacks, too. */
+static zx_value image_prefetch_named(zx_value ignored, zx_value args) {
+  return image_prefetch(ignored, zxv_list(u_at(args, 0), u_at(args, 3)));
+}
+
 static zx_value prefetch_numbered(zx_value ignored, zx_value args) {
   (void)ignored;
   return image_ahead(u_at(args, 0), u_at(args, 1));
@@ -423,6 +428,7 @@ static zx_value image_static(void) {
   u_set(api, "getSize", zxv_bind(image_size, zxv_boolean(0)));
   u_set(api, "getSizeWithHeaders", zxv_bind(image_size, zxv_boolean(1)));
   u_set(api, "prefetch", zxv_bind(image_prefetch, zxv_null()));
+  u_set(api, "prefetchWithMetadata", zxv_bind(image_prefetch_named, zxv_null()));
   u_set(api, "abortPrefetch", zxv_callback(image_abort));
   u_set(api, "queryCache", zxv_callback(image_cache));
   return api;

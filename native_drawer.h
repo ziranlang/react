@@ -1,12 +1,17 @@
 /* Navigation belongs to the same React tree as the application. The dialog
  * stack owns Back and focus while the panel is visible. */
-static zx_value drawer_imperative;
+static zx_value drawer_imperative, drawer_base;
 
 static zx_value drawer_progress(zx_value state, zx_value args) {
   zx_value offset = u_get(u_at(args, 0), "value");
   zxv_call1(u_get(state, "set"), offset);
-  return call_responder(u_get(state, "props"), "onDrawerSlide",
-                        zxv_record("nativeEvent", zxv_record("offset", offset)));
+  zx_value host = u_get(state, "host"),
+           payload = zxv_record("offset", offset, "target", u_get(host, "_nativeTag")),
+           event = target_event(zxv_string("onDrawerSlide"), payload, EVENT_DIRECT);
+  event_views(event, zxv_undefined(), zxv_undefined());
+  u_set(u_get(event, "_views"), "target", host);
+  u_set(u_get(event, "_views"), "currentTarget", host);
+  return call_responder(u_get(state, "props"), "onDrawerSlide", event);
 }
 
 static zx_value drawer_cleanup(zx_value state, zx_value args) {
@@ -63,10 +68,20 @@ static zx_value drawer_close(zx_value state, zx_value args) {
   return drawer_show(state, 0);
 }
 
+/* The view behind the drawer, whose handle also opens and closes it. */
+static zx_value drawer_attach(zx_value state, zx_value args) {
+  zx_value host = u_at(args, 0);
+  if (u_is_object(host)) {
+    u_set(host, "openDrawer", zxv_bind(drawer_open, state));
+    u_set(host, "closeDrawer", zxv_bind(drawer_close, state));
+    u_set(state, "host", host);
+  }
+  return zxv_undefined();
+}
+
 static zx_value drawer_handle(zx_value state, zx_value args) {
   (void)args;
-  return zxv_record("openDrawer", zxv_bind(drawer_open, state), "closeDrawer",
-                    zxv_bind(drawer_close, state));
+  return u_get(state, "host");
 }
 
 static zx_value drawer_lock(zx_value state, zx_value args) {
@@ -133,6 +148,7 @@ static zx_value drawer_view(zx_value props) {
            offset = zxv_call1(state_hook, zxv_number(0));
   if (!u_is_object(u_get(state, "value"))) {
     u_set(state, "value", anim_value(zxv_number(0)));
+    u_set(state, "attach", zxv_bind(drawer_attach, state));
   }
   u_set(state, "props", props);
   u_set(state, "set", u_at(offset, 1));
@@ -141,8 +157,8 @@ static zx_value drawer_view(zx_value props) {
   zxv_call3(drawer_imperative, u_get(props, "ref"), zxv_bind(drawer_handle, state),
             zxv_array());
   zxv_call2(system_effect, zxv_bind(drawer_lock, state), zxv_list(lock));
-  zx_value attrs = attributes(props, BOX_VIEW), body = zxv_array(),
-           items = content(props);
+  zx_value attrs = zxv_object(), body = zxv_array(), items = content(props);
+  merge(attrs, props);
   for (size_t i = 0; i < u_length(items); i++) {
     u_push(body, u_at(items, i));
   }
@@ -198,5 +214,6 @@ static zx_value drawer_view(zx_value props) {
     zx_value children = right ? zxv_list(outside, inside) : zxv_list(inside, outside);
     u_push(body, u_element(zxv_string("dialog"), overlay, children));
   }
-  return native_box("div", attrs, body);
+  u_set(attrs, "ref", u_get(state, "attach"));
+  return u_element(drawer_base, attrs, body);
 }

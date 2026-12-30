@@ -77,6 +77,7 @@ static zx_value stylesheet(void) {
 
 static zx_value android_host, ios_host;
 
+#include "native_looks.h"
 #include "native_styles.h"
 #include "native_synthetic.h"
 #include "native_access.h"
@@ -140,6 +141,26 @@ static zx_value view_id(zx_value props) {
 #include "native_font_scale.h"
 #include "native_props.h"
 
+/* Android moves the lines of a text to the middle or end of a higher box. */
+static void place_text(zx_value style) {
+  static const char *const places[][2] = {
+      {"center", "center"}, {"middle", "center"}, {"bottom", "end"}};
+  zx_value place = u_get(style, "verticalAlign");
+  if (is_nothing(place)) {
+    place = u_get(style, "textAlignVertical");
+  }
+  if (is_nothing(place)) {
+    return;
+  }
+  zxv_delete_property(style, zxv_string("verticalAlign"));
+  zxv_delete_property(style, zxv_string("textAlignVertical"));
+  for (size_t i = 0; i < u_count(places); i++) {
+    if (u_is(place, places[i][0])) {
+      u_set(style, "alignContent", zxv_string(places[i][1]));
+    }
+  }
+}
+
 /* Images pass their own flattened style. Other views only need a private
  * object when they have declarations to process or add. */
 static zx_value box_style(zx_value out, zx_value props, int box, zx_value style) {
@@ -163,6 +184,9 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
     }
     if (text) {
       scale_text(out, style, props);
+    }
+    if (box == BOX_TEXT) {
+      place_text(style);
     }
     native_style(style);
   }
@@ -2311,6 +2335,8 @@ static void zx_module_init(void) {
               optional_args(zxv_callback(back_event)));
   zxv_export("BackHandler", zxv_record("addEventListener", zxv_callback(add_back),
                                        "exitApp", host_method("exitApp")));
+  drawer_base =
+      u_get(handle_view("AndroidDrawerLayout", zxv_callback(view)), "component");
   drawer_imperative = zxv_import("./react.c", "react_imperative");
   zxv_export("DrawerLayoutAndroid",
              with_layout(zxv_call1(wrap_component, zxv_callback(drawer_view))));

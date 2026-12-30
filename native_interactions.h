@@ -73,6 +73,7 @@ static zx_value titled_button(zx_value props) {
                                       "nextFocusUp",
                                       "nextFocusRight",
                                       "touchSoundDisabled",
+                                      "hasTVPreferredFocus",
                                       "key"};
   static const char *const states[] = {"busy", "checked", "disabled", "expanded",
                                        "selected"};
