@@ -142,6 +142,7 @@ static zx_value bar_component(zx_value props) {
   zxv_call2(system_effect,
             zxv_bind(bar_update, zxv_record("slot", slot, "props", props)),
             zxv_list(u_get(props, "hidden"), u_get(props, "barStyle")));
+  class_reference(props);
   return zxv_null();
 }
 

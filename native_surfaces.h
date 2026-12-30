@@ -109,6 +109,8 @@ static zx_value modal_box(zx_value props) {
                               u_get(screen, "width"), "height", u_get(screen, "height"),
                               "maxHeight", u_get(screen, "height"), "backgroundColor",
                               zxv_string("transparent")));
+  /* Nothing moves it: Android gives it the place and size of the window. */
+  add_style(attrs, zxv_record("left", zxv_number(0), "top", zxv_number(0)));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));
@@ -355,6 +357,28 @@ static zx_value avoid_watch(zx_value state, zx_value args) {
                avoid_hears("keyboardDidHide", zxv_bind(avoid_hidden, state))));
 }
 
+static zx_value instance_props(zx_value slot, zx_value args) {
+  (void)args;
+  return u_get(slot, "props");
+}
+
+static zx_value instance_made(zx_value slot, zx_value args) {
+  (void)args;
+  zx_value handle = zxv_object();
+  zxv_define_property(handle, zxv_string("props"),
+                      zxv_record("get", zxv_bind(instance_props, slot)));
+  return handle;
+}
+
+/* What the reference of a component that React Native has as a class gives: an object
+ * with its current PROPS. */
+static void class_reference(zx_value props) {
+  zx_value slot = zxv_call1(gesture_ref, zxv_null());
+  u_set(slot, "props", props);
+  zxv_call3(list_imperative, u_get(props, "ref"), zxv_bind(instance_made, slot),
+            zxv_list(slot));
+}
+
 static zx_value avoiding_view(zx_value props) {
   zx_value state = u_get(zxv_call1(gesture_ref, zxv_object()), "current"),
            hook = zxv_call1(state_hook, zxv_number(0)),
@@ -366,6 +390,8 @@ static zx_value avoiding_view(zx_value props) {
       zxv_equal(u_get(props, "enabled"), zxv_boolean(0)) ? 0 : u_num(state, "bottom");
   zx_value input = zxv_object(), style = zxv_object(), place = zxv_undefined();
   merge(input, props);
+  u_set(input, "ref", zxv_undefined());
+  class_reference(props);
   if (zxv_is_string(behavior)) {
     place = zxv_bind(avoid_placed, state);
     u_set(input, "onLayout", place);

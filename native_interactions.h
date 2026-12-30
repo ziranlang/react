@@ -22,6 +22,7 @@ static zx_value ripple_view(zx_value props) {
            attrs = u_get(node, "props"),
            id = component ? view_id(props) : u_get(attrs, "id"),
            config = touch_config(props), spec = u_read(props, "background");
+  class_reference(props);
   if (component && !zxv_is_string(id)) {
     id = u_read(props, "testID");
   }

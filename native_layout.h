@@ -191,18 +191,19 @@ static zx_value layout_tree(zx_value run, zx_value old, zx_value node) {
   return copy;
 }
 
-static zx_value layout_done(zx_value done) {
-  return zxv_call0(done);
+/* Tells the program once that the animation of ENDING is over. */
+static zx_value layout_done(zx_value ending, zx_value args) {
+  (void)args;
+  zx_value done = u_get(ending, "done");
+  u_set(ending, "done", zxv_undefined());
+  return u_is_function(done) ? zxv_call0(done) : zxv_undefined();
 }
 
 static zx_value layout_render(zx_value run, zx_value view) {
   u_number(run, "elapsed", zxv_now() - u_num(run, "start"));
   if (u_num(run, "elapsed") >= u_num(run, "total")) {
     u_set(run, "finished", zxv_boolean(1));
-    zx_value done = u_get(run, "done");
-    if (u_is_function(done)) {
-      after_delay(0, layout_done, done);
-    }
+    after_delay(0, layout_done, u_get(run, "ending"));
     return view;
   }
   u_set(run, "attached", zxv_boolean(0));
@@ -232,16 +233,18 @@ static zx_value configure_layout(zx_value config, zx_value done, zx_value fail) 
     valid = valid && duration >= 0 && delay >= 0 && u_is_finite(duration + delay);
     total = u_max(total, duration + delay);
   }
+  /* As in React Native this comes a frame after the common duration at the latest, also
+   * when a part of the animation runs longer. */
+  zx_value ending = zxv_record("done", done);
+  after_delay(u_max(0, base) + 17, layout_done, ending);
   if (!valid) {
     if (u_is_function(fail)) {
       zxv_call0(fail);
-    } else {
-      zxv_throw(zxv_error(zxv_string("Invalid layout animation timing")));
     }
     return zxv_undefined();
   }
   u_set(layout_requests, "next",
-        zxv_record("config", config, "total", zxv_number(total), "done", done));
+        zxv_record("config", config, "total", zxv_number(total), "ending", ending));
   return zxv_undefined();
 }
 

@@ -361,6 +361,7 @@ static zx_value refresh_view(zx_value props) {
   int ran = zxv_truth(u_get(state, "ran"));
   /* A control that an element of its own draws has them one level deeper. */
   u_set(state, "config", u_is_undefined(drawn) ? config : drawn);
+  class_reference(u_get(state, "config"));
   int runs = refresh_runs(state);
   u_set(state, "ran", zxv_boolean(runs));
   if (runs && !ran && !refresh_is(state, "asks")) {
@@ -393,6 +394,7 @@ static zx_value refresh_view(zx_value props) {
     }
     watch_layout(whole, state);
   }
+  u_set(whole, "ref", zxv_undefined());
   u_set(whole, "style", outer);
   u_set(whole, "className", zxv_string("rn-view rn-refreshes"));
   u_set(
