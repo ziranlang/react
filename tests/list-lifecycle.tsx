@@ -157,7 +157,18 @@ export function probe() {
   handles.virtual.scrollToEnd();
   probePlaces();
   probeCells();
+  probeInsertion();
 }
+
+const collectCells = (node: any, rows: any[]) => {
+  if (Array.isArray(node)) {
+    node.forEach((child: any) => collectCells(child, rows));
+  } else if (node?.props?.onFocusCapture) {
+    rows.push(node);
+  } else if (node?.children) {
+    collectCells(node.children, rows);
+  }
+};
 
 function probeCells() {
   const separators: any[] = [];
@@ -165,15 +176,6 @@ function probeCells() {
   const Line = ({ leadingItem, highlighted, label }: any) => {
     lines[leadingItem.id] = `${highlighted}:${label ?? ""}`;
     return <View />;
-  };
-  const collect = (node: any, rows: any[]) => {
-    if (Array.isArray(node)) {
-      node.forEach((child: any) => collect(child, rows));
-    } else if (node?.props?.onFocusCapture) {
-      rows.push(node);
-    } else if (node?.children) {
-      collect(node.children, rows);
-    }
   };
   function Cells(props: any) {
     return (
@@ -192,7 +194,7 @@ function probeCells() {
   const mount = (initialProps: any) => {
     AppRegistry.runApplication("Cells", { rootTag: 72, initialProps });
     const rows: any[] = [];
-    collect((renderApplication(72) as any).children[0](), rows);
+    collectCells((renderApplication(72) as any).children[0](), rows);
     if (rows.length !== 3 || text(rows) !== "abc") {
       throw new Error("cell contents");
     }
@@ -381,6 +383,49 @@ function probePlaces() {
     const actual = text(renderApplication(tag));
     if (actual !== wanted) {
       throw new Error(`${name}: expected ${wanted}, received ${actual}`);
+    }
+  }
+}
+
+// Compare the first render after a data change, before any new scroll metrics.
+function probeInsertion() {
+  const rows = Array.from({ length: 30 }, (_, i) => `r${i}`);
+  let data = rows;
+  const List = () => {
+    update = useState<Record<string, unknown>>({})[1];
+    return (
+      <FlatList
+        data={data}
+        keyExtractor={(item: string) => item}
+        getItemLayout={layout}
+        initialScrollIndex={8}
+        initialNumToRender={2}
+        ListHeaderComponent={() => <View />}
+        stickyHeaderIndices={[data.indexOf("r5") + 1, 1, 7.5]}
+        maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+        renderItem={({ item }: any) => <Text>{item}</Text>}
+      />
+    );
+  };
+  AppRegistry.registerComponent("Insertion", () => List);
+  AppRegistry.runApplication("Insertion", { rootTag: 83 });
+  for (const next of [rows, ["x", "y", ...rows], ["z", "x", "y", ...rows, "end"]]) {
+    if (next !== rows) {
+      data = next;
+      update({});
+    }
+    const tree = (renderApplication(83) as any).children[0]();
+    const actual = text(tree);
+    if (actual !== "r5r8r9") {
+      throw new Error(`sticky header and window at ${data.length}: ${actual}`);
+    }
+    const cells: any[] = [];
+    collectCells(tree, cells);
+    if (cells.length !== 3 || cells[0].props.stickyPushed !== 1) {
+      throw new Error("the retained row must still be sticky");
+    }
+    if (tree.props.scrollRules.holdVisible.first !== 2) {
+      throw new Error("list header must precede the first eligible row");
     }
   }
 }

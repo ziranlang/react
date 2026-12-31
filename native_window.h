@@ -191,6 +191,33 @@ static Cells initial_cells(zx_value state) {
                  fmin(count, first + list_option(props, "initialNumToRender", 10)) - 1};
 }
 
+/* Keep the same keyed rows mounted while the host adjusts its scroll offset.
+ * For a pure prepend the old key moves by exactly the change in count. */
+static double list_shift(zx_value state, double previous_count) {
+  zx_value hold = u_read(u_get(state, "props"), "maintainVisibleContentPosition"),
+           old = u_get(state, "firstVisibleItemKey");
+  double count = u_num(state, "count"),
+         first = u_is_object(hold) ? list_option(hold, "minIndexForVisible", 0) : 0;
+  zx_value key = first >= 0 && first < count
+                     ? list_key(state, list_item(state, first), first)
+                     : zxv_undefined();
+  u_set(state, "firstVisibleItemKey", key);
+  if (!u_is_object(hold) || is_nothing(old) || is_nothing(key) || zxv_equal(old, key)) {
+    return 0;
+  }
+  double hint = first + count - previous_count;
+  if (hint >= 0 && hint < count &&
+      zxv_equal(old, list_key(state, list_item(state, hint), hint))) {
+    return hint - first;
+  }
+  for (double i = 0; i < count; i++) {
+    if (zxv_equal(old, list_key(state, list_item(state, i), i))) {
+      return i - first;
+    }
+  }
+  return 0;
+}
+
 static Cells constrained(zx_value state, Cells cells) {
   double last = u_num(state, "count") - 1,
          batch = list_option(u_get(state, "props"), "maxToRenderPerBatch", 10);
@@ -272,8 +299,12 @@ static double sticky_before(zx_value state, double index) {
   double header = zxv_truth(u_get(props, "ListHeaderComponent")), best = -1;
   found = u_read(props, "stickyHeaderIndices");
   for (size_t i = 0; i < u_length(found); i++) {
-    double row = u_at_number(found, i) - header;
-    if (row >= 0 && row < index && row > best) {
+    zx_value value = u_at(found, i);
+    if (!zxv_is_number(value)) {
+      continue;
+    }
+    double row = u_value_number(value) - header;
+    if (row >= 0 && row < index && row > best && floor(row) == row) {
       best = row;
     }
   }

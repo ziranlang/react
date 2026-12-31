@@ -17,9 +17,8 @@
 - The safe area on Android no longer depends on whether the window has already moved its contents below the status bar: some starts left an empty strip there.
 - `AppState` tells of `background` while X11 hides a window, Android pauses the app or a browser hides or closes the page, so a listener can still save. An app that listens no longer wakes seven times a second. On Android it also tells of `active` once after the start, as React Native does. `ziran/react/window-state` tells the same to a program without React Native.
 - A positioned view without a place stands where `justifyContent` and `alignItems` put it, and its percentages leave out the padding, as in Yoga.
-- A React Native text runs in the direction of its first letter, and a `TextInput` stands on the side where its text begins, as on Android.
-- Text starts on the right in a view with `direction: "rtl"`, and horizontal lists begin there. In that direction `contentOffset.x` counts from the right end.
-- A list looks for its next rows once after a batch, not once for each new row: 48 rows of 2,000 ask for 989 keys instead of 4,853.
+- Text follows its first strong character. Right-to-left views align text to the right, and horizontal lists measure `contentOffset.x` from the right.
+- Lists check for new rows once per batch and redraw on scroll only when needed. New data joins the next batch during a glide.
 - `RefreshControl` starts at the same angle and color each time. Its disc moves over the list without shifting the rows. `progressViewOffset`, `progressBackgroundColor`, `colors` and `size` work, and so do the properties of a view.
 - `ActivityIndicator` takes every way to write a color. A press makes the sound of Android, `StickyHeaderComponent`, `persistentScrollbar` and `scrollsChildToFocus` work, and a `TextInput` on Android takes `returnKeyLabel`, `selectionHandleColor`, `contextMenuHidden`, `disableFullscreenUI`, `importantForAutofill` and `experimental_acceptDragAndDropTypes`.
 - `ScrollView.Context`, the `props` of a list reference, `setNativeProps` of an `ImageBackground`, the style `auto` of a `StatusBar`, `scrollResponderScrollNativeHandleToKeyboard`, and `contentInset` in scroll events work. `Share` and `Linking` ask the native modules, which a program can replace.
@@ -30,9 +29,7 @@
 - An `Image` or `TextInput` covers an absolute sibling that comes before it.
 - Drawing a row of three tiles again takes 11.6 ms on a Moto e6 play instead of 19.2: a text no longer asks Java for the font size, nor an element without accessibility properties for each of them. Drawing an element again takes 205 calls instead of 373, and the smallest React window 47,316 bytes instead of 51,404.
 - `<Image>` gives its picture to the window in its first render. It renders again only for a default source or a fade. An `<Image>` without a picture keeps its size when it has a border.
-- A list that was scrolled draws its next rows together with the data that brings them, as in React Native, so a glide no longer runs into an empty area while more loads.
 - `Image` shows phone photos of up to 256 megapixels and doesn't keep local files in memory.
-- `onScroll` of a list draws the screen again only if it changed something.
 - A `FlatList` with several columns builds only the rows that come into its window, not all of them again at each step.
 - One view answers to a contact, on every component, and another can take it over, as in React Native. A swipe over a row takes the press from it. `TextInput` tells of `onPress`, `onPressIn` and `onPressOut`.
 - React Native's own `index.js`, which only registers the app, starts it: no `<window>` and no line for Ziran.
@@ -42,19 +39,16 @@
 - Texts follow the font size that the user set on Android, `allowFontScaling` and `maxFontSizeMultiplier`.
 - `callRegisteredModule` and the `hovered` state of `Pressable` are gone: React Native has neither.
 - Views, texts, scroll views and pressables tell of `onTouchStart`, `onTouchMove`, `onTouchEnd` and `onTouchCancel` with their capture forms, of `onFocus` and `onBlur` around a field, and of `onHoverIn` and `onHoverOut`; `hitSlop` widens where a press counts.
-- Scroll views and lists follow `onContentSizeChange`, `scrollEventThrottle`, `contentOffset` and `maintainVisibleContentPosition`.
+- Scroll views and lists honor `onContentSizeChange`, `scrollEventThrottle` and `contentOffset`. Scroll views can hide indicators and start at the top on remount.
 - `ellipsizeMode="clip"` cuts a text without an ellipsis.
 - `selectable` texts can be selected on Linux and Android.
 - `Text` follows `onLongPress`, `disabled` and the responder properties, and screen readers call a text with `onPress` a link, as in React Native.
 - Views follow `id`, `tabIndex` and `focusable`, `Image` follows `src`, the picture of an `ImageBackground` gets its properties, and `ActivityIndicator` and `ProgressBarAndroid` take all properties of a view.
-- `scrollTo`, `scrollToEnd` and the commands of lists move in a quarter of a second unless `animated` is false, and tell of it with `onMomentumScrollBegin` and `onMomentumScrollEnd`.
-- Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled`, `overScrollMode`, `keyboardDismissMode` and `keyboardShouldPersistTaps`, and tell of a drag and a glide in Android's order.
-- A tap outside a scroll view leaves the keyboard open; in one it only closes the keyboard, as in React Native.
-- A list takes the finger from a responder unless its `onResponderGrant` returns true.
-- A scroll view that is mounted anew starts at the top.
+- `scrollTo`, `scrollToEnd` and the commands of lists move in a quarter of a second unless `animated` is false, and tell of it with `onMomentumScrollBegin` and `onMomentumScrollEnd`. Scroll views and lists follow `pagingEnabled`, `snapToInterval`, `snapToOffsets`, `snapToAlignment`, `decelerationRate`, `disableIntervalMomentum`, `scrollEnabled`, `nestedScrollEnabled`, `overScrollMode`, `keyboardDismissMode` and `keyboardShouldPersistTaps`, and tell of a drag and a glide in Android's order.
+- Taps inside scroll views dismiss the keyboard by default. Lists take over a gesture unless `onResponderGrant` returns true.
 - `PixelRatio`, `Dimensions` and `StyleSheet.hairlineWidth` know the display's scale on Linux, also before the first view.
-- A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
-- `stickyHeaderIndices` and `stickySectionHeadersEnabled` work: a header stays at the top until the next one pushes it away.
+- `pointerEvents` works as a property and in a style. A focused field keeps its focus and its text when controls appear above it, and lists keep the rows around the focus.
+- Sticky headers stay until the next header pushes them away. With `maintainVisibleContentPosition`, prepending rows keeps the same rows and sticky header mounted.
 - The compiler warns where a program sets a property that has no effect yet, for each component by trying every property React Native declares.
 - `TouchableWithoutFeedback` and `TouchableNativeFeedback` take a component as their child.
 - `TextInput` follows `autoCapitalize`, `autoCorrect`, `enterKeyHint` and `returnKeyType`, with sentences and Done as defaults.
@@ -63,4 +57,3 @@
 - `Modal` slides and fades with `animationType`.
 - A computed `key` in a window of `ziran/react` works in browsers, and `useMemoCache` and `browser` work in programs that do not use `Symbol`.
 - `TextInput` follows `maxLength`, `readOnly`, `autoFocus`, `keyboardType`, `inputMode`, `autoComplete`, `rows`, `textAlign`, `cursorColor`, `selectionColor`, `caretHidden` and `onSelectionChange`; `Image` follows `alt` and `onError`.
-- `pointerEvents` works as a property and in a style, and scroll views can hide their indicators.

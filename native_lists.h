@@ -393,13 +393,20 @@ static zx_value list_state(zx_value props, zx_value items, zx_value getter,
         zxv_boolean(u_is_function(u_get(props, "getItemLayout")) && count > 0));
   u_set(state, "horizontal", zxv_boolean(across));
   u_set(state, "dispatch", u_at(tick, 1));
-  int changed = u_num(state, "count") != count;
-  int longer = u_num(state, "count") < count;
+  double previous_count = u_num(state, "count");
   u_number(state, "count", count);
-  if (fresh || changed) {
-    Cells cells =
-        fresh ? initial_cells(state) : constrained(state, current_cells(state));
-    if (!fresh && longer && u_num(state, "velocity") != 0) {
+  if (fresh || previous_count != count) {
+    double shift = list_shift(state, previous_count);
+    Cells cells = fresh ? initial_cells(state) : current_cells(state);
+    if (shift != 0) {
+      cells.first += shift;
+      cells.last += shift;
+      u_set(state, "moving", zxv_boolean(1));
+    }
+    if (!fresh) {
+      cells = constrained(state, cells);
+    }
+    if (!fresh && count > previous_count && !shift && u_num(state, "velocity") != 0) {
       /* A scroll asked React Native's list for its next rows, and setState finds them
        * while it draws, with the new items. */
       u_number(state, "first", cells.first);
@@ -800,12 +807,21 @@ static zx_value render_list(zx_value props, zx_value items, zx_value getter,
                  zxv_bind(content_placed, state));
   zx_value control = list_refresh(props), make = u_get(props, "renderScrollComponent");
   int whole = u_is_function(make) || zxv_truth(control) || hears_keyboard(props);
-  if (u_is_object(turned) || whole) {
+  zx_value hold = u_read(props, "maintainVisibleContentPosition");
+  int header = u_is_object(hold) && zxv_truth(u_get(props, "ListHeaderComponent"));
+  if (u_is_object(turned) || whole || header) {
     zx_value own = zxv_object();
     merge(own, props);
     u_set(own, "style",
           u_is_object(turned) ? zxv_list(turned, u_read(props, "style"))
                               : u_read(props, "style"));
+    if (header) {
+      /* The scroll view counts the list header as its first child. */
+      zx_value adjusted = zxv_object();
+      merge(adjusted, hold);
+      u_number(adjusted, "minIndexForVisible", u_num(hold, "minIndexForVisible") + 1);
+      u_set(own, "maintainVisibleContentPosition", adjusted);
+    }
     props = own;
   }
   if (!whole) {
