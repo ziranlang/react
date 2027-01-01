@@ -729,6 +729,18 @@ static zx_value direction_constants(void) {
       host_sync(zxv_string("localeIdentifier"), zxv_array()));
 }
 
+/* The host keeps one direction until the program starts again. */
+static void read_direction(void) {
+  static int known;
+  if (!known) {
+    known = 1;
+    zx_value none = zxv_array();
+    runs_rtl = zxv_truth(host_sync(zxv_string("isRTL"), none));
+    swapped_sides =
+        runs_rtl && zxv_truth(host_sync(zxv_string("doLeftAndRightSwapInRTL"), none));
+  }
+}
+
 static zx_value direction_manager(void) {
   zx_value api = zxv_record("allowRTL", host_method("allowRTL"), "forceRTL",
                             host_method("forceRTL"), "swapLeftAndRightInRTL",

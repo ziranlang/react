@@ -318,7 +318,7 @@ static zx_value element_box(zx_value handle) {
   }
   zx_value id = u_get(handle, "_id");
   if (zxv_is_string(id)) {
-    return zxv_equal(zxv_get(mounted_ids, id), handle) ? zxv_bounds(id)
+    return zxv_equal(zxv_get(mounted_ids, id), handle) ? window_sized(zxv_bounds(id))
                                                        : zxv_undefined();
   }
   zxv_throw(zxv_error(zxv_string("Give this view a ref to measure it")));

@@ -111,6 +111,7 @@
       "platform_linux.h",
       "platform_windows.h",
       "ReactPlatform.java",
+      "ReactAppearance.java",
       "ReactPictures.java",
       "pictures.c",
       "pictures.h",

@@ -52,12 +52,26 @@ public final class ReactPlatform {
         new ConcurrentHashMap<>();
     private volatile boolean closed;
     private final SharedPreferences direction;
+    /** What the program started with. A new choice counts from the next start. */
+    private Boolean rightToLeft;
+    private boolean swapSides;
+    private final ReactAppearance appearance;
     public ReactPlatform(Context context, AtomicReference<Activity> window) {
         this.context = context;
         this.window = window;
         pictures = new ReactPictures(context.getContentResolver());
         direction =
             context.getSharedPreferences("react-direction", Context.MODE_PRIVATE);
+        appearance = new ReactAppearance(context, window);
+    }
+    private synchronized void readDirection() {
+        if (rightToLeft != null)
+            return;
+        rightToLeft = direction.getBoolean("forceRTL", false)
+            || direction.getBoolean("allowRTL", true)
+                && context.getResources().getConfiguration().getLayoutDirection()
+                    == View.LAYOUT_DIRECTION_RTL;
+        swapSides = direction.getBoolean("swapLeftAndRightInRTL", true);
     }
     private boolean debuggable() {
         return (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE)
@@ -579,21 +593,9 @@ public final class ReactPlatform {
                 return Settings.Secure.getInt(context.getContentResolver(),
                            "high_text_contrast_enabled", 0)
                     == 1;
-            case "setColorScheme": {
-                if (Build.VERSION.SDK_INT < 31)
-                    throw new UnsupportedOperationException(
-                        "Application night mode requires Android 12");
-                String scheme = args.optString(0, "");
-                android.app.UiModeManager ui =
-                    (android.app.UiModeManager) context.getSystemService(
-                        Context.UI_MODE_SERVICE);
-                ui.setApplicationNightMode(scheme.equals("dark")
-                        ? android.app.UiModeManager.MODE_NIGHT_YES
-                        : scheme.equals("light")
-                        ? android.app.UiModeManager.MODE_NIGHT_NO
-                        : android.app.UiModeManager.MODE_NIGHT_AUTO);
+            case "setColorScheme":
+                appearance.choose(args.optString(0, ""));
                 return null;
-            }
             case "platformColor": {
                 Activity a = activity();
                 Resources resources = a.getResources();
@@ -710,6 +712,54 @@ public final class ReactPlatform {
                 });
                 return null;
             }
+            case "drawable": {
+                Resources r = context.getResources();
+                String name = args.getString(0)
+                                  .toLowerCase(java.util.Locale.ROOT)
+                                  .replace("-", "_");
+                int id = r.getIdentifier(name, "drawable", context.getPackageName());
+                if (id == 0)
+                    return null;
+                android.graphics.drawable.Drawable picture = context.getDrawable(id);
+                int width = picture.getIntrinsicWidth(),
+                    height = picture.getIntrinsicHeight();
+                if (width <= 0 || height <= 0)
+                    return null;
+                android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(
+                    width, height, android.graphics.Bitmap.Config.ARGB_8888);
+                picture.setBounds(0, 0, width, height);
+                picture.draw(new android.graphics.Canvas(bitmap));
+                java.io.ByteArrayOutputStream bytes =
+                    new java.io.ByteArrayOutputStream();
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bytes);
+                bitmap.recycle();
+                float density = r.getDisplayMetrics().density;
+                return new JSONObject()
+                    .put("width", width / density)
+                    .put("height", height / density)
+                    .put("uri",
+                        "data:image/png;base64,"
+                            + android.util.Base64.encodeToString(
+                                bytes.toByteArray(), android.util.Base64.NO_WRAP));
+            }
+            case "barHeights": {
+                Activity current = window.get();
+                int[] bars = current instanceof com.ziran.app.ZxActivity
+                    ? ((com.ziran.app.ZxActivity) current)
+                          .barHeights(args.getBoolean(0), args.getBoolean(1))
+                    : new int[2];
+                float density = context.getResources().getDisplayMetrics().density;
+                return new JSONObject()
+                    .put("above", bars[0] / density)
+                    .put("below", bars[1] / density);
+            }
+            case "drawUnderBars": {
+                Activity current = window.get();
+                if (current instanceof com.ziran.app.ZxActivity)
+                    ((com.ziran.app.ZxActivity) current)
+                        .drawUnderBars(args.getBoolean(0), args.getBoolean(1));
+                return null;
+            }
             case "exitApp": {
                 Activity current = activity();
                 current.runOnUiThread(current::finish);
@@ -735,25 +785,21 @@ public final class ReactPlatform {
             case "forceRTL":
             case "allowRTL":
             case "swapLeftAndRightInRTL":
+                readDirection();
                 direction.edit().putBoolean(op, args.getBoolean(0)).apply();
                 return null;
             case "localeIdentifier":
                 return context.getResources().getConfiguration().locale.toString();
             case "isRTL":
-                return direction.getBoolean("allowRTL", true)
-                    && (direction.getBoolean("forceRTL", false)
-                        || context.getResources()
-                                .getConfiguration()
-                                .getLayoutDirection()
-                            == View.LAYOUT_DIRECTION_RTL);
+                readDirection();
+                return rightToLeft;
             case "doLeftAndRightSwapInRTL":
-                return direction.getBoolean("swapLeftAndRightInRTL", true);
+                readDirection();
+                return swapSides;
             case "check":
                 return granted(args.getString(0));
             case "getColorScheme":
-                int mode = context.getResources().getConfiguration().uiMode
-                    & Configuration.UI_MODE_NIGHT_MASK;
-                return mode == Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+                return appearance.scheme();
             case "getInitialURL":
                 Intent initial = activity().getIntent();
                 return Intent.ACTION_VIEW.equals(initial.getAction())
@@ -939,6 +985,7 @@ public final class ReactPlatform {
     }
     public void close() {
         closed = true;
+        appearance.close();
         if (profiling)
             android.os.Debug.stopMethodTracing();
         if (networking != null)

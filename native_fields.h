@@ -259,6 +259,69 @@ static void field_options(zx_value out, zx_value props) {
   }
 }
 
+/* A padding of a field as its style has it, or USUAL. SIDE and its weaker names. */
+static zx_value field_padding(zx_value style, const char *const names[4],
+                              double usual) {
+  for (size_t i = 0; i < 4; i++) {
+    zx_value value = u_get(style, names[i]);
+    if (zxv_is_number(value)) {
+      return u_suffix(value, "px");
+    }
+    if (zxv_is_string(value)) {
+      return value;
+    }
+  }
+  return u_suffix(zxv_number(usual), "px");
+}
+
+static zx_value known_drawables;
+
+/* A picture among the resources of an Android app, at the left of a field. Its text
+ * begins after the picture and inlineImagePadding, which Android counts in pixels. */
+static void inline_image(zx_value style, zx_value props) {
+  static const char *const left[] = {"paddingLeft", "paddingStart", "paddingHorizontal",
+                                     "padding"};
+  static const char *const top[] = {"paddingTop", "paddingBlockStart",
+                                    "paddingVertical", "padding"};
+  static const char *const bottom[] = {"paddingBottom", "paddingBlockEnd",
+                                       "paddingVertical", "padding"};
+  zx_value name = u_read(props, "inlineImageLeft"),
+           gap = u_read(props, "inlineImagePadding"), own = zxv_object();
+  if (!zxv_is_string(name) || !u_length(name) || !zxv_truth(android_host)) {
+    return;
+  }
+  if (!u_is_object(known_drawables)) {
+    known_drawables = zxv_object();
+  }
+  zx_value image = zxv_get(known_drawables, name);
+  if (u_is_undefined(image)) {
+    image = host_sync(zxv_string("drawable"), zxv_list(name));
+    zxv_set(known_drawables, name, is_nothing(image) ? zxv_null() : image);
+  }
+  if (is_nothing(image)) {
+    return;
+  }
+  merge(own, u_read(props, "style"));
+  zx_value from = field_padding(own, left, 4), width = u_get(image, "width"),
+           room = zxv_number(u_value_number(width) +
+                             (zxv_is_number(gap) ? u_value_number(gap) / scale() : 0)),
+           middle =
+               zxv_concat(u_suffix(from, " calc(50% + ("), field_padding(own, top, 10));
+  middle = zxv_concat(u_suffix(middle, " - "), field_padding(own, bottom, 11));
+  u_set(style, "paddingLeft",
+        u_suffix(zxv_concat(u_suffix(zxv_concat(zxv_string("calc("), from), " + "),
+                            zxv_to_string(room)),
+                 "px)"));
+  u_set(style, "backgroundImage",
+        u_suffix(zxv_concat(zxv_string("url(\""), u_get(image, "uri")), "\")"));
+  u_set(style, "backgroundRepeat", zxv_string("no-repeat"));
+  u_set(style, "backgroundPosition", u_suffix(middle, ") / 2)"));
+  u_set(style, "backgroundSize",
+        u_suffix(
+            zxv_concat(u_suffix(width, "px "), zxv_to_string(u_get(image, "height"))),
+            "px"));
+}
+
 static void field_props(zx_value out, zx_value props) {
   zx_value length = u_read(props, "maxLength"),
            complete = u_read(props, "autoComplete"), lines = u_read(props, "rows"),
@@ -318,7 +381,9 @@ static void field_props(zx_value out, zx_value props) {
   }
   if (zxv_is_string(u_read(props, "textAlign"))) {
     u_set(style, "textAlign", u_read(props, "textAlign"));
+    begin_text(style);
   }
+  inline_image(style, props);
   if (u_length(zxv_keys(style))) {
     add_style(out, style);
   }

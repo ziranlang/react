@@ -90,6 +90,50 @@ static zx_value modal_input(zx_value props, int open) {
   return input;
 }
 
+/* How many open dialogs reach under the status bar, and how many of them under the
+ * navigation bar too. */
+static int under_status, under_navigation;
+
+static void under_bars(int navigation, int more) {
+  const int status = under_status > 0, below = under_navigation > 0;
+  under_status += more;
+  under_navigation += navigation ? more : 0;
+  if (status != (under_status > 0) || below != (under_navigation > 0)) {
+    host_sync(zxv_string("drawUnderBars"), zxv_list(zxv_boolean(under_status > 0),
+                                                    zxv_boolean(under_navigation > 0)));
+  }
+}
+
+static zx_value modal_returns(zx_value navigation, zx_value ignored) {
+  (void)ignored;
+  under_bars(zxv_truth(navigation), -1);
+  return zxv_undefined();
+}
+
+static zx_value modal_reaches(zx_value bars, zx_value ignored) {
+  (void)ignored;
+  if (u_is_undefined(bars)) {
+    return zxv_undefined();
+  }
+  zx_value navigation = u_get(bars, "navigation");
+  under_bars(zxv_truth(navigation), 1);
+  return zxv_bind(modal_returns, navigation);
+}
+
+/* The bars that a dialog covers. The navigation bar is never covered alone. */
+static zx_value modal_bars(zx_value props, int open) {
+  if (!open || !zxv_truth(android_host) ||
+      !zxv_truth(u_get(props, "statusBarTranslucent"))) {
+    return zxv_undefined();
+  }
+  zx_value navigation =
+               zxv_boolean(zxv_truth(u_get(props, "navigationBarTranslucent"))),
+           bars = host_sync(zxv_string("barHeights"),
+                            zxv_list(zxv_boolean(1), navigation));
+  u_set(bars, "navigation", navigation);
+  return bars;
+}
+
 static zx_value modal_box(zx_value props) {
   zx_value attrs = attributes(props, BOX_MODAL), screen = window_size(),
            color = u_read(props, "backdropColor"), set = zxv_undefined(),
@@ -104,13 +148,18 @@ static zx_value modal_box(zx_value props) {
   zx_value box =
       view(zxv_record("style", zxv_list(usual, u_get(props, "boxStyle"), set),
                       "children", u_get(props, "children")));
+  zx_value bars = u_get(props, "bars"), height = u_get(screen, "height");
+  double above = 0;
+  if (u_is_object(bars)) {
+    above = u_num(bars, "above");
+    height = zxv_number(u_value_number(height) + above + u_num(bars, "below"));
+  }
   /* A native dialog keeps a margin around it unless its limits say otherwise. */
   add_style(attrs, zxv_record("width", u_get(screen, "width"), "maxWidth",
-                              u_get(screen, "width"), "height", u_get(screen, "height"),
-                              "maxHeight", u_get(screen, "height"), "backgroundColor",
-                              zxv_string("transparent")));
+                              u_get(screen, "width"), "height", height, "maxHeight",
+                              height, "backgroundColor", zxv_string("transparent")));
   /* Nothing moves it: Android gives it the place and size of the window. */
-  add_style(attrs, zxv_record("left", zxv_number(0), "top", zxv_number(0)));
+  add_style(attrs, zxv_record("left", zxv_number(0), "top", zxv_number(-above)));
   u_set(attrs, "width", u_get(screen, "width"));
   u_set(attrs, "open", zxv_boolean(1));
   u_set(attrs, "aria-modal", zxv_boolean(1));
@@ -167,6 +216,10 @@ static zx_value modal(zx_value props) {
   zxv_call2(manager_layout, zxv_bind(modal_move, state), zxv_list(zxv_boolean(open)));
   zxv_call2(system_effect, zxv_bind(modal_show, props), zxv_list(zxv_boolean(open)));
   int moving = zxv_truth(u_get(state, "moving"));
+  zx_value shown = open ? props : u_get(state, "props"),
+           bars = modal_bars(shown, (open || moving) && u_is_object(shown));
+  zxv_call2(system_effect, zxv_bind(modal_reaches, bars),
+            zxv_list(zxv_json_stringify(bars)));
   if (!open && !moving) {
     u_set(state, "props", zxv_undefined());
     return zxv_null();
@@ -177,6 +230,7 @@ static zx_value modal(zx_value props) {
     props = modal_leaving(state);
   }
   zx_value input = modal_input(props, open);
+  u_set(input, "bars", bars);
   if (moving) {
     zx_value value = u_get(state, "value"), style = zxv_object();
     if (u_is(u_get(state, "type"), "fade")) {

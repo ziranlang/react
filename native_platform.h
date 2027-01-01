@@ -100,6 +100,11 @@ static double font_scale(void) {
   return fixed_info("fontScale", &known);
 }
 
+static double pixel_density(void) {
+  static double known;
+  return zxv_truth(android_host) ? fixed_info("scale", &known) : 0;
+}
+
 static double system_version(void) {
   static double known;
   return fixed_info("version", &known);

@@ -3918,12 +3918,7 @@ export type FontVariant =
   | "stylistic-nineteen"
   | "stylistic-twenty";
 
-export interface JSXIgnored {
-  Text: "android_hyphenationFrequency";
-  TextInput: "inlineImageLeft" | "inlineImagePadding";
-  Pressable: "screenReaderFocusable";
-  Modal: "navigationBarTranslucent" | "statusBarTranslucent";
-}
+export interface JSXIgnored {}
 
 export type StatusBarStyle = "default" | "auto" | "dark-content" | "light-content";
 

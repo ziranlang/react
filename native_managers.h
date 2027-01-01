@@ -31,7 +31,8 @@ static zx_value mounted_handle(zx_value ref) {
 
 static zx_value handle_bounds(zx_value ref) {
   zx_value mounted = mounted_handle(ref);
-  return u_is_object(mounted) ? zxv_bounds(u_get(mounted, "_id")) : zxv_undefined();
+  return u_is_object(mounted) ? window_sized(zxv_bounds(u_get(mounted, "_id")))
+                              : zxv_undefined();
 }
 
 static int is_dialog(zx_value ref) {

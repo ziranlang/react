@@ -58,6 +58,8 @@ static zx_value unmount_app(zx_value tag) {
 static zx_value notice_tag;
 static void add_notices(zx_value children, zx_value tag);
 
+static void read_direction(void);
+
 static zx_value app_view(zx_value tag) {
   zx_value state = zxv_get(mounted_apps, zxv_to_string(tag));
   if (!u_is_object(state)) {
@@ -76,6 +78,9 @@ static zx_value app_view(zx_value tag) {
                               "width:100%;height:100%;"
                               "min-width:0;min-height:0");
   add_notices(children, tag);
+  if (runs_rtl) {
+    style = u_suffix(style, ";direction:rtl");
+  }
   if (u_is_object(own)) {
     zx_value more = zxv_object();
     merge(more, own);
@@ -114,6 +119,7 @@ static zx_value mount_app(zx_value app, zx_value args) {
     return zxv_undefined();
   }
   unmount_app(tag);
+  read_direction();
   state =
       zxv_record("type", component, "component", zxv_call1(wrap_component, component),
                  "props", props, "initial", initial);

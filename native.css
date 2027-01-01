@@ -30,6 +30,8 @@
      begins. */
   text-align: match-parent;
   unicode-bidi: plaintext;
+  /* Lines break and stand as in Android's texts. */
+  -zx-paragraph: on;
   text-decoration: none;
   text-transform: none;
   white-space: pre-wrap;
@@ -38,8 +40,8 @@
 }
 
 /* The size of the system's texts counts for a text without a size of its own, too. */
-:where(.rn-view > .rn-scaled) {
-  font-size: calc(14px * var(--rn-font, var(--rn-system)));
+:where(.rn-view > .rn-usual) {
+  font-size: var(--rn-usual);
 }
 
 /* Yoga has no automatic minimum size. */
@@ -68,6 +70,7 @@
   padding: 10px 4px 11px;
   font-size: 14px;
   field-sizing: content;
+  -zx-paragraph: on;
   /* Text in a field stands on the side where it begins itself. */
   unicode-bidi: plaintext;
 }

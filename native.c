@@ -51,6 +51,8 @@ static zx_value compose(zx_value first, zx_value second) {
 }
 
 static double scale(void);
+static zx_value host_sync(zx_value op, zx_value args);
+static zx_value window_sized(zx_value box);
 static zx_value style_processors, processor_keys;
 static zx_value set_processor(zx_value property, zx_value process);
 
@@ -161,6 +163,29 @@ static void place_text(zx_value style) {
   }
 }
 
+/* How Android breaks the lines of a text, and whether it leaves the room that the font
+ * wants above and below. */
+static void break_text(zx_value style, zx_value props) {
+  zx_value room = u_get(style, "includeFontPadding"),
+           way = u_read(props, "textBreakStrategy"),
+           hyphens = u_read(props, "android_hyphenationFrequency"),
+           mark = u_read(props, "ellipsizeMode");
+  const int bare = zxv_equal(room, zxv_boolean(0)), simple = u_is(way, "simple"),
+            some = u_is(hyphens, "normal"), all = u_is(hyphens, "full"),
+            head = u_is(mark, "head"), middle = u_is(mark, "middle");
+  zxv_delete_property(style, zxv_string("includeFontPadding"));
+  if (bare || simple || some || all || head || middle) {
+    zx_value text = zxv_string("on");
+    text = bare ? u_suffix(text, " bare") : text;
+    text = simple ? u_suffix(text, " simple") : text;
+    text = some  ? u_suffix(text, " hyphens")
+           : all ? u_suffix(text, " all-hyphens")
+                 : text;
+    text = head ? u_suffix(text, " head") : middle ? u_suffix(text, " middle") : text;
+    u_set(style, "ZxParagraph", text);
+  }
+}
+
 /* React Native's name for the CSS property `direction`. "auto" is the usual way. */
 static void direct_text(zx_value style) {
   zx_value way = u_get(style, "writingDirection");
@@ -196,10 +221,12 @@ static zx_value box_style(zx_value out, zx_value props, int box, zx_value style)
     }
     if (text) {
       scale_text(out, style, props);
+      begin_text(style);
       direct_text(style);
     }
     if (box == BOX_TEXT) {
       place_text(style);
+      break_text(style, props);
     }
     if (u_is(u_read(props, "textBreakStrategy"), "balanced")) {
       u_set(style, "textWrapStyle", zxv_string("balance"));
@@ -434,12 +461,7 @@ static zx_value text_box(zx_value props) {
   if (fits) {
     u_number(out, "textFit", smallest_text(props));
   }
-  if (lines == 1 && !fits) {
-    int clip = u_is(u_read(props, "ellipsizeMode"), "clip");
-    add_style(out, zxv_record("whiteSpace", zxv_string("nowrap"), "overflow",
-                              zxv_string("hidden"), "textOverflow",
-                              zxv_string(clip ? "clip" : "ellipsis")));
-  } else if (lines >= 1) {
+  if (lines >= 1) {
     zx_value clamp = zxv_to_string(zxv_number(lines));
     if (u_is(u_read(props, "ellipsizeMode"), "clip")) {
       clamp = u_suffix(clamp, " no-ellipsis");

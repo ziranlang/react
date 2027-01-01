@@ -58,6 +58,125 @@ static void ratio_style(zx_value style) {
   }
 }
 
+/* An app that runs from right to left reads the sides of its styles as the start and
+ * the end, unless it asked for the sides themselves. */
+static int swapped_sides, runs_rtl;
+
+static void swap_sides(zx_value style) {
+  static const char *const sides[][2] = {
+      {"left", "insetInlineStart"},
+      {"right", "insetInlineEnd"},
+      {"marginLeft", "marginInlineStart"},
+      {"marginRight", "marginInlineEnd"},
+      {"paddingLeft", "paddingInlineStart"},
+      {"paddingRight", "paddingInlineEnd"},
+      {"borderLeftWidth", "borderInlineStartWidth"},
+      {"borderRightWidth", "borderInlineEndWidth"},
+      {"borderLeftColor", "borderInlineStartColor"},
+      {"borderRightColor", "borderInlineEndColor"},
+      {"borderTopLeftRadius", "borderTopStartRadius"},
+      {"borderTopRightRadius", "borderTopEndRadius"},
+      {"borderBottomLeftRadius", "borderBottomStartRadius"},
+      {"borderBottomRightRadius", "borderBottomEndRadius"}};
+  for (size_t i = 0; i < u_count(sides); i++) {
+    zx_value value = u_get(style, sides[i][0]);
+    if (!u_is_undefined(value) && !u_is_null(value)) {
+      zxv_delete_property(style, zxv_string(sides[i][0]));
+      u_set(style, sides[i][1], value);
+    }
+  }
+}
+
+/* Android reads the left of a text as the side where the app begins. */
+static void begin_text(zx_value style) {
+  zx_value side = u_get(style, "textAlign");
+  if (runs_rtl && (u_is(side, "left") || u_is(side, "right"))) {
+    u_set(style, "textAlign", zxv_string(u_is(side, "left") ? "right" : "left"));
+  }
+}
+
+/* The features of a font that React Native's variants stand for on Android, where
+ * those of an inner text replace all of an outer one. */
+static zx_value variant_features(zx_value variants) {
+  static const char *const features[][2] = {
+      {"small-caps", "\"smcp\""},
+      {"oldstyle-nums", "\"onum\""},
+      {"lining-nums", "\"lnum\""},
+      {"tabular-nums", "\"tnum\""},
+      {"proportional-nums", "\"pnum\""},
+      {"common-ligatures", "\"liga\",\"clig\""},
+      {"no-common-ligatures", "\"liga\" off,\"clig\" off"},
+      {"discretionary-ligatures", "\"dlig\""},
+      {"no-discretionary-ligatures", "\"dlig\" off"},
+      {"historical-ligatures", "\"hlig\""},
+      {"no-historical-ligatures", "\"hlig\" off"},
+      {"contextual", "\"calt\""},
+      {"no-contextual", "\"calt\" off"}};
+  static const char *const styles[] = {
+      "one",     "two",     "three",     "four",     "five",     "six",      "seven",
+      "eight",   "nine",    "ten",       "eleven",   "twelve",   "thirteen", "fourteen",
+      "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"};
+  zx_value text = zxv_string("");
+  for (size_t i = 0; i < u_length(variants); i++) {
+    zx_value variant = u_at(variants, i);
+    char set[] = "\"ss00\"";
+    const char *found = NULL;
+    for (size_t j = 0; j < u_count(features); j++) {
+      if (u_is(variant, features[j][0])) {
+        found = features[j][1];
+      }
+    }
+    for (size_t j = 0; j < u_count(styles); j++) {
+      if (zxv_equal(variant,
+                    zxv_concat(zxv_string("stylistic-"), zxv_string(styles[j])))) {
+        set[3] = (char)('0' + (j + 1) / 10);
+        set[4] = (char)('0' + (j + 1) % 10);
+        found = set;
+      }
+    }
+    if (found) {
+      text = u_suffix(u_length(text) ? u_suffix(text, ",") : text, found);
+    }
+  }
+  return u_length(text) ? text : zxv_string("normal");
+}
+
+/* The axes of a variable font, by name or as Android writes them. */
+static zx_value variation_text(zx_value axes) {
+  zx_value keys = zxv_method0(zxv_keys(axes), "sort"), text = zxv_string("");
+  for (size_t i = 0; i < u_length(keys); i++) {
+    zx_value axis = u_at(keys, i), value = zxv_get(axes, axis);
+    if (zxv_length(axis) != 4) {
+      zxv_throw(zxv_error(zxv_concat(
+          zxv_string("Font variation axis tags must be exactly four printable ASCII "
+                     "characters: "),
+          zxv_to_string(axis))));
+    }
+    if (!zxv_is_number(value) || !isfinite(u_value_number(value))) {
+      zxv_throw(zxv_error(
+          zxv_concat(zxv_string("Font variation axis values must be finite numbers: "),
+                     zxv_to_string(value))));
+    }
+    text = zxv_concat(u_length(text) ? u_suffix(text, ",\"") : zxv_string("\""), axis);
+    text = zxv_concat(u_suffix(text, "\" "), zxv_to_string(value));
+  }
+  return u_length(text) ? text : zxv_string("normal");
+}
+
+static void font_style(zx_value style) {
+  zx_value axes = u_get(style, "fontVariationSettings"),
+           variants = u_get(style, "fontVariant");
+  if (u_is_object(axes)) {
+    u_set(style, "fontVariationSettings", variation_text(axes));
+  }
+  if (zxv_is_string(variants)) {
+    variants = zxv_method1(variants, "split", zxv_string(" "));
+  }
+  if (zxv_is_array(variants)) {
+    u_set(style, "fontFeatureSettings", variant_features(variants));
+  }
+}
+
 /* STYLE is owned by the caller. Lengths are density-independent pixels, also
  * for the line height, which CSS would read as a multiple of the font size. */
 static void native_style(zx_value style) {
@@ -70,6 +189,9 @@ static void native_style(zx_value style) {
       zxv_set(style, key, zxv_call1(zxv_get(style_processors, key), value));
     }
   }
+  if (swapped_sides) {
+    swap_sides(style);
+  }
   native_looks(style);
   ratio_style(style);
   zx_value height = u_get(style, "lineHeight");
@@ -80,6 +202,7 @@ static void native_style(zx_value style) {
   if (zxv_is_array(transforms)) {
     u_set(style, "transform", transform_text(transforms));
   }
+  font_style(style);
   zx_value variants = u_get(style, "fontVariant");
   if (zxv_is_array(variants)) {
     u_set(style, "fontVariant", zxv_method1(variants, "join", zxv_string(" ")));
@@ -148,10 +271,10 @@ static const struct {
     {"insetBlock", STYLE_AXIS, "top", "bottom"},
     {"insetBlockStart", STYLE_WEAK_SIDE, "top", NULL},
     {"insetBlockEnd", STYLE_WEAK_SIDE, "bottom", NULL},
-    {"start", STYLE_START, "left", NULL},
-    {"end", STYLE_START, "right", NULL},
-    {"insetInlineStart", STYLE_START_ALIAS, "left", NULL},
-    {"insetInlineEnd", STYLE_START_ALIAS, "right", NULL},
+    {"start", STYLE_START, "insetInlineStart", NULL},
+    {"end", STYLE_START, "insetInlineEnd", NULL},
+    {"insetInlineStart", STYLE_START_ALIAS, NULL, NULL},
+    {"insetInlineEnd", STYLE_START_ALIAS, NULL, NULL},
     {"borderStartWidth", STYLE_WEAK_SIDE, "borderInlineStartWidth", NULL},
     {"borderEndWidth", STYLE_WEAK_SIDE, "borderInlineEndWidth", NULL},
     {"borderStartColor", STYLE_WEAK_SIDE, "borderInlineStartColor", NULL},

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- On Android, a `Text` breaks its lines, sets their height and cuts them as in React Native. Font sizes are whole pixels, and `includeFontPadding`, `android_hyphenationFrequency`, `ellipsizeMode` with `head` and `middle`, and `fontVariationSettings` work. `onTextLayout` gives Android's own numbers and no `baseline`, which React Native doesn't give either.
+- On Android, a `Modal` with `statusBarTranslucent` and `navigationBarTranslucent` draws under the bars, `TextInput` shows `inlineImageLeft`, `Appearance.setColorScheme` works before Android 12 and a choice of `I18nManager` counts from the next start.
 - `ErrorUtils` is there to import, with a handler for errors that a program reports or that a guarded function throws. Other uncaught errors don't reach the handler yet.
 - `dataDetectorType` turns the web and mail addresses and telephone numbers of a text into links, and `textBreakStrategy="balanced"` breaks its lines evenly.
 - `filter` in every form React Native takes, `mixBlendMode`, `isolation` and, on a `View`, `backfaceVisibility`.

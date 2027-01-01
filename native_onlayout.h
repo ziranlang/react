@@ -10,13 +10,15 @@ static int told_lines(zx_value handle, zx_value place) {
   }
   for (size_t i = 0; i < u_length(lines); i++) {
     zx_value line = u_at(lines, i);
-    double size = u_num(line, "size");
+    double size = u_num(line, "size"), capital = u_num(line, "capital"),
+           small = u_num(line, "small");
     u_push(out,
            zxv_record("text", u_get(line, "text"), "x", u_get(line, "x"), "y",
                       u_get(line, "y"), "width", u_get(line, "width"), "height",
                       u_get(line, "height"), "descender", u_get(line, "descent"),
-                      "capHeight", zxv_number(size * cap_part), "ascender",
-                      u_get(line, "ascent"), "xHeight", zxv_number(size * small_part)));
+                      "capHeight", zxv_number(capital > 0 ? capital : size * cap_part),
+                      "ascender", u_get(line, "ascent"), "xHeight",
+                      zxv_number(small > 0 ? small : size * small_part)));
   }
   zx_value known = zxv_json_stringify(out);
   if (zxv_equal(known, u_get(handle, "lines"))) {
@@ -85,12 +87,42 @@ static int told_contents(zx_value handle, zx_value place) {
   return told;
 }
 
+static zx_value window_size(void);
+
+/* The layout has whole units, but the window of a phone need not. What is as large as
+ * the window has its exact size, as in React Native. The size is asked for only once
+ * for each window, since that is a question to Java. */
+static zx_value window_sized(zx_value box) {
+  static const char *const sides[] = {"width", "height"};
+  static double whole[2], exact[2];
+  if (!zxv_truth(android_host) || !u_is_object(box)) {
+    return box;
+  }
+  zx_value view = zxv_viewport();
+  const double now[] = {u_num(view, "width"), u_num(view, "height")};
+  for (size_t i = 0; i < 2; i++) {
+    if (!(now[i] > 0) || u_num(box, sides[i]) != now[i]) {
+      continue;
+    }
+    if (now[0] != whole[0] || now[1] != whole[1]) {
+      zx_value size = window_size();
+      for (size_t j = 0; j < 2; j++) {
+        const double wanted = u_num(size, sides[j]);
+        whole[j] = now[j];
+        exact[j] = fabs(wanted - now[j]) <= .5 ? wanted : now[j];
+      }
+    }
+    u_number(box, sides[i], exact[i]);
+  }
+  return box;
+}
+
 /* The host reports a place after every layout. An app hears of it when its view
  * mounts and then only when the place differs. The last place belongs to the
  * mounted handle, so a view that mounts again is told again. */
 static zx_value laid_out(zx_value handle, zx_value args) {
   static const char *const sides[] = {"x", "y", "width", "height"};
-  zx_value place = u_at(args, 0), last = u_get(handle, "layout"),
+  zx_value place = window_sized(u_at(args, 0)), last = u_get(handle, "layout"),
            fn = u_get(handle, "onLayout");
   int same = u_is_object(last),
       told = told_lines(handle, place) + told_contents(handle, place);

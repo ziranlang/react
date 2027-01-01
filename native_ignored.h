@@ -1,8 +1,4 @@
 /* Properties of React Native that do nothing here yet, by component. The compiler
  * names them where a program sets one. Written by properties.ts in
  * tests/coverage/react-native, which tries every property. */
-#define IGNORED_TYPES \
-  "export interface JSXIgnored { Text: \"android_hyphenationFrequency\"; " \
-  "TextInput: \"inlineImageLeft\" | \"inlineImagePadding\"; Pressable: " \
-  "\"screenReaderFocusable\"; Modal: \"navigationBarTranslucent\" | " \
-  "\"statusBarTranslucent\"; }\n"
+#define IGNORED_TYPES "export interface JSXIgnored {  }\n"

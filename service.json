@@ -12,7 +12,7 @@
   },
   "android": {
     "sources": ["platform.c", "pictures.c"],
-    "java": ["ReactPlatform.java", "ReactPictures.java", "ReactNetworking.java"]
+    "java": ["ReactPlatform.java", "ReactAppearance.java", "ReactPictures.java", "ReactNetworking.java"]
   },
   "web": "platform.js"
 }
