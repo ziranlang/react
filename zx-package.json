@@ -92,7 +92,7 @@
   "dependencies": {
     "ziran/host": "b2a9015880bf8a8feb1171693602bf6eb90baaa5",
     "ziran/clipboard": "34ce3824f394af99e0c04f43154a80e7b691baa3",
-    "ziran/audio": "8ab47774479d41a7f32807f17dde04c7426a9370",
+    "ziran/audio": "6a91d7e9f6415a877ba658cb9075cef0b0fdaefd",
     "ziran/image-folders": "e5b24c6cf18cc0d96c7b83a125be84e333eed8dd",
     "ziran/json": "35c64018132ec450a2301f9f6e45c5d8b4f98bc1",
     "ziran/bytes": "53b19cf7122cda334845e3905585fac5a3cb2de4",
